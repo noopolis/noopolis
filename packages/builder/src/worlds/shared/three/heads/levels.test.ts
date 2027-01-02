@@ -4,7 +4,7 @@ import { onLibraryLoaded } from "../library/frame.ts";
 import { RealHeads, type Wearer } from "./real-heads.ts";
 
 // What is on the card, by the name of its file. The heads themselves need a real graphics card.
-const card = vi.hoisted(() => ({ held: [] as string[], asked: [] as string[], wait: new Map<string, () => void>(), missing: new Set<string>(), stages: 0, pictures: new Set<object>(), bad: false }));
+const card = vi.hoisted(() => ({ wake: vi.fn(), light: vi.fn(), held: [] as string[], asked: [] as string[], wait: new Map<string, () => void>(), missing: new Set<string>(), stages: 0, pictures: new Set<object>(), bad: false }));
 vi.mock("#real-heads", () => ({ loadHeadFile: async (name: string) => {
   card.asked.push(name);
   if (card.missing.has(name)) return undefined;
@@ -16,7 +16,7 @@ vi.mock("./model.ts", () => ({ headModel: async (name: string) => name }));
 vi.mock("./head.ts", () => ({ Head: class {
   readonly name: string;
   constructor(_: unknown, name: string) { this.name = name; card.held.push(name); }
-  async build() {} wake() {} setPose() {} setLight() {} prepare() { if (card.bad) throw new Error("no drawing"); }
+  async build() {} wake() { card.wake(); } setPose() {} setLight(_: unknown, mix: number) { card.light(mix); } prepare() { if (card.bad) throw new Error("no drawing"); }
   dispose() { card.held.splice(card.held.indexOf(this.name), 1); }
 } }));
 vi.mock("./stage.ts", async () => { const three = await import("three"); return { Stage: class {
@@ -40,6 +40,22 @@ describe("the levels of a head", () => {
   const draw = (all: RealHeads, w: Wearer, away: number): number => { const list: Object3D[] = []; now += 16; all.emit(list, [w], room(away), now / 1000, false); expect(list.every((o) => o instanceof Mesh)).toBe(true); if (list[0]) (list[0].onBeforeRender as (r: unknown) => void)(frame); return list.length / 2; };
   const frame = { getRenderTarget: () => ({ width: 1920, height: 1080 }), setRenderTarget() {}, autoClear: true };
   beforeEach(() => { card.held.length = card.asked.length = 0; card.wait.clear(); card.missing.clear(); card.pictures.clear(); card.stages = 0; now = 1000; vi.spyOn(performance, "now").mockImplementation(() => now); });
+
+  it("lights faces immediately after a switch or seek but eases through steady daylight", async () => {
+    const all = heads(), w = wearer(), lamps = { value: 0 };
+    const uniforms = { ...room(9), homeLamps: lamps };
+    all.load(["almagro/mara"]);
+    await arrive("woman-a-middle");
+    await vi.waitFor(() => expect(all.ready).toBe(true));
+    card.light.mockClear(); card.wake.mockClear();
+    for (const [minute, setting] of [[180, 0], [180.5, 0], [181, 1], [182, 1], [435, 1], [435, 1], [180, 1], [180, 0]] as const) {
+      lamps.value = setting;
+      all.emit([], [w], uniforms, (now += 16) / 1000, true, minute);
+    }
+    all.dispose();
+    expect(card.wake).toHaveBeenCalledTimes(5);
+    expect(card.light.mock.calls.flat()).toEqual([1, .2, 1, .2, 1, .2, 1, 1]);
+  });
 
   it("shows the middle head of the same person from the first picture, then the near one, and never another face", async () => {
     const all = heads(), w = wearer();

@@ -143,7 +143,7 @@ class RealHead {
   drawn(): Kept[] { return [...this.levels].filter(([level, kept]) => kept.head && kept.stage.shown.y > kept.stage.shown.x && (level === this.shown || level === this.next)).map(([, kept]) => kept); }
 
   /** Moves the face and turns the light of the room into the head's frame. */
-  live(w: Wearer, seconds: number, others: readonly RealHead[], uniforms: Record<string, IUniform>): void {
+  live(w: Wearer, seconds: number, others: readonly RealHead[], uniforms: Record<string, IUniform>, blend: boolean): void {
     const into = new Matrix4().copy(this.place).invert(), turned = new Matrix4().copy(this.turn).invert(), deg = 180 / Math.PI, neck = new Vector3(...PIVOT);
     // From the middle between the eyes to a point of the world, when the eyes reach it.
     const toward = (point: Vector3, reach: number, kind: boolean): Look | undefined => {
@@ -161,8 +161,11 @@ class RealHead {
     const drawn = this.drawn();
     for (const kept of this.levels.values()) {
       if (!drawn.includes(kept)) { kept.lit = false; continue; }
-      if (!kept.lit) kept.head!.wake();
-      kept.head!.setPose({ weights: this.face.weights, gaze: this.face.gaze, turn: this.turn, shift: this.shift, rims }); kept.head!.setLight(light, kept.lit ? .2 : 1);
+      // Refresh all cached passes together when the light changes abruptly.
+      const ease = kept.lit && blend;
+      if (!ease) kept.head!.wake();
+      kept.head!.setPose({ weights: this.face.weights, gaze: this.face.gaze, turn: this.turn, shift: this.shift, rims });
+      kept.head!.setLight(light, ease ? .2 : 1);
       kept.lit = true;
     }
   }
@@ -173,6 +176,8 @@ class RealHead {
 
 export class RealHeads {
   private readonly heads = new Map<string, RealHead>();
+  private lamps: number | undefined;
+  private minute: number | undefined;
   private readonly pending = new Set<Kept>();
   private readonly renderer: WebGLRenderer;
   private readonly size = new Vector2();
@@ -209,7 +214,14 @@ export class RealHeads {
   }
 
   /** Adds the heads of everybody near to the objects of the frame. `eye`: the viewer, or undefined in a map view. */
-  emit(list: Object3D[], people: readonly Wearer[], uniforms: Record<string, IUniform>, seconds: number, phone: boolean): void {
+  emit(list: Object3D[], people: readonly Wearer[], uniforms: Record<string, IUniform>, seconds: number, phone: boolean, minute?: number): void {
+    // The room changes in one draw on a switch or a seek. A paused
+    // picture may have no further frames in which to fade the old light.
+    const lamps = uniforms["homeLamps"]?.value as number | undefined;
+    const advance = minute !== undefined && this.minute !== undefined ? minute - this.minute : 0;
+    const blend = lamps === this.lamps && advance >= 0 && advance <= 1;
+    this.minute = minute;
+    this.lamps = lamps;
     const at = uniforms["skyEye"]?.value as ArrayLike<number> | undefined, eye = at && at[3]! > .5 ? new Vector3(at[0], at[1], at[2]) : undefined, here: [RealHead, Wearer][] = [];
     // The overhead camera has parallel rays. Its direction is the same at each face.
     const front = uniforms["skyFront"]?.value as ArrayLike<number> | undefined;
@@ -226,7 +238,7 @@ export class RealHeads {
     for (const [head, w] of here) {
       const levels = head.drawn();
       if (!levels.length) { head.rest(); continue; }
-      head.live(w, seconds, here.map(([h]) => h), uniforms);
+      head.live(w, seconds, here.map(([h]) => h), uniforms, blend);
       const free = balls.findIndex((b) => !b.w);
       if (free >= 0) { head.balls.forEach((b, i) => { balls[free + i]!.copy(b).w *= w.gone.value; }); headShade.headLamp.value.copy(head.way); }
       for (const kept of levels) { drawn.push({ head, kept }); list.push(...kept.stage.meshes); }

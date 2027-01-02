@@ -259,6 +259,7 @@ export class FlatPeople {
   private heads: RealHeads | undefined;
   private askedHeads: "no" | "asked" | "failed" = "no";
   private seconds = 0;
+  private minute: number | undefined;
   /** Counts how often the heads were let go: what arrives for an older visit is not taken. */
   private dropped = 0;
 
@@ -334,7 +335,7 @@ export class FlatPeople {
 
   update(items: readonly TrafficItem[], sleeping: ReadonlyMap<string, SleeperMotion>, seconds: number, flat: OpenFlat): readonly TrafficItem[] {
     const before = [...this.shown.values()].map(({ resident }) => resident), voices = items.some(({ character: c }) => !!c?.talk && wardrobe.has(c.character));
-    this.shown.clear(); this.seconds = seconds;
+    this.shown.clear(); this.seconds = seconds; this.minute = flat.night?.minute;
     if (flat.lockdown && !this.ready) return items;
     return items.filter(item => {
       const draw = item.character;
@@ -381,7 +382,7 @@ export class FlatPeople {
       resident.accessories(list, material);
     }
     if (feet) while (count < feet.length) feet[count++]!.set(0, 0, 0, 0);
-    this.heads?.emit(list, wearers, material.uniforms, this.seconds, phoneTier());
+    this.heads?.emit(list, wearers, material.uniforms, this.seconds, phoneTier(), this.minute);
   }
 
   private dropHeads(): void { this.heads?.dispose(); this.heads = undefined; this.askedHeads = "no"; this.dropped++; }
