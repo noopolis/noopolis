@@ -20,6 +20,7 @@ export function trafficStage(live: StreetLive, again: () => void, signal: AbortS
   let shown: DrawnTraffic | undefined;
   let clock: number | undefined, spent = 0;
   let latest: (() => void) | undefined, wake = 0;
+  let moved = false;
   let previous: SceneCamera | undefined, selected: string | null | undefined, stands = false;
   const begin = () => {
     const now = globalThis.document?.timeline?.currentTime;
@@ -39,7 +40,9 @@ export function trafficStage(live: StreetLive, again: () => void, signal: AbortS
     cancel();
   }, { once: true });
   return {
-    cancel,
+    // A touch pan already put the new camera on screen. Its first complete
+    // picture can finish over several paints, including on a paused street.
+    moved() { moved = true; cancel(); },
     // A seek or stop always replaces an unfinished picture. No earlier animation can undo it.
     hold(next?: () => void): boolean {
       latest = undefined;
@@ -57,6 +60,8 @@ export function trafficStage(live: StreetLive, again: () => void, signal: AbortS
       return pending;
     },
     draw(active: boolean, cut: Parameters<StreetLive["traffic"]>[0], camera: SceneCamera, id: string | null | undefined, station: boolean, requestedCamera = false, opening = false) {
+      const afterMove = moved;
+      moved = false;
       if (!active || cut || camera.perspective || !(globalThis.navigator?.maxTouchPoints > 0) || !automaticPhone() || qualityChoice() !== "auto") {
         previous = shown = undefined;
         cancel();
@@ -66,7 +71,7 @@ export function trafficStage(live: StreetLive, again: () => void, signal: AbortS
       const restart = changed || selected !== id || stands !== station;
       if (!opening || restart) shown = undefined;
       previous = camera;
-      if (requestedCamera && changed) {
+      if (requestedCamera && changed && !afterMove) {
         cancel();
         return live.traffic(cut, camera, id, station, again);
       }

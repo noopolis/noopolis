@@ -27,13 +27,14 @@ import { ratpBus, ratpMetro } from "./paris-vehicles.ts";
 import { jrCommuterCar, type TokyoTrainModel } from "./tokyo-vehicles.ts";
 import { cityCar, cityCarColor, cityTaxi, cityVan, isBrakingState, roadVehicleStyleKey, trafficSignalPost, vanStyle } from "./city-road-vehicles.ts";
 import {
-  buildOpenVehicle, isEnclosedVehicle, isTransitModel, vehicleCanopyMesh, vehicleSeats, vehicleSeatWorld,
+  buildOpenVehicle, isEnclosedVehicle, isTransitModel, vehicleCanopyMesh, vehicleSeats,
 } from "./vehicle-interiors.ts";
-import { lookModel, lookPose, lookWhole, restingSize, riddenMesh, riderLook } from "./body-look-models.ts";
-import type { DressedFigure, LiveLooks } from "../../core/index.ts";
+import { lookModel, lookPose, lookWhole, riddenMesh, riderLook } from "./body-look-models.ts";
+import { finishSteps, type DressedFigure, type LiveLooks, type WorkSteps } from "../../core/index.ts";
 import { workingBarista } from "./barista-render.ts";
 import { riggedModel, trafficRig } from "./traffic-rig.ts";
 import { momentLook, withPeriodLook, wornLook, type Tray } from "./worn-look.ts";
+import { seatRiders } from "./traffic-riders.ts";
 import { vehicleOccupants } from "./vehicle-occupants.ts";
 
 // Local +X is the direction of travel. Every dimension is in the city's model metres.
@@ -294,6 +295,11 @@ function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware,
 }
 
 export function trafficInstances(poses: readonly TrafficPose[], architecture = "modern", vehicles: VehicleModels = {}, cityVehicles?: RoadVehicleStyle, looks?: LiveLooks): TrafficInstance[] {
+  return finishSteps(trafficInstanceSteps(Infinity, poses, architecture, vehicles, cityVehicles, looks));
+}
+
+export function* trafficInstanceSteps(ms: number, poses: readonly TrafficPose[], architecture = "modern", vehicles: VehicleModels = {}, cityVehicles?: RoadVehicleStyle, looks?: LiveLooks): WorkSteps<TrafficInstance[]> {
+  const budget = Number.isFinite(ms) ? { until: performance.now() + ms, built: false, ms } : undefined;
   const rides = new Set<string>(), instances: TrafficInstance[] = [];
   for (const given of poses) {
     const isRobotSit = given.sit && !given.dressed && (!looks || looks(given.id ?? "") === "robot" && !looks.character?.(given.id ?? ""));
@@ -350,13 +356,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       const seat: Point = [ax + x * scale * turn[0], ay + (surface - robotSeatHeight) * scale, az + x * scale * turn[1]];
       body = { id: riderId, hardware, posture: "riding", at: seat, carrierMesh: template(model, mode, hardware, false, true), ...(look && { look }) };
     } else if (seats?.length && occupants.length) {
-      const visibleCount = Math.min(occupants.length, seats.length);
-      riders = occupants.slice(0, visibleCount).map((riderId, index): SeatedRider => {
-        const seat = seats[index]!, riderHardware = robotHardware(riderId), look = looks && lookModel(looks(riderId), riderId, lookPose(seat.posture), false, undefined, looks.profile?.(riderId));
-        return { id: riderId, hardware: riderHardware, posture: seat.posture, idle: true, heading,
-          at: vehicleSeatWorld(at, turn, scale, seat), scale: look ? restingSize(look, scale * seat.scale) : scale * seat.scale,
-          ink: look?.ink ?? materialRgb(robotEnamel(riderHardware)), fallbackMesh: look ? lookWhole(look) : seatedRobotMesh(riderHardware), ...(look && { look }) };
-      });
+      riders = yield* seatRiders(occupants, seats, at, turn, scale, heading, looks, budget);
     }
     const open = !pose.underground && (!!riders?.length || isTransitModel(model)) && !(model === "car" && !!roadVehicles);
     const stride = pose.stride;

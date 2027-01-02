@@ -184,7 +184,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   }
   function paintScene(changedCamera: boolean): void {
     if (!camera) return;
-    if (move(city.mapCity && !cut ? camera : undefined, live.frame?.renderTick)) { stage.cancel(); return; }
+    if (move(city.mapCity && !cut ? camera : undefined, live.frame?.renderTick)) { stage.moved(); return; }
     city.refresh?.();
     const viewer = camera.perspective?.viewer;
     live.prepare(cut, viewer);
