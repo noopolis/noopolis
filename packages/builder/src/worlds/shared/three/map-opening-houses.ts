@@ -8,7 +8,7 @@ export class OpeningHouses {
   private view: AxisView | undefined;
   private parent: number | undefined;
   finishing = false;
-  readonly rest = new Map<number, WorkSteps<TileData>>();
+  readonly rest = new Map<number, { steps: WorkSteps<TileData>; from: unknown }>();
   readonly partial = new Set<number>();
 
   get active(): boolean { return this.parent !== undefined; }
@@ -27,6 +27,14 @@ export class OpeningHouses {
       for (const key of keys) this.partial.add(key);
     }
     return this.active && this.parent !== parent;
+  }
+
+  // Later survey pages update one block at a time. Only discard work
+  // if the tile itself has changed, just as for ordinary tile builds.
+  invalidate(drawnFrom: (key: number) => unknown): void {
+    for (const [key, { from }] of this.rest) {
+      if (from === undefined || from !== drawnFrom(key)) this.rest.delete(key);
+    }
   }
 
   finish(stale: Set<number>): void {

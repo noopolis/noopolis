@@ -132,8 +132,7 @@ export class MapTiles {
     if (district && this.source.approach) this.source.approach.call(this.source);
     const generation = this.source.generation?.call(this.source) ?? 0;
     if (generation !== this.boxGeneration) {
-      this.finishOpening();
-      this.houses.rest.clear();
+      this.houses.invalidate(key => this.drawnFrom(key));
       this.boxGeneration = generation;
       this.boxes.clear();
       this.street.length = 0;
@@ -261,8 +260,8 @@ export class MapTiles {
       const fast = Boolean(cover && !old && spec.buildFastInSteps);
       const first = this.houses.active && this.houses.partial.has(key) && this.source.openingHouses;
       const rest = this.houses.rest.get(key);
-      const builder = first ? { ...spec, buildInSteps: () => first.build(column, row, view, sun, steps => this.houses.rest.set(key, steps)) } :
-        rest ? { ...spec, buildInSteps: () => rest } : spec;
+      const builder = first ? { ...spec, buildInSteps: () => first.build(column, row, view, sun, steps => this.houses.rest.set(key, { steps, from: this.drawnFrom(key) })) } :
+        rest ? { ...spec, buildInSteps: () => rest.steps } : spec;
       const began = this.now(), data = this.building.build(key, builder, column, row, () => over(limit), fast);
       const took = this.now() - began; this.worst = Math.max(this.worst, took);
       // A tile built in steps whose slice ran out goes on in the next frame.
