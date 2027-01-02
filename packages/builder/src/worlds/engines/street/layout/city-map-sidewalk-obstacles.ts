@@ -1,12 +1,11 @@
 // Fast spatial obstacle checks, per-side sidewalk clearance scoring, shared-street detection,
 // and parallel footway nudging for real-city walking corridors. Pure layout geometry (no three.js, no DOM).
-import { ringsHold } from "../../../shared/layout/index.ts";
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
+import { boxCellIndex, ringsHold } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBox, MapBuilding, MapRings, MapWay } from "./city-map-data.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
 import { boxOf, distanceToRing, projectOnSegment } from "./city-map-plane.ts";
-import {
-  deckWidth, DRIVABLE_WAYS, RAIL_BALLAST_HALF, SIDEWALK_WIDTH, TRAM_BED_HALF, wayHalfWidth,
-} from "./city-map-way-width.ts";
+import { deckWidth, DRIVABLE_WAYS, RAIL_BALLAST_HALF, SIDEWALK_WIDTH, TRAM_BED_HALF, wayHalfWidth } from "./city-map-way-width.ts";
 import { ELEVATED_CANOPY_BASE } from "./city-stop-clearance.ts";
 import type { Point2 } from "./street-path-types.ts";
 
@@ -74,27 +73,36 @@ const WATER_CELL = 48, WALL_REACH = 0.5;
 
 /** Spatial clearance lookup over drawn (unsimplified when available) roads, rails, water and ground-level buildings. */
 export class SidewalkObstacles {
-  private readonly map: CityMap | undefined;
+  private map: CityMap | undefined;
   private readonly roads = new Map<number, SegmentEntry[]>();
   private readonly rails = new Map<number, SegmentEntry[]>();
-  private readonly waters = new Map<number, WaterBox[]>();
+  private readonly waters = boxCellIndex<WaterBox>(water => water.box, WATER_CELL);
   private readonly houses = new Map<number, readonly MapBuilding[]>();
   private readonly roadNeighbors = neighbors(this.roads);
   private readonly railNeighbors = neighbors(this.rails);
 
   constructor(ways: readonly MapWay[], map?: CityMap) {
+    if (map || ways.length) finishSteps(this.index(ways, map));
+  }
+
+  static *prepare(map: CityMap): WorkSteps<SidewalkObstacles> {
+    const obstacles = new SidewalkObstacles([]);
+    yield* obstacles.index([], map);
+    return obstacles;
+  }
+
+  private *index(ways: readonly MapWay[], map?: CityMap): WorkSteps<void> {
     this.map = map;
+    let count = 0;
     const roadWays = map?.ways.length ? map.ways : ways;
     const file = (grid: Map<number, SegmentEntry[]>, entry: SegmentEntry, pad: number): void => {
       const minX = Math.floor((Math.min(entry.a[0], entry.b[0]) - pad) / CELL);
       const maxX = Math.floor((Math.max(entry.a[0], entry.b[0]) + pad) / CELL);
       const minZ = Math.floor((Math.min(entry.a[1], entry.b[1]) - pad) / CELL);
       const maxZ = Math.floor((Math.max(entry.a[1], entry.b[1]) + pad) / CELL);
-      for (let cx = minX; cx <= maxX; cx++) {
-        for (let cz = minZ; cz <= maxZ; cz++) {
-          const k = cellKey(cx, cz), list = grid.get(k);
-          if (list) list.push(entry); else grid.set(k, [entry]);
-        }
+      for (let cx = minX; cx <= maxX; cx++) for (let cz = minZ; cz <= maxZ; cz++) {
+        const k = cellKey(cx, cz), list = grid.get(k);
+        if (list) list.push(entry); else grid.set(k, [entry]);
       }
     };
     for (let wi = 0; wi < roadWays.length; wi++) {
@@ -102,6 +110,7 @@ export class SidewalkObstacles {
       if ((way.flags & WAY_TUNNEL) || !DRIVABLE_WAYS.has(way.kind) || way.points.length < 2) continue;
       const half = wayHalfWidth(way);
       for (let i = 0; i + 1 < way.points.length; i++) {
+        if (++count % 128 === 0) yield;
         file(this.roads, { a: way.points[i]!, b: way.points[i + 1]!, half, wayIndex: wi }, half + 0.5);
       }
     }
@@ -110,18 +119,14 @@ export class SidewalkObstacles {
         if ((rail.flags & WAY_TUNNEL) || (rail.kind !== "tram" && rail.kind !== "rail") || rail.points.length < 2) continue;
         const half = rail.kind === "tram" ? TRAM_BED_HALF : RAIL_BALLAST_HALF;
         for (let i = 0; i + 1 < rail.points.length; i++) {
+          if (++count % 128 === 0) yield;
           file(this.rails, { a: rail.points[i]!, b: rail.points[i + 1]!, half, wayIndex: -1 }, half + 0.4);
         }
       }
       for (const rings of map.water) {
         if ((rings[0]?.length ?? 0) < 3) continue;
-        const box = boxOf(rings[0]!), water = { box, rings };
-        for (let cx = Math.floor(box[0] / WATER_CELL); cx <= Math.floor(box[1] / WATER_CELL); cx++) {
-          for (let cz = Math.floor(box[2] / WATER_CELL); cz <= Math.floor(box[3] / WATER_CELL); cz++) {
-            const key = cellKey(cx, cz), list = this.waters.get(key);
-            if (list) list.push(water); else this.waters.set(key, [water]);
-          }
-        }
+        if (++count % 128 === 0) yield;
+        this.waters.add({ box: boxOf(rings[0]!), rings });
       }
     }
   }
@@ -148,8 +153,7 @@ export class SidewalkObstacles {
   }
 
   inWater(x: number, z: number): boolean {
-    const cell = cellKey(Math.floor(x / WATER_CELL), Math.floor(z / WATER_CELL));
-    for (const w of this.waters.get(cell) ?? []) {
+    for (const w of this.waters.at(x, z)) {
       const [l, r, n, f] = w.box;
       if (x < l || x > r || z < n || z > f) continue;
       if (ringsHold(w.rings, x, z)) return true;

@@ -4,8 +4,15 @@ const cellKey = (i: number, j: number): number => (i + 32768) * 65536 + (j + 327
 
 /** The items whose box ([left, right, near, far]) touches the cell of a point; `cell` is the cell's side. */
 export function boxCells<T>(items: readonly T[], box: (item: T) => readonly number[], cell: number): (x: number, z: number) => readonly T[] {
+  const cells = boxCellIndex(box, cell);
+  for (const item of items) cells.add(item);
+  return cells.at;
+}
+
+/** Populate the same grid in batches when a city has thousands of obstacles. */
+export function boxCellIndex<T>(box: (item: T) => readonly number[], cell: number) {
   const cells = new Map<number, T[]>();
-  for (const item of items) {
+  const add = (item: T): void => {
     const [l, r, n, f] = box(item) as [number, number, number, number];
     for (let i = Math.floor(l / cell); i <= Math.floor(r / cell); i++)
       for (let j = Math.floor(n / cell); j <= Math.floor(f / cell); j++) {
@@ -13,6 +20,7 @@ export function boxCells<T>(items: readonly T[], box: (item: T) => readonly numb
         if (list) list.push(item);
         else cells.set(cellKey(i, j), [item]);
       }
-  }
-  return (x, z) => cells.get(cellKey(Math.floor(x / cell), Math.floor(z / cell))) ?? NONE;
+  };
+  const at = (x: number, z: number): readonly T[] => cells.get(cellKey(Math.floor(x / cell), Math.floor(z / cell))) ?? NONE;
+  return { add, at };
 }
