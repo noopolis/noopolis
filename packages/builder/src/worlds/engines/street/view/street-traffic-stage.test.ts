@@ -24,9 +24,9 @@ function setup(steps = 4) {
   vi.stubGlobal("requestAnimationFrame", (run: () => void) => setTimeout(run, 16));
   vi.stubGlobal("cancelAnimationFrame", clearTimeout);
   vi.spyOn(performance, "now").mockImplementation(() => now);
-  const stage = trafficStage(live as unknown as StreetLive, again, controller.signal);
+  const repeat = vi.fn(), stage = trafficStage(live as unknown as StreetLive, again, controller.signal, repeat);
   const draw = (slice = true) => stage.draw(slice, undefined, camera, undefined, false);
-  return { stage, draw, controller, full, again, timeline, calls: () => calls };
+  return { stage, draw, controller, full, again, timeline, repeat, calls: () => calls };
 }
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); });
@@ -132,4 +132,21 @@ it("places traffic in slices on the first full paint after a touch pan", () => {
   expect(paint(50)).toEqual(["ready"]);
   expect(full).toHaveBeenCalledOnce();
   expect(paint(80)).toEqual(["full"]);
+});
+
+it("keeps the last complete buffers on screen until the released view can replace them", () => {
+  const { stage, timeline, repeat } = setup(9);
+  const target = { ...camera, ox: camera.ox + 50 };
+  const paint = () => stage.draw(true, undefined, target, null, false, true);
+  stage.moved();
+  expect(paint()).toBeUndefined();
+  expect(repeat).toHaveBeenLastCalledWith(target);
+  timeline.currentTime++;
+  expect(paint()).toBeUndefined();
+  expect(repeat).toHaveBeenCalledTimes(2);
+  timeline.currentTime++;
+  expect(paint()).toEqual(["ready"]);
+  timeline.currentTime++;
+  expect(paint()).toBeUndefined();
+  expect(repeat).toHaveBeenCalledTimes(2);
 });
