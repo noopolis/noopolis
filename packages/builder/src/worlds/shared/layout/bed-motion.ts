@@ -30,6 +30,9 @@ export function bedMotion(cover: BedCover, id: string, minute: number, exit = 0)
   return { cover, exit, roll, side, stretch, fold: smooth(.23, .49, exit) };
 }
 
+// The blanket hides the legs until it is turned down (bedMotion fold).
+export const legsOut = (motion: BedMotion): number => smooth(.22, .3, motion.exit);
+
 // The walker stops just outside the edge. A wall-side sleeper uses the foot of the bed.
 export function bedside(c: BedCover, scale: number): Triple {
   const space = (c.clearance ?? .145) * scale;
@@ -81,7 +84,7 @@ export function sleeperMatrices(skin: MeshSkin, motion: BedMotion, scale: number
       turn: [pitch - (tucked ? .65 : .28) * (1 - sit), 0, yaw + .09 * s],
     };
     // The lower arm folds under the cheek. The upper hand rests near the chest, then gathers the sheet.
-    const tuck = Math.max(0, -s * roll), restHand = tucked ? .04 + .08 * tuck : .105 + .11 * tuck;
+    const tuck = Math.max(0, -s * roll), restHand = tucked ? .04 + .08 * tuck : .16 + .08 * tuck;
     p.hands[i] = {
       at: place(mix(-restHand - .38 * stretch + .19 * reach, .16 + .09 * lean - .13 * stand, sit),
         mix((tucked ? .032 - .03 * tuck : .125 - .121 * tuck) + .18 * stretch + .095 * reach, .062 - .082 * stand, sit),

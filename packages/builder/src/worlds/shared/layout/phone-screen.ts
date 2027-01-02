@@ -1,8 +1,9 @@
 // What is on a person's phone at a minute: whether it is in their hand, at their ear, held out to show someone or in a
 // pocket, and which part of Moltnet it shows (the chats, one thread, a post in the Agora or a call). It is worked out from what
 // the person does at home (home-day.ts, the same reading the street view acts on) and their seeded Moltnet, so the
-// phone drawn in a hand and the sidebar's Phone tab read one state. Pure: the same person and minute give one screen.
+// phone drawn in a hand and the sidebar's Phone tab read one state. Autonomous residents have no scripted calls.
 import { cardOf, householdMeals, phoneInbox, seededDraw, type AgoraCard, type MoltnetInbox, type Person, type Society } from "@noopolis/model";
+import { isMindControlled, mindSleepOverride, observedHomeRoom } from "./mind-home-spots.ts";
 import { cityPlaces } from "./city-layout.ts";
 import { homeActivity, type HomeActivity } from "./house-routines.ts";
 import { cardLight } from "./moltnet-card.ts";
@@ -14,6 +15,7 @@ export interface PhoneScreen {
   /** What the person does now, as the street view reads it; undefined while away from home. */
   activity: HomeActivity | undefined;
   hold: PhoneHold;
+  typing?: true;
   view: PhoneView;
   /** The room a thread or a call shows. */
   room?: string | undefined;
@@ -44,6 +46,7 @@ export function phoneActivity(s: Society, personId: string, place: string | unde
   if (!byId) places.set(s, byId = cityPlaces(s).places);
   const site = byId.get(place);
   if (site?.kind !== "house" || !site.members.some((p) => p.id === personId)) return undefined;
+  if (isMindControlled(personId)) return mindSleepOverride(personId) ? "sleep" : observedHomeRoom(personId, place);
   let byHome = meals.get(s);
   if (!byHome) meals.set(s, byHome = householdMeals(s));
   return homeActivity(site, personId, minute, byHome.get(place), s.teams.find((t) => t.id === place)?.homeDay?.moments ?? []);
@@ -82,11 +85,13 @@ export function screenOf(inbox: MoltnetInbox, person: string, activity: HomeActi
 const kept = new Map<string, PhoneScreen>();
 
 /** A person's phone screen at `minute`, given what they do now. Kept per minute: the view asks it every frame. */
-export function phoneScreen(s: Society, person: Person, activity: HomeActivity | undefined, minute: number): PhoneScreen {
-  const at = Math.floor(minute), key = `${s.id}|${person.id}|${activity}|${at}`;
+export function phoneScreen(s: Society, person: Person, activity: HomeActivity | undefined, minute: number, typing = false): PhoneScreen {
+  const at = Math.floor(minute), key = `${s.id}|${person.id}|${activity}|${at}|${typing}`;
   const found = kept.get(key);
   if (found) return found;
-  const screen = screenOf(phoneInbox(s, person, at), person.id, activity, at);
+  const screen: PhoneScreen = typing
+    ? { person: person.id, activity, hold: "hand", typing: true, view: "chats", tone: toneOf(person.id), pattern: patternOf(person.id), minute: at }
+    : screenOf(phoneInbox(s, person, at), person.id, activity, at);
   if (kept.size > 512) kept.clear();
   kept.set(key, screen);
   return screen;

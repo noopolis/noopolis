@@ -190,6 +190,12 @@ export function* prepareFloorGrid(frame: PlaceFrame): WorkSteps<void> {
 
 /** The floor's rooms on the grid: how many of them fit in order, and how many cells are left for spare rooms. */
 export function fitFloor(frame: PlaceFrame, rooms: readonly PlanRoom[]): FloorFit {
+  // Keep the original bays on flats that still fit. A sibling floor may need narrower bays for a child's room.
+  if (frame.layout.homeColumns && rooms.some(room => room.type === "living")) {
+    const { homeColumns, ...layout } = frame.layout;
+    const wide = fitFloor({ ...frame, layout: { ...layout, columns: homeColumns } }, rooms);
+    if (wide.placed === rooms.length) return wide;
+  }
   const grid = gridOf(frame);
   if (!grid.columns.length) return { ...strips(frame, rooms), placed: rooms.length, free: 0 };
   const slots: (Slot | undefined)[] = rooms.map(() => undefined), taken = new Set<Column>();

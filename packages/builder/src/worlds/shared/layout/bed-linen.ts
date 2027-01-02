@@ -80,4 +80,6 @@ export interface OpenFlat {
   lockdown?: boolean;
   residents?: boolean;
   pyjamas?: ReadonlySet<string>;
+  dishes?: readonly import("./dish-spots.ts").DishSpot[];
+  things?: readonly import("./thing-spots.ts").ThingSpot[];
 }

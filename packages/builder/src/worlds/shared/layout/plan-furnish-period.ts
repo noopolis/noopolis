@@ -215,7 +215,7 @@ const chairs = (length: number): number[] => {
 
 // A dining chair whose back is on the side `s` (+1 toward +z).
 function seat(plan: Floorplan, m: MeshSink, x: number, z: number, s: number, aisleX = x): void {
-  plan.homePlaces.push(homeSeat(x, .52, z, -s * Math.PI / 2, .22, aisleX, { kind: "table" }));
+  plan.homePlaces.push(homeSeat(x, .52, z, -s * Math.PI / 2, .22, aisleX, { kind: "table", top: .26 }));
   diningChair(m, x, z, -s * Math.PI / 2, "#7a5236", "#b5875b");
 }
 
@@ -261,7 +261,7 @@ function bistro({ m, w, front: limit }: PeriodArea, plan: Floorplan, s: number):
     roundTable(m, x, z, .42, .78, "#c69d6d", "#8a6a48");
     tableThings(m, x, z, .78, 1);
     for (const dx of [-1, 1]) {
-      plan.homePlaces.push(homeSeat(x + dx * .72, .52, z, dx > 0 ? Math.PI : 0, .22, x + dx * .72, { kind: "table" }));
+      plan.homePlaces.push(homeSeat(x + dx * .72, .52, z, dx > 0 ? Math.PI : 0, .22, x + dx * .72, { kind: "table", top: .26 }));
       diningChair(m, x + dx * .72, z, dx > 0 ? Math.PI : 0, "#7a5236", "#b5875b");
     }
   })) return;

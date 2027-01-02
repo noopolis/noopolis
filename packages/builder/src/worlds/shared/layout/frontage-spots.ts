@@ -1,6 +1,7 @@
 // Street frontage: staff stand in a place's lit windows, and a share of its visitors
 // sit on the terrace. The share matches simfile's terraceShare. Nothing here is city-specific.
 import type { Team } from "@noopolis/model";
+import { isMindControlled } from "./mind-home-spots.ts";
 import type { PlaceFrame } from "./place-frame.ts";
 import { fromOrigin, headingToWorld, toWorld } from "./place-frame.ts";
 import type { Point2 } from "./footprint-geometry.ts";
@@ -210,7 +211,8 @@ export function applyFrontage<P extends FrontPose>(
     const windows = open ? (near.length ? near : spotsFor(site, frontage).windows) : [];
     const extras = frontage.terrace ? [] : here.filter((agent) => !memberIds.has(agent.id));
     // Only the staff stand in the map's own windows; visitors stay inside.
-    const windowPeople = (near.length ? staff : staff.length ? [...staff, ...extras] : here).slice(0, windows.length);
+    const windowPeople = (near.length ? staff : staff.length ? [...staff, ...extras] : here)
+      .filter(person => !isMindControlled(person.id)).slice(0, windows.length);
     windows.forEach((spot, i) => {
       const person = windowPeople[i];
       if (!person) return;

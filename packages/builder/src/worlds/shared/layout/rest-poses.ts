@@ -35,6 +35,8 @@ export interface RestPlace {
   shift?: ActShift | undefined;
   // How far ahead an open window's sill is, for someone standing at it to lean out over it.
   sill?: number | undefined;
+  // On a chair: where the eyes go, as a turn to the left.
+  look?: number | undefined;
 }
 
 /** Where a hand goes: a goal of its own, or a contact on the posed body: along a thigh (0 hip, 1 knee), or a point
@@ -43,7 +45,7 @@ export type HandGoal = LimbGoal | { thigh: 0 | 1; u: number; across?: number; li
   | { on: "head" | "chest"; offset: Vec3; pole: Vec3; turn?: Vec3 };
 export interface HeldPose extends Omit<BodyPose, "hands"> { hands: [HandGoal, HandGoal]; props?: readonly Prop[] }
 /** Something a hand holds while the pose lasts. */
-export type Prop = "phone" | "cup" | "laptop" | "spoon" | "fork" | "plate" | "pot" | "book" | "controller" | "meme" | "mixer" | "dish" | "saucepan";
+export type Prop = "phone" | "cup" | "laptop" | "spoon" | "fork" | "plate" | "pot" | "book" | "controller" | "meme" | "mixer" | "dish" | "saucepan" | "flask" | "thing" | "thing-left";
 
 export type SofaKey = "settled" | "listen" | "back" | "slouch" | "armrest" | "cross" | "figure" | "tuck" | "curl" | "lie" | "phone";
 export type PairKey = "lean" | "hold" | "feet" | "lap";
@@ -278,7 +280,11 @@ export function chairPose(key: ChairKey | "eat" | "type", r: RestSkeleton, v: nu
     p.hands = [{ at: abs(r, reach, wrist, -.07), pole: [-.4, poleY, -poleZ], turn: [0, 0, .5] }, { at: abs(r, reach + .02, wrist, .07), pole: [-.4, poleY, poleZ], turn: [0, 0, -.5] }];
     if (key === "elbows") p.hands[lead as 0 | 1] = { at: abs(r, .2, top + .2, s * .04), pole: [.2, tall ? .15 : -1, s * (tall ? 1 : .4)], turn: [-.9, 0, -s * .3] };
     // The plate before them, the fork in the right hand; or the laptop.
-    if (key === "eat") { p.props = ["fork", "plate"]; p.place = abs(r, .33, top, .02); }
+    if (key === "eat") {
+      p.props = ["fork", "plate"]; p.place = abs(r, .33, top, .02);
+      // The other hand lies beside the plate, not on the food.
+      p.hands[0] = { ...p.hands[0], at: abs(r, .2, wrist, -.16) };
+    }
     if (key === "type") { p.props = ["laptop"]; p.place = abs(r, .37, top, 0); }
   }
   return p;

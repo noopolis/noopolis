@@ -6,9 +6,14 @@
 // (idle-signals.ts springStep): a little overshoot, then still. Looks only.
 import { liveNoise, smooth, type SpeechPose } from "../../core/index.ts";
 import { bone, boneOf, skinPoint, type RestSkeleton, type SkeletonMeasures, type Triple } from "./body-skeleton.ts";
-import { apply, euler, mul, skinMatrices, solvePose, type BodyPose, type LimbGoal, type SolvedPose } from "./body-pose.ts";
+import { chestFrame, skinMatrices, solvePose, turned, type BodyPose, type LimbGoal, type SolvedPose } from "./body-pose.ts";
 import { beat, envelope, habit, pulse, slotUnit, springHold, springStep, swing } from "./idle-signals.ts";
-import { homeActMotion, homeActPose } from "./home-poses.ts";
+import { asidePose } from "./aside-pose.ts";
+import { isAside } from "./asides.ts";
+import { forkWay, gesturePose, gestureProps, type PosedGesture } from "./gesture-pose.ts";
+import { homeActMotion, homeActPose, standing } from "./home-poses.ts";
+import { SIP_LASTS } from "./mind-gestures.ts";
+import { flaskSip } from "./post-poses.ts";
 import { bedPose, chairPose, counterPose, pairPose, sofaPose, transitPose, type ChairKey, type HandGoal, type HeldPose, type Prop,
   type RestPlace, type SofaKey, type TransitKey } from "./rest-poses.ts";
 
@@ -27,6 +32,10 @@ export interface ActInput {
   mateTalking?: boolean | undefined;
   speech?: SpeechPose | undefined;
   listening?: number | undefined;
+  // A sip, a nod or a thing changing hands, over whatever else they do (mind-gestures.ts).
+  gesture?: PosedGesture | undefined;
+  // Where the lips of the drawn character are, from the head joint (drawn-mouth.ts).
+  mouth?: Triple | undefined;
 }
 export interface Acting { pose: BodyPose; solved: SolvedPose; props: readonly Prop[]; key: string }
 
@@ -62,10 +71,11 @@ function keyAt(input: ActInput, t: number): Key {
   // Something in hand at home (home-poses.ts) holds while it lasts.
   const doing = place.act && homeActPose(place.act, rest, place, v);
   if (doing && place.act) return { name: place.act, start: -Infinity, build: () => doing };
+  if (place.kind === "stand") return { name: "standing", start: -Infinity, build: () => standing(rest) };
   if (place.kind === "stove") return { name: "counter", start: -Infinity, build: () => counterPose(rest, v, place.top, place.front) };
   if (place.kind === "table" || place.kind === "desk") {
     const work = place.kind === "desk" ? "type" : "eat", s = segment(t, 25, 70, seed);
-    const name = slotUnit(seed + .3, s.n) < .7 ? work : pick(tableWeights, slotUnit(seed + .4, s.n));
+    const name = place.act !== "sit" && slotUnit(seed + .3, s.n) < .7 ? work : pick(tableWeights, slotUnit(seed + .4, s.n));
     return { name, start: s.start, build: () => chairPose(name as ChairKey, rest, v, place.top) };
   }
   if (place.kind === "chair") {
@@ -128,19 +138,6 @@ const arc = (from: readonly number[], to: readonly number[], k: number, bow: rea
   return [line[0] + bow[0]! * b, line[1] + bow[1]! * b, line[2] + bow[2]! * b];
 };
 
-// A point and a direction given in the chest's frame of a pose, in the body's: so a stretch goes up over the head and a
-// hand to the face finds the face however the body leans.
-function chestFrame(rest: RestSkeleton, p: BodyPose): (offset: readonly number[]) => Vec3 {
-  const j = rest.joints, pelvis = euler(p.pelvis), turn = mul(pelvis, euler(p.chest));
-  const pivot = apply(pelvis, [j[bone.chest]![0] - j[bone.pelvis]![0], j[bone.chest]![1] - j[bone.pelvis]![1], j[bone.chest]![2] - j[bone.pelvis]![2]]);
-  const base: Vec3 = [j[bone.pelvis]![0] + p.root[0] + pivot[0], j[bone.pelvis]![1] + p.root[1] + pivot[1], j[bone.pelvis]![2] + p.root[2] + pivot[2]];
-  return (o) => { const v = apply(turn, o); return [base[0] + v[0], base[1] + v[1], base[2] + v[2]]; };
-}
-const turned = (rest: RestSkeleton, p: BodyPose): ((d: readonly number[]) => Vec3) => {
-  const turn = mul(euler(p.pelvis), euler(p.chest));
-  return (d) => apply(turn, d);
-};
-
 // Small motion over a held pose: breath, weight, gaze, talk, habits and fidgets.
 function layer(input: ActInput, p: BodyPose, key: string): BodyPose {
   const { t, id, place, talking, mateTalking, rest } = input, chest = chestFrame(rest, p), along = turned(rest, p), seed = liveNoise(id, "body-idle"), s2 = liveNoise(id, "body-acting-fine");
@@ -166,7 +163,7 @@ function layer(input: ActInput, p: BodyPose, key: string): BodyPose {
   if (place.kind !== "stove" && place.kind !== "stand") out.root[1] += .004 * Math.abs(shift);
   out.root[2] += .008 * shift;
   // Gaze: places it springs between, toward the partner while they talk, back to the phone or the work.
-  const busy = key === "phone" || key === "eat" || key === "type" || key === "counter" || !!place.act;
+  const busy = key === "phone" || key === "eat" || key === "type" || key === "counter" || !!place.act && place.act !== "sit";
   const m = place.mate?.side ?? 0, toward = -m * (place.kind === "sofa" ? .75 : .2);
   const look = springHold(t, [2.2, 6.5], 8, s2 + 2, .45, -.45, .45), nod = springHold(t, [3, 8], 7, s2 + 3, .5, -.15, .15);
   const attention = input.speech?.attention ?? (talking ? 1 : 0), listening = input.listening ?? (mateTalking ? 1 : 0);
@@ -239,9 +236,10 @@ function layer(input: ActInput, p: BodyPose, key: string): BodyPose {
     }
   } else if (key === "eat") {
     // Bites with the fork hand.
-    const bite = pulse(t, [5, 11], 2.4, s2 + 10), g = out.hands[1], s = 1;
-    g.at = lerp(g.at, chest([.12, .3, s * .03]), bite); g.pole = lerp(g.pole, along([-.2, -1, s]), bite);
-    out.head[0] -= .12 * bite;
+    const bite = pulse(t, [5, 11], 2.4, s2 + 10), g = out.hands[1];
+    g.pole = lerp(g.pole, along([.5, -1, .3]), bite);
+    out.head[0] -= .25 * bite;
+    if (out.place) forkWay(out, rest, out.place, input.mouth, bite);
   } else if (key === "type") {
     for (const i of [0, 1] as const) out.hands[i].at[1] += .006 * Math.max(0, beat(t, 3.1 + i * .7, s2 + i));
   } else homeActMotion(key, t, out, s2, chest);
@@ -298,9 +296,17 @@ export function act(input: ActInput): Acting {
         head: [final.head[0] - tilt * .7, final.head[1], final.head[2]] });
     }
   }
+  const sip = input.place.act === "flask" && !input.gesture ? flaskSip(input.t, liveNoise(input.id, "body-acting-fine"), SIP_LASTS) : undefined;
+  const gesture = sip === undefined ? input.gesture : { act: "drink" as const, t: sip };
+  if (gesture && input.place.kind !== "bed") {
+    const { act: move, t: since, yaw } = gesture;
+    if (isAside(move)) asidePose(final, input.rest, move, since, input.mouth, yaw);
+    else gesturePose(final, input.rest, gesture, input.mouth);
+    solved = solvePose(input.rest, final);
+  }
   // The hips never sink into the seat, not even halfway from lying down to sitting up: what would sink lifts.
   const sunk = input.rest.seat - .02 - hipsLow(input, solved);
   if (sunk > 0) solved = solvePose(input.rest, { ...final, root: [final.root[0], final.root[1] + sunk, final.root[2]] });
-  const { held, key } = was && shift.done < .5 ? was : now;
-  return { pose: final, solved, props: held.props ?? [], key: key.name };
+  const { held, key } = was && shift.done < .5 ? was : now, props = held.props ?? [];
+  return { pose: final, solved, props: gesture ? gestureProps(props, gesture) : props, key: key.name };
 }

@@ -29,6 +29,8 @@ export interface FootprintLayout {
   // How many columns of rooms each band (behind the hall, then before it) is cut into; without them each room is one
   // strip of its band (footprint-cells.ts).
   columns?: number[];
+  // A family flat may need an extra room. Other floors can keep the original bays.
+  homeColumns?: number[];
   // One row of rooms beside the hall, or two rows either side of it.
   rows: 1 | 2;
   // The hall's band across the plan (back and front z) and the run of its centre line inside the footprint.

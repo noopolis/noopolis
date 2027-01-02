@@ -65,7 +65,7 @@ export function kitchen(m: MeshSink, x: number, z: number): HomePlace[] {
   for (const row of [1, -1]) for (const side of [-1, 1]) {
     const sx = x + side * .83, sz = z + .48 + row * .87, facing = -row * deskHeading;
     if (!kit || !kitChair(m, "dining-chair", sx, sz, facing, chairTop)) chair(m, sx, sz, "#cf9c6e", facing);
-    spots.push(homeSeat(sx, chairTop, sz, facing, .31, x + side * 1.37, { kind: "table" }));
+    spots.push(homeSeat(sx, chairTop, sz, facing, .31, x + side * 1.37, { kind: "table", top: .88 - chairTop }));
   }
   // The cook stands before the stand-in's hob, the worktop's face a step ahead; the kit's cooker moves the spot to it
   // (kitchenWork).

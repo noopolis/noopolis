@@ -5,7 +5,7 @@ import {
 } from "../layout/index.ts";
 import type { FaceExpression, LiveDaylight, LiveWeather, NormalizedLiveFrame, WornNow } from "../../core/index.ts";
 import type { AgentPose, Located, PhoneScreen, Point3 } from "../layout/index.ts";
-import { idleSeconds } from "../layout/index.ts";
+import { idleSeconds, mindGesture, type Gesture } from "../layout/index.ts";
 import { neutralFace } from "./robot-avatars.ts";
 import { worldKpiPanel } from "./world-kpis.ts";
 import { shownLines } from "./city-speech-lines.ts";
@@ -47,7 +47,7 @@ export interface LiveLayer {
   // How the frame moves, what its named agents wear (Clothing only) and the face each shows, for the detailed bodies.
   // `idle` is the idle bodies' clock in seconds (body-idle.ts idleSeconds).
   readonly motion: { tick: number; idle: number; minute: number | undefined; reducedMotion: boolean; worn?: WornNow | undefined;
-    speech: ReadonlyMap<string, SpeechPose>; face(id: string): FaceExpression; phone?: ((id: string) => PhoneScreen | undefined) | undefined } | null;
+    speech: ReadonlyMap<string, SpeechPose>; face(id: string): FaceExpression; gesture?(id: string): Gesture | undefined; phone?: ((id: string) => PhoneScreen | undefined) | undefined } | null;
   dispose(): void;
 }
 
@@ -275,8 +275,9 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
         if (!line.note && line.until > now) speech.set(line.agent, speechAt(line, now));
       }
       const face = (id: string): FaceExpression => faceNow(id, sentiments?.[id]?.sentiment, speech.has(id), now);
-      const idle = idleSeconds(frame.renderTick, frame.tickSeconds, frame.playbackSecondsPerTick);
-      return { tick: frame.renderTick, idle, minute: frame.daylight?.minute ?? frame.localMinute, reducedMotion: reduced.matches, ...(worn && { worn }), face, speech };
+      const { renderTick, tickSeconds, playbackSecondsPerTick } = frame, idle = idleSeconds(renderTick, tickSeconds, playbackSecondsPerTick);
+      const gesture = (id: string): Gesture | undefined => reduced.matches ? undefined : mindGesture(id, renderTick, tickSeconds, playbackSecondsPerTick);
+      return { tick: frame.renderTick, idle, minute: frame.daylight?.minute ?? frame.localMinute, reducedMotion: reduced.matches, ...(worn && { worn }), face, speech, gesture };
     },
     dispose() {
       clear();

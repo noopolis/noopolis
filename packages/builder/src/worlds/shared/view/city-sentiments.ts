@@ -127,7 +127,7 @@ export function citySentimentOverlay(
       const outdoors = !pose.inside;
       // Only show indoor bubbles when that floor is open; never float indoor bubbles over closed roofs.
       if (!outdoors && !inOpenFloor) continue;
-      if (pose.posture === "sleeping" && entry.sentiment !== "tired") continue;
+      if (pose.posture === "sleeping" && !pose.awake && entry.sentiment !== "tired") continue;
 
       const pScale = pose.scale ?? 1;
       const robotPx = 1.2 * pScale * camScale;

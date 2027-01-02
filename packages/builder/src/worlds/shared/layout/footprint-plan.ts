@@ -292,7 +292,8 @@ export function footprintGrid(input: FootprintShape): FootprintGrid {
 function* build<R extends PlanRoom>(input: FootprintInput<R>, footing: Footing, scale: number):
   WorkSteps<{ frame: PlaceFrame; floors: R[][]; cramped: boolean }> {
   const layout = layoutOf(input, footing, scale), { origin, yaw, ring } = footing;
-  let frame: PlaceFrame = { x: origin[0], z: origin[1], yaw, rings: [ring], levels: [], layout };
+  let frame: PlaceFrame = { x: origin[0], z: origin[1], yaw, rings: [ring], levels: [], layout,
+    ...(input.stairHall && { stairHall: input.stairHall.map(footing.local) }) };
   if (input.fill !== false) frame = yield* columned(frame, input.floors);
   const floors: R[][] = [];
   // A room no floor holds with seats for all its people.
@@ -325,7 +326,8 @@ const baseColumns = (frame: PlaceFrame): number[] =>
 function* columned(frame: PlaceFrame, floors: readonly (readonly PlanRoom[])[]): WorkSteps<PlaceFrame> {
   const { layout } = frame, k = layout.scale, extents = bandExtents(frame), columns = baseColumns(frame);
   const busiest = floors.reduce<readonly PlanRoom[]>((most, rooms) => rooms.length > most.length ? rooms : most, []);
-  let next: PlaceFrame = { ...frame, layout: { ...layout, columns } };
+  const original = frame.stairHall ? [...columns] : undefined;
+  let next: PlaceFrame = { ...frame, layout: { ...layout, columns: [...columns] } };
   for (let tries = 0; tries < 24; tries++) {
     yield;
     yield* prepareFloorGrid(next);
@@ -337,5 +339,6 @@ function* columned(frame: PlaceFrame, floors: readonly (readonly PlanRoom[])[]):
     columns[b]!++;
     next = { ...frame, layout: { ...layout, columns: [...columns] } };
   }
+  if (original && columns.some((count, i) => count !== original[i])) next.layout.homeColumns = original;
   return next;
 }

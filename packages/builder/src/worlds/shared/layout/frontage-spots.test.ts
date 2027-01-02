@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
+import { clearMindHomeSpots, noteMindControlled } from "./mind-home-spots.ts";
 import type { Team } from "@noopolis/model";
 import { applyFrontage, frontageOpen, streetFaceSpots, terraceCrowd, terraceShare } from "./frontage-spots.ts";
 
@@ -13,6 +14,18 @@ const group = {
 } as unknown as Team;
 const site = { id: "bar", members: [{ id: "host" }], building, group };
 const places = new Map([["bar", site]]);
+
+test("an opening window never displaces a mind-controlled resident from the interior", ({ onTestFinished }) => {
+  onTestFinished(() => { clearMindHomeSpots(); });
+  noteMindControlled(["host"]);
+  const agents = [{ id: "host", moving: false, place: "bar" }];
+  const poses = [{ id: "host", inside: { id: "bar" }, offstage: false }];
+  const claimed = new Set<string>();
+  const result = applyFrontage(poses, agents, places, 22 * 60, undefined, false,
+    [{ id: "win.staff", at: [0, 1, 0], heading: 0 }], claimed);
+  assert.deepEqual(result, poses);
+  assert.equal(claimed.size, 0);
+});
 
 test("window staff are on view at night and indoors in the morning", () => {
   assert.equal(frontageOpen(22 * 60, "11:00", "03:00"), true);

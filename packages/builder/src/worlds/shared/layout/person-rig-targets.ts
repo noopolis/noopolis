@@ -122,6 +122,12 @@ export function rigTargets(rest: RestSkeleton, pose?: ArrayLike<number>, surface
   };
 }
 
+/** The middle of a posed person's skull, a little above lips that lie `mouth` up from the head joint. */
+export function skullAt(rest: RestSkeleton, pose: ArrayLike<number> | undefined, mouth = .013): Triple {
+  const j = rest.joints, neck = j[bone.head]!, up = unit(sub(neck, j[bone.chest]!), [0, 1, 0]), rise = mouth + .037;
+  return placed(pose, bone.head, [neck[0] + up[0] * rise + .018, neck[1] + up[1] * rise, neck[2] + up[2] * rise]);
+}
+
 /** The leg's length at rest (hip to knee to ankle), which sizes a character to the look it replaces. */
 export function restLegLength(rest: RestSkeleton): number {
   const j = rest.joints, length = (a: number, b: number): number => Math.hypot(...sub(j[a]!, j[b]!));
@@ -144,6 +150,8 @@ export interface PersonCharacterDraw {
   standing?: { rest: RestSkeleton; pose?: Float32Array | undefined; ratio: number } | undefined;
   // The person's standing leg, hip to knee to ankle, in the look's units: what sizes the character.
   legs: number;
+  /** In bed: how much of its legs is out from under the blanket (bed-motion.ts legsOut). */
+  legsShown?: number | undefined;
   time: number;
   blink: boolean;
   talk: number;

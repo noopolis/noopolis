@@ -14,8 +14,10 @@ import type { HouseholdMeals, Society, Team } from "@noopolis/model";
 import { floorVisitorSpaces, outsideVisitorSpaces, visitorReservations } from "./visitor-spaces.ts";
 import type { DrawnSeat, Point3 } from "./interior-types.ts";
 import type { StreetPaths } from "./street-paths-graph.ts";
-import { homeActivity, sharedHomeFloors, homeFloors, houseRoutineSpot } from "./house-routines.ts";
+import { seatIn, type HomeSeat } from "./dish-spots.ts";
+import { liveHomeActivity, sharedHomeFloors, homeFloors, houseRoutineSpot } from "./house-routines.ts";
 import type { HomeActivity, HouseRoutineSpot } from "./house-routines.ts";
+import { venueBrowseSpot } from "./venue-browse-spot.ts";
 import { guestPathOf, guestPose, isStanding, serveOf } from "./live-anchor-types.ts";
 import type { Anchor, GuestArea, ParkSpot, PlazaSpot, GuestFloor, GuestSpots, IndoorFoot, Located, LocatedBuilding, LocatedRoom,
   LocatedSite, Placed, PlacedBedSite, PlanRoomShape, ResolveSite, StreetCity } from "./live-anchor-types.ts";
@@ -46,12 +48,10 @@ const noShift: readonly number[] = [0, 0];
 type StreetLocator = Located & {
   bed(household: string, personId: string): PlacedBedSite | undefined;
   houseSpot(household: string, personId: string, minute: number | undefined): HouseRoutineSpot | undefined;
-  // Where a household is in its day at `minute` (asleep, at a meal, in the living room), by its own meal times.
+  venueSpot(placeId: string, personId: string, spotName: string): HouseRoutineSpot | undefined;
+  seatIn(household: string, personId: string, room: string): HomeSeat | undefined;
   housePhase(household: string | undefined, minute: number | undefined, id: string): HomeActivity;
-  // Works out, a room a step, each floor where a place's people stay: what the first frames place them on. A step may
-  // yield a promise to wait for (floors a worker is planning).
   prepare(): Steps<void>;
-  // Works out, a step at a time, the guest places asked for while they were not ready (see `deferGuests`).
   catchUp(): Steps<void>;
 };
 type BuildingScene = WalkFloor & { seats: (DrawnSeat & { room: string })[] };
@@ -228,8 +228,11 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
     (household && project.teams.find((team) => team.id === household)?.homeDay?.moments) || [];
   locate.houseSpot = (household: string, personId: string, minute: number | undefined): HouseRoutineSpot | undefined =>
     houseRoutineSpot(city.places.get(household), personId, minute, interior, locate.bed, mealsOf(household), momentsOf(household));
+  locate.seatIn = (household: string, personId: string, room: string) => seatIn(city.places.get(household), personId, room, interior);
+  locate.venueSpot = (placeId: string, personId: string, spotName: string): HouseRoutineSpot | undefined =>
+    venueBrowseSpot(city.places.get(placeId), personId, spotName, interior);
   locate.housePhase = (household: string | undefined, minute: number | undefined, id: string): HomeActivity =>
-    homeActivity(household ? city.places.get(household) : undefined, id, minute, mealsOf(household), momentsOf(household));
+    liveHomeActivity(household ? city.places.get(household) : undefined, id, minute, mealsOf(household), momentsOf(household));
   locate.prepare = function* () {
     const buildings = new Map<LocatedBuilding, LocatedSite[]>();
     for (const site of city.places.values()) {
