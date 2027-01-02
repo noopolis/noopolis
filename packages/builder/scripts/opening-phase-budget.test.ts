@@ -23,3 +23,14 @@ test("the first city picture can keep its own worker and defer the live engine",
     ...bundle, "assets/morning-session-worker-later.js": { type: "asset", source: "initMorning();" },
   }, { city: 100, live: 100, ownChoice: 1 })).toThrow("Own-choice session code");
 });
+
+test("closed panels and authored people stay outside the first city picture's static imports", () => {
+  const panel = "assets/Inspector-later.js";
+  const bundle = {
+    [manifest]: { type: "chunk", code: "export const scene = {};", imports: [] },
+    [panel]: { type: "chunk", code: "export const inspector = {};" },
+  };
+  expect(() => assertOpeningPhaseBudget(bundle)).not.toThrow();
+  expect(() => assertOpeningPhaseBudget({ ...bundle, [manifest]: { ...bundle[manifest], imports: [panel] } }))
+    .toThrow("An optional panel or close-up model is in the first city picture");
+});

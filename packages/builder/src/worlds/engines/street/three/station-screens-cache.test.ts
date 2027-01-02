@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
-import { test, vi } from "vitest";
+import { beforeAll, test, vi } from "vitest";
 import { cityMesh } from "../../../shared/three/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
-import { cityStationScreenInstances } from "./station-screens-cities.ts";
+import { loadCityStationScreens, cityStationScreenInstances } from "./station-screens-cities.ts";
 import { clearStationScreenCaches, createScreenCache, toBoardInstance } from "./station-screens-kit.ts";
 import { heldBoards, overviewBoards } from "../view/station-hall-light.ts";
+
+beforeAll(async () => {
+  await Promise.all(["amsterdam", "paris", "tokyo", "florence", "new-york", "buenos-aires-almagro", "berlin"].map(loadCityStationScreens));
+});
 
 test("createScreenCache bounds LRU entries across ticks and clears on city switch", () => {
   const cache = createScreenCache(160);

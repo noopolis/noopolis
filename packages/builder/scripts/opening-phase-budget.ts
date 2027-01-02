@@ -12,6 +12,8 @@ const cityEntry = /(?:^|\/)(?:client|projects|workbench|city-layout|services|man
 const delayedFile = /(?:^|\/)((?:engine-payload-(?:city|walking)|mind-payload|mind-session-worker|own-choice-session-worker|morning-session-worker|session-compile(?!-worker-)|session-record-worker))-[^/]+\.js$/;
 const delayedModule = /\/(?:engine-payload-(?:city|walking)|mind-payload)\.ts$/;
 
+const optionalPanel = /\/(?:Inspector|SystemsPanel|LinkSheet|LibraryPage|SendToGitHubForm|MeasureDock|BuildDock|TimelineDrawer|SessionActivityPanel|person-glb-layer)(?:-[^/]+)?\.(?:js|tsx?)$/;
+
 const limits = { city: 3_650_000, live: 1_730_000, ownChoice: 1_850_000 };
 
 function size(file: File): number {
@@ -28,6 +30,10 @@ export function assertOpeningPhaseBudget(bundle: Record<string, File>, budget = 
     if (!chunk || opening.has(name)) continue;
     if (delayedFile.test(name) || Object.keys(chunk.modules ?? {}).some(id => delayedModule.test(id))) {
       throw Error("Session code is in the first city picture: " + name);
+    }
+    const optional = Object.keys(chunk.modules ?? {}).filter(id => optionalPanel.test(id));
+    if (optionalPanel.test(name) || optional.length) {
+      throw Error("An optional panel or close-up model is in the first city picture: " + [name, ...optional].join(", "));
     }
     opening.add(name);
     pending.push(...(chunk.imports ?? []));

@@ -6,7 +6,6 @@ import { kindOfProject, type LibraryWorkspace } from "../simulation/catalog/inde
 import { download, draftKey, loadExportTools, folderWrite, openDesign, openDesignFolder, pickFile, pickFolder, readMemory, type WorkspaceFolder } from "../simulation/export/index.ts";
 import { confirmChange, modal, type ViewState } from "../workbench/shared/index.ts";
 import { savePackets } from "./page-state.ts";
-import { openSendToGitHub } from "./SendToGitHubForm.tsx";
 
 export interface FileContext {
   data: LibraryWorkspace;
@@ -57,7 +56,9 @@ export async function fileAction(
       break;
     }
     case "send-github": {
-      openSendToGitHub(opened(s), toast);
+      const project = opened(s);
+      const { openSendToGitHub } = await import("./SendToGitHubForm.tsx");
+      openSendToGitHub(project, toast);
       break;
     }
     case "open-folder":

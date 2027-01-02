@@ -8,12 +8,11 @@ import { cityEnvironment, type Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
 import { linkAllowed, type LinkEvery, type LinkReceipt, type WorldLink } from "../../simulation/live/index.ts";
 import {
-  acceptLink, connectWeather, disconnectLink, formatSimClock, getSessionStats, linkSchedule, linkWorlds, OPEN_LINKS_EVENT, setLinkState, stopReceiving,
-  subscribeSessionStats, useBuildSurface, usePublishReceipts, useWorldLinks, type LinkSchedule,
+  acceptLink, connectWeather, disconnectLink, formatSimClock, getSessionStats, linkSchedule, linkWorlds, setLinkState, stopReceiving,
+  subscribeSessionStats, useBuildSurface, useWorldLinks, type LinkSchedule,
 } from "../shared/index.ts";
 import { OPEN_ADD_SYSTEM_EVENT } from "./add-system-model.ts";
-import type { WorldLinkMarks } from "../../worlds/contract/index.ts";
-import { linkWhere, useLinkMarks } from "./link-map.ts";
+import { linkWhere } from "./link-map.ts";
 import { degrees, EVERY_LABEL, EVERY_SHORT, EVERY_WORD, linkMoment, windFrom } from "./link-sheet-model.ts";
 
 const SPEEDS: readonly LinkEvery[] = [15, 60, 360];
@@ -173,7 +172,7 @@ function Receiving({ project, link, source, sender, where, allowed, receipt }: {
   </>;
 }
 
-function LinkSheet({ project, close }: { project: Society; close(): void }): React.JSX.Element {
+export function LinkSheet({ project, close }: { project: Society; close(): void }): React.JSX.Element {
   const sentinel = React.useRef<HTMLSpanElement>(null);
   const [host, setHost] = React.useState<Element | null>(null);
   React.useLayoutEffect(() => setHost(sentinel.current?.closest(".map-panel") ?? null), []);
@@ -261,18 +260,4 @@ function useYieldFocus(sheet: React.RefObject<HTMLElement | null>, host: Element
     document.addEventListener("focusin", onFocus);
     return () => { observer.disconnect(); document.removeEventListener("focusin", onFocus); };
   }, [sheet, host]);
-}
-
-/** Mounts the sheet while it is open: Add a system's Shared weather opens it through one window event. */
-export function LinkSheetHost({ project, onMarks }: { project: Society; onMarks(marks: WorldLinkMarks | null): void }): React.JSX.Element | null {
-  const [open, setOpen] = React.useState(false);
-  useLinkMarks(project, open, onMarks);
-  usePublishReceipts(project);
-  React.useEffect(() => {
-    const show = (): void => setOpen(true);
-    window.addEventListener(OPEN_LINKS_EVENT, show);
-    return () => window.removeEventListener(OPEN_LINKS_EVENT, show);
-  }, []);
-  const close = React.useCallback(() => setOpen(false), []);
-  return open ? <LinkSheet project={project} close={close} /> : null;
 }

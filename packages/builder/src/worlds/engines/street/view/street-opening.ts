@@ -17,6 +17,7 @@ import { streetFamily } from "../layout/street-dressing.ts";
 import { loadDoralDrawing } from "../three/doral-parts.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import { loadYardLook } from "../three/city-yards-late.ts";
+import { loadCityStationScreens } from "../three/station-screens-cities.ts";
 import { realRoofs } from "../three/street-real-roofs.ts";
 import { loadSceneInSteps, scenePainter, type ScenePainter } from "../../../shared/view/index.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
@@ -32,13 +33,15 @@ import { primeOpeningTileIndex } from "./street-opening-tiles.ts";
 // Amsterdam's Detailed street props and tiled index load strictly in Detailed look (0 bytes in Default look).
 export const streetFurniture = (layout: string, artSet?: string): Promise<void> | undefined => {
   const family = streetFamily(layout) || streetFamily(artSet);
-  if (!family) return loadDoralDrawing(layout);
+  const furniture = family ? preloadStreetKit() : loadDoralDrawing(layout);
+  const screens = loadCityStationScreens(layout);
+  const detail: Promise<unknown>[] = [];
+  if (screens) detail.push(screens.catch(() => {}));
   if (family === "amsterdam" && renderLook() === "detailed") {
-    const loads: Promise<unknown>[] = [preloadStreetKit(), loadYardLook()];
-    if (chosenLook() === "detailed") loads.push(preloadAmsterdamStreetAssets(), loadStreetIndex("amsterdam"));
-    return Promise.all(loads).then(() => {});
+    detail.push(loadYardLook());
+    if (chosenLook() === "detailed") detail.push(preloadAmsterdamStreetAssets(), loadStreetIndex("amsterdam"));
   }
-  return preloadStreetKit();
+  return detail.length ? Promise.all([furniture, ...detail]).then(() => {}) : furniture;
 };
 
 // Prepare the crowd, camera obstacles and authored opening floor before touching the pane.

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, it } from "vitest";
+import { beforeAll, describe, it } from "vitest";
 import { inFootprint, pointInRing } from "../../../shared/layout/index.ts";
 import {
   amsterdamSociety, buenosAiresAlmagroSociety, florenceSociety,
@@ -16,6 +16,7 @@ import {
   BUENOS_AIRES_SUBTE_METRICS, buildBuenosAiresBocaTotemMesh, buildBuenosAiresSubteLedMesh,
 } from "./station-screens-buenos-aires.ts";
 import {
+  loadCityStationScreens,
   cityStationScreenInstances, cityStationScreenPlacements, simulationSecondsOfDay,
 } from "./station-screens-cities.ts";
 import {
@@ -29,6 +30,10 @@ import { PARIS_SIEL_METRICS, buildParisSielMesh } from "./station-screens-paris.
 import {
   TOKYO_ATOS_METRICS, buildTokyoAtosMesh, buildTokyoClockMesh,
 } from "./station-screens-tokyo.ts";
+
+beforeAll(async () => {
+  await Promise.all(["amsterdam", "paris", "tokyo", "florence", "new-york", "buenos-aires-almagro", "berlin"].map(loadCityStationScreens));
+});
 
 function sampleDeparture(overrides: Partial<StationDeparture> = {}): StationDeparture {
   return {
