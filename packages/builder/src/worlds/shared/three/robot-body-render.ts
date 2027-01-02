@@ -4,7 +4,7 @@ import { sleeperMatrices } from "../layout/index.ts";
 import { distantPerson } from "./look-person-distant.ts";
 import { readyBodyGeometry } from "./body-build-budget.ts";
 import { detailedRobotParts } from "./robot-body.ts";
-import { matesOf, restingPose, restPlaceOf, type FrameActing } from "./body-rest-acting.ts";
+import { boardStance, matesOf, restingPose, restPlaceOf, type FrameActing } from "./body-rest-acting.ts";
 import { lookModel, lookPose, restingSize, type LookModel } from "./body-look-models.ts";
 import { buildBudget, withinBuildBudget } from "./look-kit.ts";
 import { momentLook, withPeriodLook, wornKey, wornLook, type WornLook } from "./worn-look.ts";
@@ -66,7 +66,6 @@ export const robotDetailBudget = Object.freeze({ instanced: Infinity, plain: 16,
 // Milliseconds a drawn frame spends building body parts it has not drawn before (look-kit.ts withinBuildBudget);
 // the rest wait for later frames. Without a budget (stills, tests) a frame builds all it needs.
 export const bodyBuildBudget = 3;
-
 
 // How many screen pixels a metre of a body at this projected point spans: a real eye sees each body at its own size, the
 // focal length over its depth, not the view's one scale.
@@ -279,7 +278,9 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
   };
   function consider(body: RobotBody, item: ItemFields, owner: BodyTraffic | null, layer: L | CityMesh | null, rider?: SeatedRider): void {
     const id = body.id ?? item.driver ?? item.id ?? "";
-    const at = body.at ?? item.at, p = camera.project(at), scale = body.scale ?? item.scale;
+    const at = body.at ?? item.at, origin = camera.project(at), scale = body.scale ?? item.scale;
+    const p = camera.perspective && body.rest?.kind === "stove" && !Number.isFinite(origin.depth)
+      ? camera.project(boardStance(at, turnOf({ body, item }), scale)) : origin;
     const unit = bodyUnit(camera, p, scale), pixels = unit * 1.2;
     const threshold = rider && owner?.canopy?.mesh.surfaceData && rider.rest?.kind !== "transit" ? cabinDetailHeight : detailHeight;
     if (pixels < threshold && !body.bed && !(rider && selectedId && id === selectedId)) return;
