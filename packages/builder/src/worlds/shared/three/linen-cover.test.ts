@@ -1,3 +1,4 @@
+import { sleepPoses } from "./sleep-poses.ts";
 import { residentContacts } from "./sleep-contact-test-support.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
@@ -369,28 +370,28 @@ test("the finished cover clears the weighted resident vertices at rest and in a 
   for (const name of ["side", "curled", "reaching", "back", "raised", "stomach", "spoon", "shoulder", "facing", "backs"] as const) {
     for (const [phase, delta] of [[1, -.12], [1, .12], [.4, .12], [.55, -.12], [.9, -.12]] as const) {
       const { people, readers } = pose(berths, metre, name, phase, delta);
-      const surface = sheetSurface(linenAt(plan, 180), people, metre, 0, true);
-      let maximum = 0, count = 0;
-      for (const read of readers) read((x, y, z) => {
-        if (z < surface.hemAt(x) + .01) return;
-        const top = surface.heightAt(x, z);
-        assert.ok(top !== undefined, "missing fabric over a covered limb");
-        maximum = Math.max(maximum, (y - top) / metre);
-        count++;
-      });
-      assert.ok(count > 1000);
-      assert.ok(maximum < (phase === 1 ? .005 : .015), name + " at " + phase + " overlaps by " + maximum);
+      for (const alone of name in sleepPoses ? [false, true] : [false]) {
+        if (alone) people.delete(berths[0]!.id);
+        const surface = sheetSurface(linenAt(plan, 180), people, metre, 0, true);
+        let maximum = 0, count = 0;
+        for (const read of alone ? readers.slice(1) : readers) read((x, y, z) => {
+          if (z < surface.hemAt(x) + .01) return;
+          const top = surface.heightAt(x, z);
+          assert.ok(top !== undefined, "missing fabric over a covered limb");
+          maximum = Math.max(maximum, (y - top) / metre);
+          count++;
+        });
+        assert.ok(count > (alone ? 500 : 1000), name + " covered " + count);
+        assert.ok(maximum < (phase === 1 ? .005 : .015), name + " at " + phase + " overlaps by " + maximum);
+      }
     }
   }
 }, 30000);
 
 test("the rolled duvet edge stays distinct from the white sheet as a sleeper gets up", () => {
-  const b = berths[1]!, state = linenAt(plan, 862);
+  const b = berths[1]!, state = linenAt(plan, 862), edge: number[] = [];
   const loads = weights(state, new Map([[b.id, bedMotion(b.cover, b.id, 862, .31)]]));
-  const edge: number[] = [];
-  drape((x, _y, _z, [red, green]) => {
-    if (Math.abs(x - .37) < .014) edge.push(green - red);
-  }, 1.86, state, loads, 0, true);
+  drape((x, _y, _z, [red, green]) => { if (Math.abs(x - .37) < .014) edge.push(green - red); }, 1.86, state, loads, 0, true);
   // The return underneath, the rolled lip and the first two rows facing the foot of the bed.
   assert.equal(edge.length, coverPatches[0][0] + 1);
   assert.ok(edge.slice(0, 6).every(contrast => contrast > .1));

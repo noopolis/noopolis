@@ -124,3 +124,29 @@ test("the pillow case closes along the full perimeter", () => {
     if (i < 29 || i >= count - 29 || i % 29 === 0 || i % 29 === 28) assert.deepEqual(cases[i], cases[i + count]);
   }
 });
+
+test("an empty berth leaves the duvet supported by the other sleeper through a turn", () => {
+  const metre = .709;
+  for (const side of [-1, 1]) for (const phase of [0, .25, .5, .75, 1]) {
+    // Include the high elbow of a curled sleeper in the line of sight from the foot.
+    const elbow = { x: .66 * side, z: .512, low: .39, height: .376 + .217 * phase };
+    const { state, loads } = bed("apart", 1, metre, phase, [elbow]);
+    const sleeper = loads.find(p => p.side === side)!;
+    const vacant = weights(state, new Map(), metre).find(p => p.side !== side)!;
+    const body = sleeper.body!;
+    const seam: number[][] = [], empty: number[] = [];
+    let index = 0;
+    drape((x, y, z) => {
+      if (index++ % (coverPatches[0][0] + 1) === 3) seam.push([x / metre, y / metre, (z - .064) / metre]);
+      if (Math.abs(x - vacant.x) < .02) empty.push(y / metre);
+    }, 1.86, state, [sleeper, vacant], 0, true);
+    const gap = (p: number[]) => Math.abs(p[0]! - body.across);
+    const [, height, along] = seam.sort((a, b) => gap(a) - gap(b))[0]!;
+    assert.ok(along! > .36 && along! < .61, "fold at chest " + along);
+    for (const [x, y, z] of seam) {
+      if (Math.abs(x! - body.across) < .13) assert.ok(y! < .22 + .8 * z!, "fold obscures face " + [y, z]);
+    }
+    assert.ok(height! >= .26 && height! < .65, "fold over shoulder " + height);
+    assert.ok(Math.max(...empty) < .15);
+  }
+});
