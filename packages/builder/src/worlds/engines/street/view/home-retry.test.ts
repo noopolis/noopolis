@@ -1,49 +1,53 @@
 // Somebody of an ordinary household whose body, picture or program never comes, on a paused page: the old bodies stay, the
 // page rests between a few tries, and the real bodies come as soon as one goes well. Nothing is held twice or given back twice.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { HomeLoader, homeCard, type End } from "../../../shared/three/flat-card-test-support.ts";
+import { bodyOf, HomeLoader, homeCard, wearerOf, type End } from "../../../shared/three/flat-card-test-support.ts";
 import { closeHomes, comes, cut, disk, folds, homePage, loadHomes, pass, type HomePage } from "./paused-home-test-support.ts";
 
 interface Made { readonly file: string; back: number }
-const lib = vi.hoisted(() => ({ asked: [] as string[], file: (() => undefined) as (name: string) => Promise<void> | undefined, made: [] as Made[], clothes: (() => false) as (n: number) => boolean, dressed: 0, /** Bodies that are being read and unpacked, which the page's own time knows nothing of; not those that wait for `file`. */ reading: 0 }));
+const lib = vi.hoisted(() => ({ asked: [] as string[], file: (() => undefined) as (name: string) => Promise<void> | undefined, made: [] as Made[], clothes: (() => false) as (file?: string) => boolean, /** The file that is asked for first is read last. */ late: false, later: setTimeout, /** Bodies that are being read and unpacked, which the page's own time knows nothing of; not those that wait for `file`. */ reading: 0 }));
 vi.mock("three/examples/jsm/loaders/KTX2Loader.js", () => ({ get KTX2Loader() { return HomeLoader; } }));
 vi.mock("../../../shared/three/scene-renderer.ts", async (original) => ({ ...await original<object>(), sceneRenderer: (canvas: HTMLCanvasElement) => homeCard(canvas) }));
 vi.mock("#library-people", async (original) => {
   const { loadPeopleFile } = await original<{ loadPeopleFile(name: string): Promise<Uint8Array> }>();
-  return { loadPeopleFile: async (name: string) => { if (name === "people") return loadPeopleFile(name); lib.asked.push(name); lib.reading--; try { await lib.file(name); } finally { lib.reading++; } return loadPeopleFile(name); } };
+  return { loadPeopleFile: async (name: string) => { if (name === "people") return loadPeopleFile(name); lib.asked.push(name); lib.reading--; try { await lib.file(name); } finally { lib.reading++; }
+    while (lib.late && name === lib.asked[0] && lib.made.length < 2) await new Promise((next) => lib.later(next, 1));
+    return loadPeopleFile(name); } };
 });
 vi.mock("../../../shared/three/library/index.ts", async (original) => {
-  const real = await original<{ loadResidentBody(...args: [string, ...unknown[]]): Promise<{ dispose(): void } | undefined> }>();
+  const real = await original<{ loadResidentBody(...args: [string, ...unknown[]]): Promise<{ rows: { mesh: object }; dispose(): void } | undefined> }>();
   return { ...real, loadResidentBody: async (...args: [string, ...unknown[]]) => {
     lib.reading++;
-    const body = await real.loadResidentBody(...args).finally(() => { lib.reading--; });
+    const body = await bodyOf(args[0], () => real.loadResidentBody(...args)).finally(() => { lib.reading--; });
     if (!body) return body;
     const made: Made = { file: args[0], back: 0 }; lib.made.push(made);
     return { ...body, dispose() { made.back++; body.dispose(); } };
   } };
 });
 vi.mock("../../../shared/three/flat-apparel.ts", async (original) => {
-  const real = await original<{ clothes(...args: unknown[]): void }>();
-  return { ...real, clothes: (...args: unknown[]) => { if (lib.clothes(lib.dressed++)) throw new Error("no clothes"); real.clothes(...args); } };
+  const real = await original<{ clothes(...args: [object, ...unknown[]]): void }>();
+  return { ...real, clothes: (...args: [object, ...unknown[]]) => { if (lib.clothes(wearerOf(args[0]))) throw new Error("no clothes"); real.clothes(...args); } };
 });
 
 const HOFFMANN = "home-hoffmann";
-/** The first of the three to come fails the first `times` times; the other two are well. */
+/** The first of the three to be asked for fails the first `times` times; the other two are well, whoever of them comes first. */
 const kinds: Record<string, (page: HomePage, times: number) => void> = {
   "a file refused": (_, times) => { byFile(times, () => Promise.reject(new Error("no file"))); },
   "a file that hangs": (_, times) => { byFile(times, () => new Promise(() => {})); },
-  "a picture refused": ({ card }, times) => { card.picture = pictures("refused", times); },
-  "a picture that hangs": ({ card }, times) => { card.picture = pictures("never", times); },
-  "clothes that throw": (_, times) => { lib.clothes = (n) => nth(n, times); },
-  "a compile that throws": ({ card }, times) => { card.program = (n) => nth(n, times) ? "throws" : "well"; },
-  "a compile refused": ({ card }, times) => { card.program = (n) => nth(n, times) ? "refused" : "well"; },
-  "a compile that hangs": ({ card }, times) => { card.program = (n) => nth(n, times) ? "never" : "well"; },
-  "a first drawing that throws": ({ card }, times) => { card.drawing = (n) => nth(n, times) ? "throws" : "well"; },
+  "a picture refused": ({ card }, times) => { card.picture = ends("refused", times, 2); },
+  "a picture that hangs": ({ card }, times) => { card.picture = ends("never", times, 2); },
+  "clothes that throw": (_, times) => { lib.clothes = first(times); },
+  "a compile that throws": ({ card }, times) => { card.program = ends("throws", times); },
+  "a compile refused": ({ card }, times) => { card.program = ends("refused", times); },
+  "a compile that hangs": ({ card }, times) => { card.program = ends("never", times); },
+  "a first drawing that throws": ({ card }, times) => { card.drawing = ends("throws", times); },
 };
-/** The first, and those after the two of the others. */
-const nth = (n: number, times: number): boolean => n === 0 || n >= 3 && n - 2 < times;
-/** Two pictures to a person. */
-const pictures = (end: End, times: number) => (n: number): End => n % 2 === 0 && nth(n / 2, times) ? end : "well";
+/** Whether it is the turn of the first person to fail. `each`: how many there are to a try, of which the first fails. */
+function first(times: number, each = 1): (file?: string) => boolean {
+  let n = 0;
+  return (file) => { if (file === undefined || file !== lib.asked[0]) return false; const at = n++; return at % each === 0 && at / each < times; };
+}
+function ends(end: End, times: number, each?: number): (file?: string) => End { const fails = first(times, each); return (file) => fails(file) ? end : "well"; }
 function byFile(times: number, end: () => Promise<void>): void {
   let first: string | undefined, n = 0;
   lib.file = (name) => { if (name === "people") return undefined; first ??= name; return name === first && n++ < times ? end() : undefined; };
@@ -56,7 +60,7 @@ const paintsIn = async (page: HomePage, ms: number): Promise<number> => { const 
 const unheard: unknown[] = [], hear = (e: unknown): void => { unheard.push(e); };
 
 beforeAll(async () => { disk.busy = () => lib.reading > 0; await loadHomes(); }, 60_000);
-beforeEach(() => { Object.assign(lib, { file: () => undefined, clothes: () => false, dressed: 0 }); lib.asked.length = lib.made.length = unheard.length = cut.length = 0; process.on("unhandledRejection", hear); vi.useFakeTimers(); });
+beforeEach(() => { Object.assign(lib, { file: () => undefined, clothes: () => false, late: false }); lib.asked.length = lib.made.length = unheard.length = cut.length = 0; process.on("unhandledRejection", hear); vi.useFakeTimers(); });
 afterEach(async () => {
   closeHomes(); await pass(1000); expect(cut, "no frame is cut off").toEqual([]);
   expect(folds.left).toBe(0); expect(backs(0).every((n) => n === 1), "each body given back once").toBe(true); expect(unheard).toEqual([]); expect(vi.getTimerCount()).toBe(0);
@@ -90,6 +94,14 @@ describe.each(Object.entries(kinds))("%s", (kind, fail) => {
     expect(await paintsIn(page, 120_000)).toBe(0); expect(page.holds()).toEqual([6, 1]); expect(folds.left).toBe(3); expect(vi.getTimerCount()).toBe(0);
     expect(backs(3).every((n) => n === 1)).toBe(true);
   });
+});
+
+it.each(Object.keys(kinds).filter((kind) => !kind.startsWith("a file")))("%s is the matter of one person, also where the others come first", async (kind) => {
+  const page = homePage(); lib.late = true;
+  kinds[kind]!(page, Infinity); await pass(40_000);
+  expect(lib.made.slice(0, 2).map(({ file }) => file), "the first asked comes last").not.toContain(lib.asked[0]);
+  expect(lib.asked.slice(1).filter((name) => name !== lib.asked[0]), "asked for once").toHaveLength(2);
+  expect(lib.asked.length, "and the one again").toBeGreaterThan(3); expect(page.card.near).toBe(0); expect(page.holds(), "the two who are well").toEqual([4, 1]);
 });
 
 it("gives the file, the picture and the program 15 seconds together", async () => {
