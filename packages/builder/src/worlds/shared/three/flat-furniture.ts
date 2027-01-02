@@ -15,14 +15,14 @@ export function roomMetre(flat: OpenFlat): number {
 }
 
 export const mattressTop = .53;
-export const dining = ["galley/room", "galley/table", "galley/chairs", "galley/setting", "lounge/sofa", "balcony/frame"] as const;
+export const dining = ["galley/room", "galley/table", "galley/chairs", "lounge/sofa", "balcony/frame"] as const;
 
 // Reuse the kit's painted triangles. Extend the legs below the apron and
 // leave the thickness of the top and the shape of the tableware unchanged.
 export function diningHeight(part: string, y: number): number {
   if (part === "lounge/sofa") return y * .42 / .409;
   if (part === "galley/chairs") return y <= .38 ? y * .45 / .38 : y + .07;
-  if (part === "galley/setting" || y >= .601) return y + .12;
+  if (y >= .601) return y + .12;
   if (y < .53) return y * .69 / .53;
   return .69 + (y - .53) * .031 / .071;
 }

@@ -120,6 +120,8 @@ export class FlatRoom {
     }
     if (!flat.lockdown) return;
     for (const name of dining) if (name !== "galley/room" || this.home) this.replaced.add(name);
+    // The close table has its own dishes.
+    if (flat.fixtures.some(f => f.name === "dining-table")) this.replaced.add("galley/setting");
     if (this.home) this.replaced.add("galley/fitted");
     for (const f of flat.fixtures) {
       if (this.home?.door && f.name === "fridge" && f.id) {
@@ -257,9 +259,11 @@ export class FlatRoom {
         }
       }
     }
+    const first = list.length;
     this.people.emit(list, this.surface);
     this.dining.emit(list, this.surface);
     list.push(...this.ornaments);
+    for (const mesh of this.ornaments) mesh.makeRoom?.(list, first);
     if (this.flat.lockdown) for (const f of this.flat.fixtures) {
       if (f.id && (f.name === "cooker-60" || f.name === "basin" || f.name === "sink-60")) this.fittings.emit(list, f, this.tasks.using(f), this.seconds, this.trim);
     }

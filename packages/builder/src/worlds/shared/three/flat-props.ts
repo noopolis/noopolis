@@ -1,4 +1,4 @@
-import { Euler, Matrix4, Vector3, type Mesh, type RawShaderMaterial } from "three";
+import { type Box3, Euler, type Object3D, Matrix4, Vector3, type Mesh, type RawShaderMaterial } from "three";
 import type { RestTag, Triple } from "../layout/index.ts";
 import type { TrafficItem } from "./scene-input.ts";
 import type { HandProp, PropFrame } from "./flat-fingers.ts";
@@ -129,11 +129,19 @@ export function handOn(prop: HandProp, frame: PropFrame, seconds: number, side: 
 }
 const mirror = new Vector3(-1, 1, 1);
 
+const bounds = new WeakMap<Object3D, Box3>();
+export const propBounds = (object: Object3D) => bounds.get(object);
+
 export class HeldProps {
   private meshes = new Map<HandProp, Mesh>();
   get(prop: HandProp, material: RawShaderMaterial) {
     let mesh = this.meshes.get(prop);
-    if (!mesh) this.meshes.set(prop, mesh = makeProp(prop).mesh(material));
+    if (!mesh) {
+      mesh = makeProp(prop).mesh(material);
+      mesh.geometry.computeBoundingBox();
+      bounds.set(mesh, mesh.geometry.boundingBox!);
+      this.meshes.set(prop, mesh);
+    }
     mesh.material = material;
     return mesh;
   }
