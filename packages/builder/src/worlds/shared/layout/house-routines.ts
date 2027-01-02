@@ -217,6 +217,9 @@ export function windowSpot(site: LocatedSite, personId: string, readFloor: (buil
     if (place.balcony) return spotOf(site, memberIndex, floor, target.floor, {
       ...place, at: place.balcony.at, rest: { kind: "stand", act, sill: place.balcony.rail },
     }, roomType);
+    if (place.phoneAt && (act === "scroll" || act === "call")) return spotOf(site, memberIndex, floor, target.floor, {
+      ...place, at: place.phoneAt, aisleX: place.phoneAt[0], rest: { kind: "stand", act },
+    }, roomType);
     // Out at the open window for the applause: a step up to the sill, to lean out over it.
     const sill = place.rest?.sill;
     if (!sill || !OUT.has(act)) return spotOf(site, memberIndex, floor, target.floor, { ...place, rest: { kind: "stand", act } }, roomType);

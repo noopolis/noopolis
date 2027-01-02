@@ -16,7 +16,7 @@ import { pompeiiHouse, servicePlace } from "./pompeii-house-plan.ts";
 import { forumPoint } from "./pompeii-forum-frame.ts";
 import { drawAncientDoor, drawDoor, drawOpenGround, drawPlaceBuilding } from "./city-map-places.ts";
 import { drawDiaStorefront, isDiaStorefront } from "./dia-storefront.ts";
-import { hull, innerBox, ringCentre } from "./city-map-plane.ts";
+import { boxOf, hull, innerBox, ringArea, ringCentre } from "./city-map-plane.ts";
 import { findCityById } from "./city-registry.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
 import { DRIVABLE_WAYS, wayHalfWidth } from "./city-map-way-width.ts";
@@ -30,6 +30,21 @@ import { furnishTransitInSteps } from "./street-transit-world.ts";
 
 export function cityMapScene(project: Society, furniture = true, includeDistricts = furniture, dressing?: StreetDressing, buildMesh = true, oldStops = isOldStopsProject(project.id)): StreetScene {
   return finishSteps(cityMapSceneInSteps(project, furniture, includeDistricts, dressing, buildMesh, oldStops));
+}
+
+/** The opening city's ground, canals and coarse roofs. Uses the same frame as the street view. */
+export function cityOpeningGeometry(project: Society) {
+  const scene = cityMapScene(project, false, false, undefined, false), { map } = cityMapLayout(project);
+  const frame = scene.frame ?? scene.bounds;
+  const [left, right, near, far] = frame;
+  const pad = Math.max(right - left, far - near) * 0.36;
+  const nearFrame = ([l, r, n, f]: StreetBounds): boolean =>
+    l <= right + pad && r >= left - pad && n <= far + pad && f >= near - pad;
+  const roofs = map.buildings.filter((b) => !b.hidden && !b.outline && nearFrame(b.box))
+    .map((b) => ({ roof: b, area: (b.box[1] - b.box[0]) * (b.box[3] - b.box[2]) }))
+    .sort((a, b) => b.area - a.area).slice(0, 900).map(({ roof }) => roof);
+  const water = map.water.flatMap(([ring]) => ring && ringArea(ring) > 8 && nearFrame(boxOf(ring)) ? [ring] : []);
+  return { frame, height: scene.height, land: map.outline, water, roofs };
 }
 
 // The same scene in steps of a few places each, then the districts, then the transit furniture.

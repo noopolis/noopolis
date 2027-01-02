@@ -7,7 +7,8 @@ import { mattressTop, roomMetre } from "./flat-furniture.ts";
 import { atCounter, cooking, taskAt, washing } from "./flat-hands.ts";
 import { handsSight, propSight, screenSight, workSight } from "./flat-life.ts";
 import { isFlatResident, tallResident } from "./flat-people.ts";
-import { handProp, propFrame } from "./flat-props.ts";
+import { phoneFrame } from "./flat-phone.ts";
+import { handAction, propFrame } from "./flat-props.ts";
 import type { ResidentDraw } from "./flat-rig.ts";
 import { loungeOf } from "./flat-sit.ts";
 import type { HomeResident } from "./library/split.ts";
@@ -96,11 +97,14 @@ export class FlatTasks {
         const lift = (mattressTop * unit - body.bed.cover.height) * (1 - body.bed.exit);
         return { ...item, at: [item.at[0]!, item.at[1]! + lift, item.at[2]!] };
       }
-      const rest = body?.rest, prop = flat.lockdown ? handProp(rest) : undefined, work = this.working.get(draw.id);
+      const rest = body?.rest, action = flat.lockdown ? handAction(rest?.act, rest?.kind) : undefined, work = this.working.get(draw.id);
       const lounge = flat.lockdown && draw.surfaces && rest?.kind === "sofa" ? loungeOf(rest, unit) : undefined;
+      const prop = lounge?.away === undefined ? action?.prop : "controller", hold = prop === "phone" && action?.hold;
+      const frame = hold ? phoneFrame(tallResident(draw.character, roster?.get(draw.id)), seconds, hold,
+        rest?.kind === "stand" ? undefined : .42, lounge) : undefined;
       const sees = !flat.lockdown ? undefined : work ? workSight(work.fixture, work.hands) : rest?.act === "game" || !prop && playing && rest?.kind === "sofa" ? screen
-        : prop && rest?.act !== "call" ? propSight(prop, item, unit, floor, propFrame(prop, seconds, prop === "book" ? mattressTop : .42, lounge)) : rest?.act === "linen" ? handsSight(item) : undefined;
-      const fitted: ResidentDraw = { ...draw, metre: unit / item.scale, fittedSeat: !!flat.lockdown, ...(flat.lockdown && { prop: lounge?.away === undefined ? prop : "controller", sees }), ...(lounge && { lounge }) };
+        : prop && hold !== "calling" ? propSight(prop, item, unit, floor, frame ?? propFrame(prop, seconds, prop === "book" ? mattressTop : .42, lounge)) : rest?.act === "linen" ? handsSight(item) : undefined;
+      const fitted: ResidentDraw = { ...draw, frame, metre: unit / item.scale, fittedSeat: !!flat.lockdown, ...(flat.lockdown && { prop, sees }), ...(lounge && { lounge }) };
       if (draw.surfaces) fitted.surfaces = { ...draw.surfaces, floor: (floor - item.at[1]!) / item.scale };
       if (body?.bed) {
         const lift = flat.lockdown ? (mattressTop * unit - body.bed.cover.height) * (1 - body.bed.exit) : 0;

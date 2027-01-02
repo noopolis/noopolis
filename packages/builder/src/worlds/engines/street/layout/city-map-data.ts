@@ -86,19 +86,19 @@ export interface CityMap {
 // Loads a city's map, then decodes it a few milliseconds a task, so none is a long task and laying out finds it
 // decoded. Callers share one decoding: a page or worker that asks twice (the preview and the layout, the layout and
 // the session) decodes once.
-export function loadCityMap(id: string): Promise<void> {
+export function loadCityMap(id: string, prioritizeGround = false): Promise<void> {
   if (decoded.has(id) && decoded.get(id)?.file === cityMapFiles(id)?.map) return Promise.resolve();
   let pending = decoding.get(id);
   if (!pending) {
-    pending = decodeSliced(id).finally(() => { decoding.delete(id); });
+    pending = decodeSliced(id, prioritizeGround).finally(() => { decoding.delete(id); });
     decoding.set(id, pending);
   }
   return pending;
 }
 const decoding = new Map<string, Promise<void>>();
 
-async function decodeSliced(id: string): Promise<void> {
-  await loadCityMapFiles(id);
+async function decodeSliced(id: string, prioritizeGround: boolean): Promise<void> {
+  await loadCityMapFiles(id, prioritizeGround);
   const files = cityMapFiles(id);
   if (!files) return;
   const map = await decodeCityMapSliced(id, files, () => decoded.get(id)?.file === files.map);

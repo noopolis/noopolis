@@ -3,16 +3,25 @@ import type { RestTag, Triple } from "../layout/index.ts";
 import type { TrafficItem } from "./scene-input.ts";
 import type { HandProp, PropFrame } from "./flat-fingers.ts";
 import type { Lounge } from "./flat-sit.ts";
-import { carried, mix } from "./flat-shift.ts";
+import { phoneFrame } from "./flat-phone.ts";
+import { carried } from "./flat-shift.ts";
 import { Pieces } from "./flat-utensils.ts";
 
+interface HeldAction { prop: HandProp; hold?: PropFrame["hold"] }
+const reading = { prop: "phone", hold: "reading" } as const;
+const actions = new Map<string, HeldAction>([
+  ["read", { prop: "book" }], ["game", { prop: "controller" }], ["tinker", { prop: "lamp" }],
+  ["eat", { prop: "fork" }], ["call", { prop: "phone", hold: "calling" }],
+  ["scroll", reading], ["meme", reading], ["read on the phone", reading], ["scroll on the phone", reading],
+  ["write messages on the phone", { prop: "phone", hold: "texting" }],
+]);
+
+export function handAction(act?: string, kind?: RestTag["kind"]): HeldAction | undefined {
+  return (act ? actions.get(act) : undefined) ?? (kind === "desk" ? { prop: "laptop" } : kind === "table" ? { prop: "fork" } : undefined);
+}
+
 export function handProp(rest: RestTag | undefined): HandProp | undefined {
-  if (rest?.act === "read") return "book";
-  if (rest?.act === "game") return "controller";
-  if (rest?.act === "scroll" || rest?.act === "call" || rest?.act === "meme") return "phone";
-  if (rest?.act === "tinker") return "lamp";
-  if (rest?.kind === "desk") return "laptop";
-  if (rest?.kind === "table") return "fork";
+  return handAction(rest?.act, rest?.kind)?.prop;
 }
 
 /** `lounge`: whoever holds it sits back in the deep sofa, or forward over the knees with the game, or has laid it down on them. */
@@ -22,8 +31,7 @@ export function propFrame(prop: HandProp, seconds: number, seat: number, lounge?
     case "laptop": return { x: 0, y: .75, z: .318, tilt: 0, width: .067, lift: .049, reach: -.025 };
     case "lamp": return { x: 0, y: .75, z: .321, tilt: 0, width: .057, lift: .16, reach: -.025 };
     case "book": return { x: 0, y: seat + .36 + .008 * pulse, z: .312, tilt: -.63, width: .123, lift: .007, reach: -.011 };
-    case "phone": return { ...(lounge ? { x: .05, y: seat + .45, z: .12, tilt: -.95 + .03 * pulse, yaw: lounge.inner * mix(.12, .3, lounge.shared) } : { x: .026, y: seat + .365, z: .282, tilt: -1.03 + .055 * pulse }), width: .03, lift: -.012, reach: -.03,
-      grasp: { fingers: [.72, -.1, .69], palm: [.35, .92, 0], close: .22, one: true } };
+    case "phone": return phoneFrame(false, seconds, "reading", seat, lounge);
     case "controller": {
       const held: PropFrame = { ...(lounge ? { x: -.03 * lounge.inner, y: seat + .27, z: .55, tilt: -.35 + .05 * pulse, yaw: .1 * lounge.inner, roll: -.06 * lounge.inner } : { x: 0, y: seat + .263, z: .294, tilt: -.37 + .094 * pulse }), width: .0616, lift: .012, reach: -.0135,
       grasp: { fingers: [-.09, -.48, .87], palm: [.99, 0, .1], close: { fingers: [[.05, .84], [.32, .58], [.72, .55], [1.25, 1.14]], thumb: { root: [.09, -.75, -.25], bend: [.14, .4] } } } };

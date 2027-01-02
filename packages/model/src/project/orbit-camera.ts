@@ -5,6 +5,10 @@ export interface Point3 { x: number; y: number; z: number }
 export const clampTilt = (angle: number): number => Math.max(-0.85, Math.min(1, angle));
 export const homeOrbit: SkinCamera = { yaw: -0.56, tilt: 0.56 };
 export const cityHome: SkinCamera = { yaw: -0.65, tilt: 0.64 };
+
+// Real cities use a closer opening on portrait viewports so the streets fill the phone screen.
+export const openingPortraitZoom = (w: number, h: number): number =>
+  w <= 0 || h <= w * 1.15 ? 1 : Math.min(2.8, Math.max(1.4, (h / w) * 1.25));
 export const isometric: SkinCamera = { yaw: -Math.PI / 4, tilt: Math.atan(1 / Math.sqrt(2)), orthographic: true };
 // A mind faces the viewer three quarters on, so its face and open cranium both show.
 export const mindHome: SkinCamera = { yaw: -0.42, tilt: 0.56, orthographic: true };

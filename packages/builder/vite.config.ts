@@ -27,7 +27,10 @@ export default defineConfig({
   // KTX2Loader finds its Basis transcoder beside itself (new URL with import.meta.url); prebundling would move it away.
   optimizeDeps: { include: ["@huggingface/transformers", "@mlc-ai/web-llm"], exclude: ["three/examples/jsm/loaders/KTX2Loader.js"] },
   resolve: {
-    alias: [{ find: /^@noopolis\/model$/, replacement: path.join(model, "src/index.ts") }],
+    alias: [
+      { find: /^@noopolis\/model$/, replacement: path.join(model, "src/index.ts") },
+      { find: /^@noopolis\/model\/orbit-camera$/, replacement: path.join(model, "src/project/orbit-camera.ts") },
+    ],
     // Transformers.js loads ONNX Runtime's 27 MB WebAssembly from its pinned CDN path when a browser model first
     // runs, instead of the build copying it beside the page (scripts/local-engines.ts).
     conditions: [...defaultClientConditions, "onnxruntime-web-use-extern-wasm"],

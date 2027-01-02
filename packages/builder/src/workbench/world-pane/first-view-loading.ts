@@ -4,6 +4,15 @@
 import * as React from "react";
 import { trackLayer } from "../shared/index.ts";
 
+function fadeOpeningPicture(pane: HTMLElement): void {
+  const picture = pane.querySelector<HTMLElement>(".opening-world-cover");
+  if (!picture) return;
+  picture.dataset["worldReady"] = "";
+  const transitions = pane.querySelector("#orbit")?.getAnimations() ?? [];
+  if (transitions.length) void Promise.allSettled(transitions.map(({ finished }) => finished)).then(() => picture.remove());
+  else picture.remove();
+}
+
 /** Reports the "world" layer from mount until the pane's first view has every tile in view drawn. */
 export function useFirstViewLoading(stage: React.RefObject<HTMLElement | null> | undefined): void {
   React.useEffect(() => {
@@ -16,7 +25,11 @@ export function useFirstViewLoading(stage: React.RefObject<HTMLElement | null> |
     // The first paint after the engine mounts stamps the tile count, so a settled pane is read again a frame later.
     const check = (): void => {
       cancelAnimationFrame(frame);
-      if (settled()) frame = requestAnimationFrame(() => { if (settled()) finish(); });
+      if (settled()) frame = requestAnimationFrame(() => {
+        if (!settled()) return;
+        fadeOpeningPicture(pane);
+        finish();
+      });
     };
     const watcher = new MutationObserver(check);
     watcher.observe(pane, { attributes: true, attributeFilter: ["data-world-layer", "data-map-tiles-pending"] });
