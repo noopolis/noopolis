@@ -1,3 +1,5 @@
+import type { PropFrame } from "./flat-fingers.ts";
+import { restingCup, sip } from "./flat-sip.ts";
 import { biteCentre, biteHeight, portionAt, portions, vegetable, type Serving } from "./flat-bites.ts";
 import { seatedWork } from "./flat-meal.ts";
 import { diningFork, diningSeat, sampleChair, sampleDiningPhone } from "./flat-dining.ts";
@@ -46,6 +48,16 @@ export class FlatTasks {
   private readonly hanging = washing(0, false).tools;
   private readonly working = new Map<string, Work>();
   private readonly tools = new Map<PlacedFixture, Tools>();
+
+  private place(id: string, prop: "cup" | "phone" | "fork", frame: PropFrame, item: TrafficItem, unit: number, floor: number) {
+    this.onTable.set(id + "/" + prop, material => {
+      let props = this.tableProps.get(id);
+      if (!props) this.tableProps.set(id, props = new HeldProps());
+      const mesh = props.get(prop, material);
+      placeProp(mesh, item, unit, floor, frame);
+      return mesh;
+    });
+  }
 
   update(flat: OpenFlat, traffic: readonly BodyTraffic[], posed: readonly TrafficItem[], seconds: number,
     roster?: ReadonlyMap<string, HomeResident>, nights?: ReadonlyMap<string, SleeperMotion>): readonly TrafficItem[] {
@@ -178,16 +190,18 @@ export class FlatTasks {
             fitted.prop = "phone";
             fitted.frame = phone;
           } else if (phone || fork) {
-            this.onTable.set(draw.id, material => {
-              let props = this.tableProps.get(draw.id);
-              if (!props) this.tableProps.set(draw.id, props = new HeldProps());
-              const mesh = props.get(phone ? "phone" : "fork", material);
-              placeProp(mesh, phone ? posed : item, unit, floor, phone || fork!);
-              return mesh;
-            });
+            this.place(draw.id, phone ? "phone" : "fork", phone || fork!, phone ? posed : item, unit, floor);
           }
+          if (fork && bite?.drink !== undefined) this.place(draw.id, "cup", restingCup(bite.drink > 10), item, unit, floor);
           return posed;
         }
+      }
+      if (table && bite && !body?.sit && fitted.sample && fitted.frame && bite.drink !== undefined) {
+        const t = bite.drink;
+        const drinking = t >= 0 && t <= 10;
+        const cup = drinking ? sip(fitted.sample, tall, size, t, fitted.frame) : restingCup(t > 10);
+        if (drinking) delete fitted.sees;
+        this.place(draw.id, "cup", cup, item, unit, floor);
       }
       if (body?.bed) {
         const lift = flat.lockdown ? (mattressTop * unit - body.bed.cover.height) * (1 - body.bed.exit) : 0;

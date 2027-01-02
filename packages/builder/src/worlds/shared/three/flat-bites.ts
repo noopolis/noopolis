@@ -17,7 +17,9 @@ export function portionAt(clock: { elapsed: number; duration: number }, tall: bo
   const open = smooth(2.15, 2.57, phase) - smooth(2.76, 3.08, phase);
   const chew = smooth(3.08, 3.18, phase) - smooth(4.65, 5, phase);
   const jaw = .62 * open + .095 * chew * (1 - Math.cos((phase - 3.08) * 11));
-  return { jaw, phase, piece: phase >= 3 ? Math.min(piece + 1, portions - 1) : piece,
+  // Stagger the drinks after the third and fifth bites. Short meals keep every bite.
+  const drink = step >= 18 ? t - (tall ? 4 : 2) * spacing - 6 : undefined;
+  return { drink, jaw, phase, piece: phase >= 3 ? Math.min(piece + 1, portions - 1) : piece,
     removed: piece + Number(phase >= .92), carried: phase >= .92 && phase < 2.85,
     scale: 1 - smooth(2.67, 2.85, phase) };
 }

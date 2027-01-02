@@ -114,7 +114,7 @@ test("the right elbow stays low and near the trunk as the phone hand returns to 
   }
 });
 
-test("the fork lies beside the plate until the fingers close and returns before the chair moves", async () => {
+test("the fork lies across the plate until the fingers close and returns before the chair moves", async () => {
   const data = await decodeDining(await readFile(new URL("./dining-julian.bin", import.meta.url)));
   const eating = seatedWork(diningPose(data, 150, true).sample, true, "fork", 0);
   for (const rising of [false, true]) {
@@ -124,7 +124,7 @@ test("the fork lies beside the plate until the fingers close and returns before 
       const { sample, slide } = diningPose(data, chairFrame(clock), true);
       const frame = diningFork(sample, clock, true, 0);
       expect(slide).toBe(0);
-      if (tick < 13) expect(frame.y).toBe(.754);
+      if (tick < 13) expect(frame.y).toBe(.778);
       if (tick === 0) expect(sample.wrists![1].held).toBeUndefined();
       if (tick >= 16) expect(sample.wrists![1].held?.weight).toBe(1);
       if (tick === 24) expect(frame.y).toBeCloseTo(eating.y);

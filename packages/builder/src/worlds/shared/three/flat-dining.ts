@@ -1,3 +1,4 @@
+import { restingFork } from "./flat-sip.ts";
 import { seatedWork } from "./flat-meal.ts";
 import { smooth } from "../../core/index.ts";
 import { Euler, Quaternion, Vector3 } from "three";
@@ -100,9 +101,9 @@ export function diningFork(sample: BodySample, clock: DiningClock, tall: boolean
   const time = ((n + 24) * clock.settled - n) / 24;
   const lift = smooth(.57, 1, time), weight = smooth(.04, .57, time);
   const eating = seatedWork(sample, tall, "fork", seconds, food, lift, size);
-  const x = .18 + (eating.x - .18) * lift, y = .754 + (eating.y - .754) * lift;
-  const z = .336 + (eating.z - .336) * lift, tilt = eating.tilt * lift;
-  const yaw = (eating.yaw ?? 0) * lift, roll = (eating.roll ?? 0) * lift;
+  const x = restingFork.x + (eating.x - restingFork.x) * lift, y = restingFork.y + (eating.y - restingFork.y) * lift;
+  const z = restingFork.z + (eating.z - restingFork.z) * lift, tilt = eating.tilt * lift + restingFork.tilt * (1 - lift);
+  const yaw = (eating.yaw ?? 0) * lift + restingFork.yaw * (1 - lift), roll = (eating.roll ?? 0) * lift + restingFork.roll * (1 - lift);
   const frame = { ...eating, x, y, z, tilt, yaw, roll };
   if (weight > 0) {
     const hand = handContact(tall, "fork")!, wrist = sample.wrists![1];
