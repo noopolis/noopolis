@@ -19,7 +19,7 @@ export type CityDetailMode = "opening" | "layout";
 
 export interface OpeningDetailStream {
   first: OpeningCityDetail;
-  load(part: OpeningDetailDirection | "outer"): Promise<OpeningCityDetail>;
+  load(part: OpeningDetailDirection | "outer", priority?: "low"): Promise<OpeningCityDetail>;
 }
 
 interface RoofSlice {

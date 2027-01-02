@@ -6,6 +6,8 @@ import type { CharacterDressing, EngineId, FurnitureDressing, NetworkDressing, P
 
 export type { EngineId };
 
+export const WORLD_FIRST_VIEW_READY_EVENT = "noopolis:world-first-view-ready";
+
 // A point in canvas pixels, from the canvas's top left corner.
 export interface WorldPoint { x: number; y: number }
 

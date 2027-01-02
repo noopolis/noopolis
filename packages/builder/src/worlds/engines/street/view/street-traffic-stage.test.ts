@@ -1,11 +1,12 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { MapTiles } from "../../../shared/three/index.ts";
 import { sceneCamera } from "../../../shared/layout/index.ts";
 import type { StreetLive } from "./street-live.ts";
 import { trafficStage } from "./street-traffic-stage.ts";
 
 const camera = sceneCamera([-90, 90, -195, 195], 1, { yaw: 0, tilt: .6, zoom: 1, orbitPan: { x: 0, y: 0 } }, 360, 780);
 
-function setup() {
+function setup(steps = 4) {
   let now = 0, calls = 0;
   const controller = new AbortController(), again = vi.fn(), timeline = { currentTime: 0 };
   const full = vi.fn(() => ["full"]);
@@ -13,7 +14,7 @@ function setup() {
     set() { now += 9; },
     traffic: full,
     *trafficSteps() {
-      for (let i = 0; i < 4; i++) { now += 3; calls++; yield; }
+      for (let i = 0; i < steps; i++) { now += 3; calls++; yield; }
       return ["ready"];
     },
   };
@@ -86,4 +87,36 @@ it("keeps the unfinished batch across a camera refresh but places a real pan imm
   expect(calls()).toBe(4);
   expect(refresh(20)).toEqual(["full"]);
   expect(full).toHaveBeenCalledTimes(2);
+});
+
+it("finishes opening tiles while every traffic slice is still waiting", () => {
+  const { stage, timeline, calls } = setup(100);
+  const tiles = new MapTiles({
+    left: -500, near: -500, width: 1000, depth: 1000,
+    levels: [{ size: 1000, from: 0, floor: 0, ceiling: 1, box: () => [-500, 500, -500, 500],
+      build: () => ({ flats: new Float32Array(60) }) }],
+  });
+  let visible = 0;
+  for (let frame = 0; frame < 3; frame++) {
+    timeline.currentTime++;
+    if (frame === 0) stage.set({});
+    const drawn = stage.draw(true, undefined, camera, undefined, false, false, true);
+    if (drawn) visible = tiles.frame(camera, 0).tiles.length;
+    expect(drawn).not.toEqual(["ready"]);
+  }
+  expect(visible).toBe(1);
+  expect(tiles.pending).toBe(0);
+  expect(calls()).toBeGreaterThan(0);
+});
+
+it("reuses only a complete traffic picture for the same opening view", () => {
+  const { stage, timeline } = setup();
+  const draw = (opening: boolean) => stage.draw(true, undefined, camera, undefined, false, false, opening);
+  expect(draw(true)).toMatchObject({ items: [] });
+  timeline.currentTime++;
+  const shown = draw(true);
+  expect(shown).toEqual(["ready"]);
+  timeline.currentTime++;
+  expect(draw(true)).toBe(shown);
+  expect(draw(false)).toBeUndefined();
 });

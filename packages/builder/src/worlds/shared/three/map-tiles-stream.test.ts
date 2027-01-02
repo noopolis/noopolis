@@ -16,6 +16,77 @@ const level = (size: number, from: number, log: string[], extra: Partial<TileLev
 });
 
 describe("MapTiles streaming", () => {
+  it("finishes a waiting tile despite a spent slice and other parts of the map arriving", () => {
+    let now = 0, generation = 0, starts = 0, steps = 0;
+    const source = level(100, 0, [], {
+      drawnFrom: () => "same ground",
+      *buildInSteps() {
+        starts++;
+        for (let i = 0; i < 4; i++) { now++; steps++; yield; }
+        return { flats: new Float32Array(60) };
+      },
+    });
+    const tiles = new MapTiles({
+      left: 0, near: 0, width: 100, depth: 100, levels: [source],
+      generation: () => generation++, step() { now++; },
+    }, { now: () => now });
+    const view = plan(2, 50, 50);
+    for (let frame = 0; frame < 10; frame++) tiles.frame(view, 0);
+    expect({ starts, steps, pending: tiles.pending, resident: tiles.stats().resident }).toEqual({ starts: 1, steps: 4, pending: 0, resident: 1 });
+  });
+
+  it("discards a partial tile if its own drawing changes before completion", () => {
+    let now = 0, generation = 1;
+    const started: number[] = [], finished: number[] = [];
+    const source = level(100, 0, [], {
+      drawnFrom: () => generation,
+      *buildInSteps() {
+        const version = generation;
+        started.push(version);
+        now++; yield;
+        finished.push(version);
+        return { flats: new Float32Array(60) };
+      },
+    });
+    const tiles = new MapTiles({ left: 0, near: 0, width: 100, depth: 100, levels: [source], generation: () => generation }, { now: () => now });
+    const view = plan(2, 50, 50);
+    tiles.frame(view, 0);
+    generation++;
+    for (let frame = 0; frame < 4; frame++) tiles.frame(view, 0);
+    expect(started).toEqual([1, 2]);
+    expect(finished).toEqual([2]);
+    expect(tiles.pending).toBe(0);
+  });
+
+  it("keeps an idle completion across unrelated arrivals but not a replacement map", () => {
+    let now = 0, generation = 0;
+    const starts: number[] = [];
+    const map = (version: number) => ({
+      left: 0, near: 0, width: 100, depth: 100, generation: () => generation,
+      levels: [level(100, 0, [], {
+        drawnFrom: () => false,
+        *buildInSteps() {
+          starts.push(version);
+          now++; yield;
+          return { flats: new Float32Array(60) };
+        },
+      })],
+    });
+    const view = plan(2, 50, 50), tiles = new MapTiles(map(1), { now: () => now });
+    tiles.frame(view, 0);
+    tiles.resumeBuild(() => false);
+    generation++;
+    tiles.frame(view, 0);
+    expect(tiles.stats().resident).toBe(1);
+    tiles.refine(map(2));
+    tiles.frame(view, 0);
+    tiles.resumeBuild(() => false);
+    tiles.refine(map(3));
+    for (let frame = 0; frame < 4; frame++) tiles.frame(view, 0);
+    expect(starts).toEqual([1, 2, 3]);
+    expect(tiles.pending).toBe(0);
+  });
+
   it("yields after expensive indexing while keeping coverage and making forward progress", () => {
     let now = 0;
     const log: string[] = [];

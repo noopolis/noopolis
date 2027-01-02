@@ -1,8 +1,10 @@
+import { WORLD_FIRST_VIEW_READY_EVENT } from "../../../core/index.ts";
 import type { AxisView } from "../../../shared/layout/index.ts";
-import { openingRenderDetails, type CityMap } from "../layout/city-map-data.ts";
+import { openingRenderDetails, type CityMap, type MapBuilding } from "../layout/city-map-data.ts";
 import type { OpeningCityDetail, OpeningDetailDirection } from "../layout/city-opening-details.ts";
 
 type NextPart = OpeningDetailDirection | "outer";
+const TILE_PROGRESS_GRACE_MS = 1_500;
 const ring: readonly OpeningDetailDirection[] = ["near", "right", "far", "left"];
 
 function direction(first: AxisView, next: AxisView): OpeningDetailDirection | undefined {
@@ -13,31 +15,50 @@ function direction(first: AxisView, next: AxisView): OpeningDetailDirection | un
 
 export type OpeningDetailView = (view: AxisView, usable: boolean, redraw: () => void, signal: AbortSignal, space: HTMLElement | null) => void;
 
-export function openingCityDetailView(map: CityMap, apply: (next: CityMap, parts: number, complete: boolean, signal: AbortSignal) => Promise<void>): OpeningDetailView | undefined {
+export function openingCityDetailView(map: CityMap,
+  apply: (next: CityMap, parts: number, signal: AbortSignal) => Promise<void>,
+  partial: (buildings: readonly MapBuilding[], drawn: () => void) => void,
+): OpeningDetailView | undefined {
   const detail = openingRenderDetails(map);
   if (!detail) return;
-  const { stream, decode } = detail;
-  let first: AxisView | undefined, wanted: OpeningDetailDirection | undefined;
-  let bound = false, ready = false, desired = 0, applied = 0, pending = 0, applying = false;
+  const { stream, decode, roofs } = detail;
+  let first: AxisView | undefined, current: AxisView, wanted: OpeningDetailDirection | undefined;
+  let bound = false, ready = false, lowPriority = false, pending = 0, completing = false;
+  let roofWork = Promise.resolve(), drawn = false;
   let idle: ReturnType<typeof setTimeout> | undefined;
+  let finishTimer: ReturnType<typeof setTimeout> | undefined;
+  let stopWaiting: (() => void) | undefined;
   let touch: { id: number; x: number; y: number } | undefined;
   const asked = new Set<NextPart>(), retried = new Set<NextPart>(), received = new Map<NextPart, OpeningCityDetail>();
 
-  async function fill(signal: AbortSignal, redraw: () => void): Promise<void> {
-    desired = received.size;
-    if (applying) return;
-    applying = true;
-    try {
-      while (applied < desired && !signal.aborted) {
-        const batch = [...received.values()];
-        const next = await decode(batch, signal);
-        if (!next || signal.aborted) break;
-        await apply(next, batch.length, batch.length === ring.length + 1, signal);
-        if (signal.aborted) break;
-        applied = batch.length;
-        redraw();
-      }
-    } finally { applying = false; }
+  function complete(signal: AbortSignal, redraw: () => void, offscreen = false): void {
+    if (completing || signal.aborted || received.size !== ring.length + 1) return;
+    // Do not replace the backdrop while the dragged view still builds its first new roof.
+    if (wanted && !drawn && !offscreen) {
+      finishTimer ??= setTimeout(() => complete(signal, redraw, true), 4_000);
+      return;
+    }
+    clearTimeout(finishTimer);
+    completing = true;
+    void roofWork.then(async () => {
+      const next = await decode([...received.values()], signal);
+      if (!next || signal.aborted) return;
+      await apply(next, received.size, signal);
+      redraw();
+    }).catch(() => { completing = false; });
+  }
+
+  function extendRoofs(page: OpeningCityDetail, signal: AbortSignal, redraw: () => void): void {
+    roofWork = roofWork.then(async () => {
+      if (signal.aborted) return;
+      const buildings = await roofs(page.roofs, signal);
+      if (signal.aborted) return;
+      partial(buildings, () => {
+        drawn = true;
+        complete(signal, redraw);
+      });
+      redraw();
+    }).catch(() => {});
   }
 
   function order(): OpeningDetailDirection[] {
@@ -54,11 +75,11 @@ export function openingCityDetailView(map: CityMap, apply: (next: CityMap, parts
   function request(part: NextPart, signal: AbortSignal, redraw: () => void): void {
     asked.add(part);
     pending++;
-    void stream.load(part).then((page) => {
+    void stream.load(part, lowPriority ? "low" : undefined).then((page) => {
       if (signal.aborted) return;
       received.set(part, page);
-      // A drag needs its neighboring detail now. Without a drag, apply the background pages together.
-      if (part === wanted || received.size === ring.length + 1) void fill(signal, redraw).catch(() => {});
+      extendRoofs(page, signal, redraw);
+      complete(signal, redraw);
     }).catch(() => {
       if (!retried.has(part)) { retried.add(part); asked.delete(part); }
     }).finally(() => {
@@ -72,8 +93,7 @@ export function openingCityDetailView(map: CityMap, apply: (next: CityMap, parts
     wanted = side;
     if (!ready || signal.aborted) return;
     clearTimeout(idle);
-    if (received.has(side)) void fill(signal, redraw).catch(() => {});
-    else if (pending < 2 && !asked.has(side)) request(side, signal, redraw);
+    if (pending < 2 && !asked.has(side)) request(side, signal, redraw);
   }
 
   function schedule(signal: AbortSignal, redraw: () => void): void {
@@ -81,9 +101,42 @@ export function openingCityDetailView(map: CityMap, apply: (next: CityMap, parts
     idle = setTimeout(() => { idle = undefined; next(signal, redraw); }, 600);
   }
 
+  function open(view: AxisView, signal: AbortSignal, redraw: () => void): void {
+    if (first || signal.aborted) return;
+    stopWaiting?.();
+    first = view;
+    ready = true;
+    if (wanted) next(signal, redraw);
+    schedule(signal, redraw);
+  }
+
+  function waitForTileProgress(pane: HTMLElement, signal: AbortSignal, redraw: () => void): void {
+    if (ready || signal.aborted) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let mostTiles = 0, fewestPending = Infinity;
+    const check = (): void => {
+      const tiles = Number(pane.dataset["mapTiles"] ?? 0), pending = Number(pane.dataset["mapTilesPending"] ?? 0);
+      if (timer !== undefined && tiles <= mostTiles && pending >= fewestPending) return;
+      mostTiles = Math.max(mostTiles, tiles);
+      fewestPending = Math.min(fewestPending, pending);
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        lowPriority = true;
+        open(current, signal, redraw);
+      }, TILE_PROGRESS_GRACE_MS);
+    };
+    const observer = new MutationObserver(check);
+    observer.observe(pane, { attributes: true, attributeFilter: ["data-map-tiles", "data-map-tiles-pending"] });
+    stopWaiting = () => { observer.disconnect(); clearTimeout(timer); };
+    check();
+  }
+
   return (view, usable, redraw, signal, space) => {
+    current = view;
     if (!bound && space) {
       bound = true;
+      const pane = space.closest<HTMLElement>(".orbit-pane");
+      pane?.addEventListener(WORLD_FIRST_VIEW_READY_EVENT, () => waitForTileProgress(pane, signal, redraw), { once: true, signal });
       space.addEventListener("pointerdown", (event) => {
         if (!event.isPrimary || event.button !== 0) return;
         touch = { id: event.pointerId, x: event.clientX, y: event.clientY };
@@ -99,13 +152,13 @@ export function openingCityDetailView(map: CityMap, apply: (next: CityMap, parts
       for (const kind of ["pointerup", "pointercancel", "lostpointercapture"]) {
         space.addEventListener(kind, () => { touch = undefined; schedule(signal, redraw); }, { signal, passive: true });
       }
-      signal.addEventListener("abort", () => clearTimeout(idle), { once: true });
+      signal.addEventListener("abort", () => {
+        clearTimeout(idle);
+        clearTimeout(finishTimer);
+        stopWaiting?.();
+      }, { once: true });
     }
-    if (!first && usable) {
-      first = view;
-      ready = true;
-      if (wanted) next(signal, redraw);
-    }
+    if (usable) { lowPriority = false; open(view, signal, redraw); }
     const side = first && !touch ? direction(first, view) : undefined;
     if (side) prefer(side, signal, redraw);
     schedule(signal, redraw);

@@ -6,7 +6,7 @@ import { meetWalls } from "./city-map-roof-walls.ts";
 const unfitted = new WeakMap<RoofModel, { model: RoofModel; box: MapBox }>();
 
 /** Keep the baked footprint for fitting a roof when the renderer first needs its faces. */
-export function fittedRoof(model: RoofModel, building: MapBuilding): RoofModel {
+export function fittedRoof(model: RoofModel, building: Pick<MapBuilding, "box" | "rings">): RoofModel {
   const { rings, box } = building;
   const roof: RoofModel = { ...model, edgeSlack: FITTED_EDGE };
   if (!model.pieces.some(piece => piece.region)) return roof;
