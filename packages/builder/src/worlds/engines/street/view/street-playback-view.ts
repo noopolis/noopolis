@@ -5,7 +5,7 @@ import type { Point, UndergroundCutSpec, SceneCamera } from "../../../shared/lay
 import { frameWork, onRetryWake, type LiveFrame, type LiveAgentVitals, type LiveAgentSentiment } from "../../../core/index.ts";
 import type { ScenePainter, Occupied } from "../../../shared/view/index.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
-import type { BuildingSection, BackdropFocus, Span, TrafficInstance, TrafficPose } from "../../../shared/three/index.ts";
+import type { BuildingSection, BackdropFocus, Span, TrafficInstance, TrafficItem, TrafficPose } from "../../../shared/three/index.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 import type { DistrictUi } from "./street-district-controls.ts";
@@ -32,6 +32,7 @@ import { bodyCrowns, cardReturned, cityStands, onLibraryLoaded, onPaintingAtlasL
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
 import { redrawWhenRestored, StreetRepaint } from "./street-repaint.ts";
 import { idleStreetWork } from "./street-idle-prepare.ts";
+import type { DrawnTraffic } from "./street-walkers.ts";
 import { trafficStage } from "./street-traffic-stage.ts";
 import { trafficEntities, vehicleStates } from "./street-vehicle-states.ts";
 import { streetActivity } from "./street-activity.ts";
@@ -71,15 +72,8 @@ export interface StreetPlayback {
   readonly editingStreet: boolean;
   roadTap(x: number, y: number): boolean;
   moveCamera(): void;
-  draw(
-    view: SceneCamera,
-    overlay: StreetCut | undefined,
-    position: (reserved: Occupied[], vitalsOnly?: boolean) => void,
-    detailFocus?: boolean,
-    focus?: BackdropFocus | null,
-    ghostSpans?: readonly Span[],
-    sections?: readonly BuildingSection[],
-  ): void;
+  draw(view: SceneCamera, overlay: StreetCut | undefined, position: (reserved: Occupied[], vitalsOnly?: boolean) => void, detailFocus?: boolean,
+    focus?: BackdropFocus | null, ghostSpans?: readonly Span[], sections?: readonly BuildingSection[]): void;
   set(frame: LiveFrame | null | undefined, animate: boolean | undefined, track?: () => boolean | undefined): void;
   dispose(): void;
 }
@@ -128,14 +122,18 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   let cameraDirty = false, hoveredAgent: string | null = null, hoverRaf = 0;
   const space = canvas.parentElement, hoverAbort = new AbortController();
   const pixelRatio = streetPixelRatio(queue, hoverAbort.signal);
-  const stage = trafficStage(live, queue, hoverAbort.signal, painter.moveCamera), prepare = idleStreetWork(canvas, hoverAbort.signal);
+  let displayed: readonly TrafficItem[] | undefined;
+  const refresh = (view: SceneCamera, drawn: DrawnTraffic, items = displayed ?? drawn.items) => {
+    painter.paint({ camera: view, ratio: 1, mesh: city.mesh, traffic: items,
+      dots: drawn.dots, people: drawn.people, lighting: live.lighting, motion: live.motion, selected: ui.selected }, true);
+  };
+  const stage = trafficStage(live, queue, hoverAbort.signal, painter.moveCamera, refresh, painter.canRefreshTraffic), prepare = idleStreetWork(canvas, hoverAbort.signal);
   let stationStands = false, labelsPending = false, opening = !!city.mesh.backdrop;
   const openingTiles = openingTileTraffic(!!city.mapCity && opening && !!painter.moveCamera, hoverAbort.signal);
   const move = touchView(space, hoverAbort.signal, painter, () => queue(true), function* (view) {
     const drawn = yield* live.trafficSteps(2, undefined, view, ui.selected, stationStands, queue);
     yield;
-    painter.paint({ camera: view, ratio: 1, mesh: city.mesh, traffic: [...drawn.items.filter(item => !item.underground), ...drawn.crowd],
-      dots: drawn.dots, people: drawn.people, lighting: live.lighting, motion: live.motion, selected: ui.selected }, true);
+    refresh(view, drawn, [...drawn.items.filter(item => !item.underground), ...drawn.crowd]);
   });
   const bodyIdOf = (actor: StreetActor | null): string | null => {
     if (!actor || actor.service || actor.driver) return null;
@@ -254,6 +252,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       : [];
     const venueFx = !(cut?.amount ?? 0) ? activeVenueItems(city.venueMeshes, live.motion?.minute ?? 0, live.frame?.weather ?? undefined, camera) : [];
     const extras = sheds || nightFx.length || venueFx.length || farHall.length || drawn.crowd.length ? [...figures, ...farHall, ...(sheds ?? []), ...nightFx, ...venueFx, ...drawn.crowd] : figures;
+    // The positions change in place. Keep the same sheds, glass and evening lights between placements.
+    displayed = stage.blending ? extras : undefined;
     const ratio = camera.w < 640 && doralDrawing(city.mapCity) ? Math.min(pixelRatio(camera), 1.4) : pixelRatio(camera), arena = colosseumDraw(cityMap, (b) => {
       const id = opensAs(cityMap!, b.index, city.buildings);
       return { camera: view, pane, open: cut, ghosts: activeGhostSpans, id, place: city.buildings.get(id), square: city.buildings.get("colosseum-plaza"), minute: live.motion?.minute, weather: live.frame?.weather ?? undefined, sun: live.lighting.sun?.shadowDirection, again: queue };
