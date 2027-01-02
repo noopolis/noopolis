@@ -228,6 +228,8 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
     tick();
   }
   function view(w: number, h: number, makeSky: () => SceneCamera): SceneCamera | undefined {
+    // A city redraw can reach the new shot before its own callback. This view already includes it.
+    if (autoHome && frame) { cancelAnimationFrame(frame); frame = 0; }
     const now = performance.now(), dt = Math.min(.1, last ? (now - last) / 1000 : 0);
     last = now;
     if (mode === "sky" && !glide) { pose = null; subjectId = null; delete d.pane.dataset["cameraEye"]; shown(true); return undefined; }
