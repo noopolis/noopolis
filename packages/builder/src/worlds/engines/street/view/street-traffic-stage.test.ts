@@ -189,3 +189,28 @@ it("uses the street repaint for each intermediate position and stops on pause", 
   expect(paint()?.dots?.data[0]).toBe(4);
   expect(repeat).toHaveBeenCalledOnce();
 });
+
+it("continues around a pavement corner when the same view repaints at the same tick", () => {
+  const { controller, timeline } = setup();
+  vi.mocked(performance.now).mockImplementation(() => timeline.currentTime);
+  const room = { nodes: new Float32Array(30), count: 3, step: 1, wide: 1, narrow: 1, from: 0, to: 2 };
+  room.nodes[10] = room.nodes[20] = room.nodes[22] = 1;
+  let tick = 0;
+  const live = { trafficSteps: () => inOneStep(() => ({
+    items: [], crowd: [], drawnWalkers: 1, drawnRobots: 0, drawnDots: 1,
+    dots: { count: 1, ids: ["one"], data: new Float32Array([tick, 0, tick, 2, 1, 0, 0, 1, 0, 0]),
+      walks: new Map([["one", { room, along: 2 * tick, side: 0, lap: 0, tick, speed: 2, dir: 1 }]]) },
+  })) };
+  const update = vi.fn();
+  const stage = trafficStage(live as unknown as StreetLive, vi.fn(), controller.signal, vi.fn(), update);
+  const paint = (refresh = false) => stage.draw(true, undefined, { ...camera }, undefined, false, refresh);
+  stage.hold(() => {});
+  paint();
+  tick++;
+  timeline.currentTime = 50;
+  stage.hold(() => {});
+  expect(paint()?.dots?.data[0]).toBe(0);
+  timeline.currentTime = 200;
+  expect(paint(true)).toBeUndefined();
+  expect([...update.mock.calls[0]![1].dots.data.slice(0, 3)]).toEqual([1, 0, 0]);
+});

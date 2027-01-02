@@ -106,7 +106,8 @@ export function trafficStage(live: StreetLive, again: () => void, signal: AbortS
       }
       const changed = !sameView(previous, camera);
       const restart = changed || selected !== id || stands !== station;
-      if (opening || restart || requestedCamera) reset();
+      // A label refresh at the same tick must not skip the rest of a pavement bend.
+      if (opening || restart) reset();
       if (!opening || restart) shown = undefined;
       previous = camera;
       if (requestedCamera && changed && !afterMove) {
@@ -132,7 +133,7 @@ export function trafficStage(live: StreetLive, again: () => void, signal: AbortS
         if (part.done) {
           cancel();
           if (opening) shown = part.value;
-          return opening || requestedCamera ? part.value : present(camera, part.value);
+          return opening || (requestedCamera && restart) ? part.value : present(camera, part.value);
         }
       }
       // Keep using the last complete GPU buffers while the new street catches up.
