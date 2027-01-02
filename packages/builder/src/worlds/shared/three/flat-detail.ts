@@ -4,6 +4,8 @@ import type { BodyTraffic } from "./body-parts.ts";
 import { leftCover } from "./bed-cover.ts";
 import { looseThings } from "./loose-things.ts";
 import { usedDishes } from "./used-dishes.ts";
+import { FlatArrival } from "./flat-arrival.ts";
+import { phoneTier } from "./quality.ts";
 import type { FlatRoom } from "./flat-room.ts";
 import type { HomeResident } from "./library/split.ts";
 import type { TrafficItem } from "./scene-input.ts";
@@ -28,6 +30,7 @@ interface Parts { traffic?: TrafficItem[]; pending: boolean }
 export class FlatLayer {
   private Room?: typeof FlatRoom;
   private room: FlatRoom | undefined;
+  private arrival?: FlatArrival;
   private waiting = false;
   private failed = false;
   private hidden = new Set<string>();
@@ -46,21 +49,23 @@ export class FlatLayer {
     this.active = false;
     if (!flat || !flat.near && renderLook() !== "detailed") { this.dispose(); return; }
     const want = flat.near || !!flat.preload;
+    const key = flat.beds[0]?.plan.berths[0]?.id;
+    const cancelled = this.arrival && (!want || !flat.lockdown) && !this.room?.people.ready;
+    if (cancelled || (want && this.releasing) || (this.home && key && this.home !== key)) this.dispose();
     if (want && !this.Room && !this.failed) {
       if (!this.waiting) {
         this.waiting = true;
-        void import("./flat-room.ts").then(({ FlatRoom }) => { this.Room = FlatRoom; }, () => { this.failed = true; });
+        void import("./flat-room.ts").then(({ FlatRoom }) => { this.Room = FlatRoom; }, () => { this.failed = true; this.dispose(); });
       }
       this.pending = true;
     }
     if (flat.pending) { this.pending = bodies.pending = true; return; }
-    const key = flat.beds[0]?.plan.berths[0]?.id;
-    if (this.home && key && this.home !== key) this.dispose();
+    // Let the floor plan finish its small imports before the four larger transfers use the connections.
+    if (want && flat.lockdown && !this.failed && typeof window !== "undefined") this.arrival ??= new FlatArrival(phoneTier());
     if (key) this.home = key;
     if (want) {
-      if (this.releasing) this.dispose();
       delete this.awaySince;
-      if (this.Room) this.room ??= new this.Room();
+      if (this.Room) this.room ??= new this.Room(this.arrival?.read);
     }
     const room = this.room;
     const now = performance.now();
@@ -83,7 +88,7 @@ export class FlatLayer {
       if (memoryTight()) this.dispose();
       else if (this.releasing || now - this.awaySince >= KEEP_MS) {
         this.releasing = true;
-        if (room.releaseStep()) { this.room = undefined; delete this.home; delete this.awaySince; this.releasing = false; }
+        if (room.releaseStep()) { this.room = undefined; this.dispose(); }
         else this.pending = bodies.pending = true;
       }
     }
@@ -116,6 +121,8 @@ export class FlatLayer {
   }
 
   dispose(): void {
+    this.arrival?.dispose();
+    delete this.arrival;
     this.room?.dispose();
     this.room = undefined;
     delete this.home;

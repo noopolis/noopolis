@@ -1,3 +1,4 @@
+import type { loadHeadFile } from "#real-heads";
 import { BodyContacts } from "./flat-contact.ts";
 import type { BodyTraffic } from "./body-parts.ts";
 import { DataTexture, NearestFilter, RGBAIntegerFormat, ShortType, Vector3, Vector4, type Camera, type IUniform, type Mesh, type Object3D, type RawShaderMaterial, type Scene, type WebGLRenderer } from "three";
@@ -81,8 +82,7 @@ class Resident {
   private readonly hemSeat = new Vector3();
   private readonly twist: ReturnType<typeof armTwist>;
   readonly build: Build;
-
-  constructor(build: Build, uniforms: Record<string, IUniform>, renderer: WebGLRenderer, headed: boolean, joints?: readonly string[], pause?: string, later = false) {
+  constructor(build: Build, uniforms: Record<string, IUniform>, renderer: WebGLRenderer, headed: boolean, joints?: readonly string[], pause?: string, later = false, read?: typeof loadHeadFile) {
     this.twist = armTwist(build.tall);
     this.headed = headed; this.build = build; this.pause = pause; this.later = later;
     this.canCompile = typeof renderer.compileAsync === "function";
@@ -94,9 +94,9 @@ class Resident {
       ? loadResidentBody(build.file, own, renderer, joints, build.tall)
       : loadResidentBody(build.file, own, renderer);
     const start = !headed ? library : async (): Promise<Worn | undefined> => {
-      const made = await residentClothes(build.file, { ...own, ...this.twist.uniforms, hemSeat: { value: this.hemSeat }, nearLimb: { value: this.contacts.segments } }, phoneTier()).catch(() => undefined);
+      const made = await residentClothes(build.file, { ...own, ...this.twist.uniforms, hemSeat: { value: this.hemSeat }, nearLimb: { value: this.contacts.segments } }, phoneTier(), read).catch(() => undefined);
       this.dressed = !!made;
-      return made ?? library();
+      return made ?? (this.gone ? undefined : library());
     };
     void this.load(() => begin(renderer, build.file, start, (work) => work.then((body) => body?.over))).catch(() => { this.fail(); });
   }
@@ -248,6 +248,8 @@ class Resident {
 
 let rooms = 0;
 export class FlatPeople {
+  private readonly read: typeof loadHeadFile | undefined;
+  constructor(read?: typeof loadHeadFile) { this.read = read; }
   /** The pauses of this room alone: never those of another canvas with the same person or file. */
   private readonly pause = `home:${++rooms}:`;
   private readonly worn = new Map<string, Resident>();
@@ -271,12 +273,12 @@ export class FlatPeople {
       const same = old?.build === build && old.headed === headed;
       if (old && same && (old.again === undefined || nowMs() < old.again)) continue;
       old?.dispose(!same);
-      this.worn.set(key, new Resident(build, material.uniforms, renderer, headed, undefined, this.pause + key, same));
+      this.worn.set(key, new Resident(build, material.uniforms, renderer, headed, undefined, this.pause + key, same, this.read));
     }
     if (this.askedHeads !== "no") return;
     this.askedHeads = "asked";
     const drop = this.dropped;
-    void import("./heads/index.ts").then(({ RealHeads: Heads }) => { if (drop === this.dropped) (this.heads = new Heads(renderer)).load(wardrobe.keys()); },
+    void import("./heads/index.ts").then(({ RealHeads: Heads }) => { if (drop === this.dropped) (this.heads = new Heads(renderer)).load(wardrobe.keys(), this.read); },
       () => { if (drop === this.dropped) { this.askedHeads = "failed"; notifyLibrary(); } /* The heads of the library stay. */ });
   }
 

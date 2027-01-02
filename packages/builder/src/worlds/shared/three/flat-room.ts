@@ -88,7 +88,7 @@ export class FlatRoom {
   private trim!: RawShaderMaterial;
   private readonly fittings = new Fittings();
   readonly tasks = new FlatTasks();
-  readonly people = new FlatPeople();
+  readonly people: FlatPeople;
   private ornaments: ReturnType<typeof keepsakes> = [];
   private readonly beds = new Map<string, Bed>();
   private readonly asleep = new Map<string, SleeperMotion>();
@@ -107,6 +107,8 @@ export class FlatRoom {
   private roster?: ReadonlyMap<string, HomeResident> | undefined;
   private joints?: readonly string[] | undefined;
   private seconds = 0;
+
+  constructor(read?: typeof import("#real-heads").loadHeadFile) { this.people = new FlatPeople(read); }
 
   prepare(flat: OpenFlat, roster?: ReadonlyMap<string, HomeResident>, joints?: readonly string[]): void {
     if (this.flat && this.flat.fixtures !== flat.fixtures) this.releaseFixtures();
