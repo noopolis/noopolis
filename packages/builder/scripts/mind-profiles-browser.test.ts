@@ -4,10 +4,11 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
+import { emptyWorkspace, setPhone, validateSociety, type Society } from "@noopolis/model";
 import type { Page } from "playwright-core";
 import { test } from "vitest";
 import { driver, launchChrome } from "./chrome-driver.ts";
+import { registerArgs } from "./society-memory.ts";
 import { openPlaceFinder } from "./place-finder-driver.ts";
 import { openPersonSection, type PersonSection } from "./sheet-driver.ts";
 import { openWithWorkspace, technicalDetails, testProviders } from "./workspace-driver.ts";
@@ -46,6 +47,14 @@ test("profiles set each agent's body and voice, and show its messages and memori
   const project = await society();
   const [plain, narrated, thinker] = project.people;
   assert.ok(plain && narrated && thinker);
+  // The two residents can be out of earshot. Exercise the actual phone transport,
+  // so the contact assertion below does not depend on overhearing an invitation.
+  setPhone(plain, true);
+  setPhone(thinker, true);
+  const noted = "Asked " + plain.name + " to meet at East Market.";
+  const invite = { on: "phone", to: plain.name, text: "Hi, meet me at East Market?" };
+  const steps = ["say " + JSON.stringify(invite), "memory_register " + JSON.stringify(registerArgs(noted)), 'go {"to":"East Market"}'];
+  thinker.instructions = [thinker.instructions, "Script: " + steps.join(" | ")].filter(Boolean).join("\n");
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -95,7 +104,7 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await page.getByRole("button", { name: "Pause live simulation" }).click();
   await page.locator('.live-dock[aria-busy="false"]').getByRole("button", { name: "Play live simulation" }).waitFor();
 
-  // Reset the session to tick 0 before waking the thinker, so Nora Lin is still at home-1 to hear the message.
+  // Reset the session before the thinker’s first decision so the whole walk is visible.
   await page.getByRole("button", { name: "Show session activity" }).click();
   await page.getByRole("button", { name: "Reset session", exact: true }).click();
   await page.getByRole("dialog", { name: "Reset session?" }).getByRole("button", { name: "Reset session" }).click();
@@ -146,7 +155,6 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await openTab(page, "talk");
   await page.locator("#inspector [data-mind-messages]", { hasText: "meet me at East Market" }).waitFor({ timeout: 60000 });
   await page.locator("#inspector [data-mind-contacts]", { hasText: plain.name }).waitFor();
-  const noted = "Asked " + plain.name + " to meet at East Market.";
   await openTab(page, "memories");
   await page.locator(".mind-memory", { hasText: noted }).waitFor({ timeout: 60000 });
   await page.screenshot({ path: shot("mind-profile-1280.png"), animations: "disabled" });

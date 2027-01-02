@@ -60,7 +60,7 @@ describe("a mind changing at home", () => {
     }, "anouk").find((tool) => tool.name === "use");
     const wake = () => wakeParts(world.wakeInput("anouk", { reach: [], posts: [], messages: 0 }));
     expect(wake().things).toContain("wardrobe: wear coat or wear cloak or wear raincoat or wear sweater or wear hat or wear umbrella or take off coat or take off cloak or take off raincoat or take off sweater or take off hat or take off umbrella");
-    expect(wake().where).toBe("You are in Anouk's flat (home). You wear a shirt, trousers, shoes and a bag.");
+    expect(wake().where).toBe("You are in Anouk's flat (home), at the living room. You wear a shirt, trousers, shoes and a bag.");
     const said = (await use?.execute("call", { thing: "wardrobe", action: "wear coat" }))?.content.map((part) => part.text ?? "").join("");
     expect(said).toBe("You put on the coat.");
     expect(acted).toEqual(["puts on the coat"]);

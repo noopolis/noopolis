@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asksOnly, avoidRule, vocabulary, notAReply, opening, talkedAbout, type PlaceLine } from "./society-talk-repeats.ts";
+import { asksOnly, avoidRule, vocabulary, notAReply, opening, repeats, talkedAbout, type PlaceLine } from "./society-talk-repeats.ts";
 
 const mara = (text: string): PlaceLine => ({ who: "mara", text });
 const julian = (text: string): PlaceLine => ({ who: "julian", text });
@@ -63,5 +63,24 @@ describe("what is no reply", () => {
     expect(asksOnly("Did you? Really?")).toBe(true);
     expect(asksOnly("I did. Did you?")).toBe(false);
     expect(talkedAbout([mara("The rent is late."), julian("Rent, rent, always the rent and the phone."), mara("Your phone rang.")], ["Mara", "Julián"])).toEqual(["rent", "phone"]);
+    expect(talkedAbout([mara("Rosa Paz called twice."), julian("Rosa Paz left tea on the counter.")], ["Rosa Paz", "Mara Delgado"])).toEqual([]);
+  });
+
+  it("uses Jaccard similarity for long teacher-mode replies and excludes resident names from worn words", () => {
+    const shortLine = "The kettle is boiling and the yerba is fresh.";
+    const longStory = "The kettle is boiling and the yerba is fresh, which reminds me of that rainy afternoon at the 2016 Buenos Aires Book Fair when we ducked under the tent, shared soggy empanadas, laughed at the leaking awning, and promised we would visit Mar del Plata before winter.";
+    expect(repeats(longStory, shortLine)).toBe(false);
+    expect(repeats(longStory, longStory.replace("before winter", "next autumn"))).toBe(true);
+
+    const today = [
+      mara("Rosa Paz brought bread from the bakery."),
+      julian("Rosa Paz always wakes up early on Thursdays."),
+      mara("Did Rosa Paz say anything about Nico Costa?"),
+      julian("Rosa Paz waved to Nico Costa at the stairs."),
+    ];
+    expect(notAReply("Rosa Paz left lemons for Nico Costa by the door.", "mara", today, new Set(), { names: ["Rosa Paz", "Nico Costa"] })).toBe("");
+    // Relaxed teacher-mode worn threshold (6) lets a sustained 4-line topic continue naturally.
+    const topicLines = ["The pharmacy line stretched down Medrano.", "Pharmacy closed early today.", "Did the pharmacy have paracetamol?", "Pharmacy assistant checked the shelf."].map((t, i) => (i % 2 ? julian(t) : mara(t)));
+    expect(notAReply("Let us try the pharmacy on Corrientes before the line grows.", "mara", topicLines, new Set(), { wornAt: 6 })).toBe("");
   });
 });

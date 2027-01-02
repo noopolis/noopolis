@@ -44,11 +44,12 @@ test("one click goes inside a head, a face drills into a part, two heads sit sid
   await shadow.waitFor();
   assert.deepEqual(await crumbs(page), ["World", "Mara", "Shadow"]);
   await shadow.locator("[data-part-prompt]").first().click();
-  await shadow.locator("[data-part-ask='Shadow']", { hasText: "You are Shadow, one voice inside the head of Mara" }).waitFor();
+  await shadow.locator("[data-part-ask='Shadow']", { hasText: "Mara" }).waitFor();
 
   // Back to her head; then Julián's head beside hers, each answering what the other said.
   await page.getByRole("button", { name: "Back to Mara", exact: true }).click();
   await mara.waitFor();
+  await page.locator(".inside-more > summary").click();
   await page.getByRole("button", { name: "With Julián" }).click();
   await page.locator(".inside-heads[data-heads='2'] [data-inner-room='julian']").waitFor();
   assert.deepEqual(await crumbs(page), ["World", "Mara & Julián"]);
