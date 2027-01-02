@@ -123,3 +123,22 @@ test("Berlin resident style keeps exact street clothes awake, puts plain cotton 
     child.actor.geometry.dispose(); child.material.dispose();
   }
 });
+
+test("only Mara wears the same plain cloth down to the hem over leggings at night", () => {
+  for (const [tall, own] of [[false, true], [true, true], [false, false]] as const) {
+    const material = new RawShaderMaterial({ vertexShader: crowdVertex(true), fragmentShader: crowdFragment(true) });
+    const actor = new Mesh(undefined, material);
+    clothes(actor, { value: 1 }, tall, undefined, undefined, undefined, undefined, own);
+    const shader = material.fragmentShader;
+    if (own && !tall) {
+      assert.match(shader, /if\(inBed>\.5[^{}]*\{[^{}]*vec3 nightshirt=vec3\(\.395,\.252,\.218\)/);
+      assert.ok(shader.includes("mix(leggings,nightshirt,smoothstep(.435,.455,local.y))"));
+      assert.ok(!shader.includes("float stripe="));
+    } else {
+      assert.ok(!shader.includes("nightshirt"));
+      assert.ok(shader.includes("float stripe="));
+    }
+    actor.geometry.dispose();
+    material.dispose();
+  }
+});
