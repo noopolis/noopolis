@@ -150,3 +150,20 @@ test("only Mara wears the same plain cloth down to the hem over leggings at nigh
     material.dispose();
   }
 });
+
+test("only the fitted nightshirt tucks its inner hem before the hips separate", () => {
+  for (const [tall, own] of [[false, true], [true, true], [false, false]] as const) {
+    const material = new RawShaderMaterial({ vertexShader: crowdVertex(true), fragmentShader: crowdFragment(true) });
+    const actor = new Mesh(undefined, material);
+    clothes(actor, { value: 1 }, tall, undefined, undefined, undefined, undefined, own);
+    const shader = material.vertexShader;
+    const tuck = shader.indexOf("if(inBed>.5 && uv.y>.8 && abs(uv.x-.5)<.2)");
+    assert.equal(tuck >= 0, own && !tall);
+    if (tuck >= 0) {
+      const skin = shader.indexOf("body(p,n,j,weights,P,N)");
+      assert.ok(tuck < skin && shader.slice(tuck, skin).includes("p.z-=.021"));
+    }
+    actor.geometry.dispose();
+    material.dispose();
+  }
+});
