@@ -46,6 +46,7 @@ export function streetLinen(project: Society, schedule: Schedule) {
   const modern = modernHome(project);
   const lockdown = coupleFlat(project);
   const homes = new Map<string, string>();
+  const books = new Map<string, { at: readonly number[]; turn: readonly number[]; side: number }>();
   const partners = sleepPartners(project);
   const spans = new Map<string, { start: number; end: number }>();
   const seats: SeatProgress = new Map();
@@ -57,11 +58,14 @@ export function streetLinen(project: Society, schedule: Schedule) {
     seed ??= project.worldFiles?.Simfile ? (parse(simulationSource(project)) as SimWorld).clock.seed : project.id;
     const groups = new Map<string, Sleeper[]>();
     homes.clear();
+    books.clear();
     for (const bed of beds) {
       const person = project.people.find(p => p.id === bed.id);
       const home = person?.teamIds.find(id => project.teams.some(t => t.id === id && t.groupType === "Household"));
       if (!person || !home) continue;
       homes.set(person.id, home);
+      const seat = lockdown && schedule.seatIn(home, person.id, "bedroom");
+      if (seat) books.set(person.id, { at: seat.at, turn: [Math.cos(seat.heading), Math.sin(seat.heading)], side: -bed.cover.edge });
       const group = groups.get(bed.cover.id) ?? [];
       group.push({ bed, person, wake: wake(schedule, home, person.id) });
       groups.set(bed.cover.id, group);
@@ -138,6 +142,8 @@ export function streetLinen(project: Society, schedule: Schedule) {
         meals.set(id, { elapsed: (now - span.start) * 60, duration: (span.end - span.start) * 60 });
       }
       cut.flat.meals = meals;
+      cut.flat.books = [...books.keys()].some(id => isMindControlled(id))
+        ? new Map([...books].filter(([id]) => !isMindControlled(id))) : books;
     }
     if (near) cut.flat.night = { minute: day * 1440 + minute, seed: project.worldFiles?.Simfile ? seed! : "home", partners };
     if ((lockdown || residents) && near) {
@@ -202,7 +208,7 @@ export function streetLinen(project: Society, schedule: Schedule) {
         let end = Math.floor(now) + 1;
         while ((end - now) * rate < 4 && end - now < 1440) {
           const next = houseSpot(home, pose.id, end % 1440);
-          if (!next?.dining || next.rest?.act !== "scroll") break;
+          if (pose.sit.dining ? !next?.dining || next.rest?.act !== "scroll" : next?.rest?.act !== "read") break;
           end++;
         }
         return { ...pose, sit: { ...pose.sit, reading: { ...pose.sit.reading, remaining: (end - now) * rate } } };

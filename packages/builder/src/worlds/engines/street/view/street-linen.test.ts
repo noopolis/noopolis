@@ -202,6 +202,18 @@ test("street traffic opens the room on a cold seek and keeps the resident on the
         assert.deepEqual([...ids].sort(), expected, "chair transition at " + minute);
       }
     }
+    // Seeking back into reading must not replay the pickup.
+    await set(1060);
+    const readers = live.traffic(cut, camera).items.filter(t => t.body?.rest?.act === "read");
+    assert.equal(readers.length, 2);
+    assert.ok(readers.every(t => (t.body?.sit?.reading?.elapsed ?? 0) >= 2.45));
+    const places = [...cut.flat!.books!];
+    assert.deepEqual(places.map(([id, seat]) => [id, seat.side]).sort(), [["julian", -1], ["mara", 1]]);
+    await set(1109.99);
+    assert.ok(Math.abs(resident().body!.sit!.reading!.remaining - .6) < .001);
+    await set(1112);
+    assert.notEqual(resident().body?.rest?.act, "read");
+    assert.deepEqual([...cut.flat!.books!], places);
     await set(1230);
     assert.equal(resident().body?.posture, "seated");
     await set(435);
