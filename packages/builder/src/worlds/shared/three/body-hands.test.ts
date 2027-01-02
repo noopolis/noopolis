@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { BufferAttribute, BufferGeometry, Quaternion, Vector3 } from "three";
 import { test } from "vitest";
-import { checkAngles } from "./body-grip-check.ts";
-import { handData } from "../src/worlds/shared/three/flat-hand-data.ts";
-import { applyHand, selectedHand } from "../src/worlds/shared/three/flat-hand.ts";
-import { handShapes, updateHands } from "../src/worlds/shared/three/flat-hand-shapes.ts";
-import { BONES, openPack, readNear } from "../src/worlds/shared/three/library/pack.ts";
+import { checkAngles } from "./body-grip-test-support.ts";
+import { handData } from "./flat-hand-data.ts";
+import { applyHand, selectedHand } from "./flat-hand.ts";
+import { handShapes, updateHands } from "./flat-hand-shapes.ts";
+import { BONES, openPack, readNear } from "./library/pack.ts";
 
 // A tape follows the convex hull of a section. Cauchy's perimeter formula
 // gives the same length from the mean projected width, including at UV seams.
@@ -52,7 +52,7 @@ for (const tall of [false, true]) {
 
   for (const small of [true, false]) test(name + (small ? " light" : " near") + " isolates the cuff and holds both handles", async () => {
     const file = "jumper-" + name + "-home" + (small ? "-small" : "") + ".bin";
-    const bytes = await readFile(new URL("../src/worlds/shared/three/heads/files/" + file, import.meta.url));
+    const bytes = await readFile(new URL("./heads/files/" + file, import.meta.url));
     const mesh = await readNear(bytes);
     const { places, joints, weights, span, index } = mesh;
     for (const sign of [-1, 1]) {

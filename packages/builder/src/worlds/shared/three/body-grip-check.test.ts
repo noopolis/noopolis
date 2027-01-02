@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { checkCuff, checkGrip, gripAngles } from "./body-grip-check.ts";
+import { checkCuff, checkGrip, gripAngles } from "./body-grip-test-support.ts";
 
 const rest = () => Array.from({ length: 15 }, () => [0, 0, 0, 1]);
 const web = { areaRatio: .719, extraFold: 16.28, fold: 33.51 };
