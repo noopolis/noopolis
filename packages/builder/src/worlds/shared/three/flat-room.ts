@@ -270,7 +270,7 @@ export class FlatRoom {
     this.dining.emit(list, this.surface);
     this.tasks.tableObjects(list, this.surface);
     list.push(...this.ornaments);
-    for (const mesh of this.ornaments) mesh.makeRoom?.(list, first);
+    for (const mesh of this.ornaments) mesh.makeRoom?.(list, first, this.tasks.servings);
     if (this.flat.lockdown) for (const f of this.flat.fixtures) {
       if (f.id && (f.name === "cooker-60" || f.name === "basin" || f.name === "sink-60")) this.fittings.emit(list, f, this.tasks.using(f), this.seconds, this.trim);
     }

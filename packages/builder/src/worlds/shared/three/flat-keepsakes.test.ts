@@ -49,3 +49,35 @@ test("the breakfast table has a plate within reach of each chair", () => {
   }
   setting!.geometry.dispose(); material.dispose();
 });
+
+test("the fork takes one vegetable from each end and seeking restores the original vertices", () => {
+  const fixtures = [place("dining-table", 0, [.6, .83, 1])];
+  const material = new RawShaderMaterial();
+  const [mesh] = keepsakes({ beds: [], fixtures, near: true, lockdown: true }, material);
+  const g = mesh!.geometry, p = g.getAttribute("position"), rest = p.array.slice();
+  const total = g.index!.count;
+  for (const side of [-1, 1]) {
+    const draw = (removed: number, centre?: Vector3) => {
+      mesh!.makeRoom!([], 0, new Map([[side, { removed, ...(centre && { centre }) }]]));
+      return g.drawRange.count;
+    };
+    const empty = draw(12), step = (total - empty) / 12;
+    assert.ok(step > 0);
+    assert.equal(draw(5), total - step * 5);
+    const mouth = new Vector3(side * .31, 2.15, .12);
+    assert.equal(draw(5, mouth), total - step * 4);
+    const moved = new Vector3(), v = new Vector3();
+    let count = 0;
+    for (let i = 0; i < p.count; i++) {
+      if (p.getY(i) === rest[i * 3 + 1]) continue;
+      moved.add(v.fromBufferAttribute(p, i).applyMatrix4(mesh!.matrixWorld));
+      count++;
+    }
+    assert.ok(count > 0 && moved.divideScalar(count).distanceTo(mouth) < .002);
+    assert.equal(draw(5), total - step * 5);
+    assert.equal(draw(0), total);
+    assert.deepEqual(p.array, rest);
+  }
+  g.dispose();
+  material.dispose();
+});

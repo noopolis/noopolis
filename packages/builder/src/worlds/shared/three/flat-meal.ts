@@ -9,18 +9,18 @@ import type { PropFrame } from "./flat-fingers.ts";
 // columns guide the elbow relative to a unit drop from the shoulder.
 const paths = [
   [
-    [1.071, 0.416, -2.22, -0, 780, 479, -0.745, -0.013],
-    [1.31, 0.337, -2.138, -1, 872, 418, -0.746, -0.102],
-    [1.665, 0.183, -2.079, -2, 964, 350, -0.538, -0.237],
-    [1.915, -0.064, -2.205, -2, 1056, 277, -0.368, -0.248],
-    [2.301, -0.374, -2.595, -3, 1148, 197, -0.38, -0.249],
+    [1.48, 0.4777, -3.2498, 0, 780, 479, -0.65, -0.2233],
+    [1.65, 0.4084, -3.2049, -1, 872, 418, -0.58, -0.2499],
+    [1.7748, 0.2831, -3.3237, -2, 964, 350, -0.3914, -0.2483],
+    [2.0385, 0.0449, -3.4262, -1, 1043, 265, -0.4708, -0.2683],
+    [2.2655, -0.1019, -3.7018, -1, 1131, 181, -0.4262, -0.2567],
   ],
   [
-    [1.342, 0.445, -2.009, -0, 780, 479, -0.714, -0.043],
-    [1.649, 0.325, -1.99, -1, 873, 432, -0.674, -0.15],
-    [1.924, 0.141, -2.127, -1, 967, 378, -0.579, -0.224],
-    [2.072, -0.064, -2.299, -2, 1060, 318, -0.467, -0.248],
-    [2.337, -0.388, -2.777, -3, 1153, 252, -0.469, -0.241],
+    [1.5923, 0.4393, -3.4019, 0, 780, 479, -0.6794, -0.1747],
+    [1.7918, 0.3738, -3.3166, -1, 873, 432, -0.6136, -0.24],
+    [1.9392, 0.2287, -3.1532, -1, 967, 378, -0.4558, -0.2576],
+    [2.1455, -0.0039, -3.2416, -1, 1047, 306, -0.5229, -0.2742],
+    [2.2684, -0.102, -3.5081, -1, 1136, 236, -0.4188, -0.2545],
   ],
 ] as const;
 const forward = new Vector3(1, 0, 0);
@@ -42,7 +42,7 @@ export function seatedWork(sample: BodySample, tall: boolean, prop: "fork" | "la
     sample.elbows = [new Vector3(.14, -1, -.25), new Vector3(-.14, -1, -.25)];
     return keys;
   }
-  const time = (seconds + (tall ? 2.4 : 0)) % (tall ? 6.7 : 6);
+  const time = seconds % (tall ? 6.7 : 6);
   const bite = smooth(1.3, 2.65, time) - smooth(3.05, 4.65, time);
   const press = smooth(.25, .92, time) - smooth(.92, 1.3, time);
   const lift = bite + (1 - bite) * .09 * (1 - press);
@@ -53,13 +53,13 @@ export function seatedWork(sample: BodySample, tall: boolean, prop: "fork" | "la
   const rotation = new Quaternion().setFromEuler(new Euler(tilt, yaw, -roll, "YXZ"));
   // Meet the food with the lowest tine and the lips with the fork centre.
   const contact = 1 - lift;
-  const centre = new Vector3(-.012 * contact, -.002 * contact, -.1055).applyQuaternion(rotation);
+  const centre = new Vector3(-.0099 * contact, -.0002 * contact, -.1055).applyQuaternion(rotation);
   const reach = (food?.z ?? .479) - .479;
   const scale = (1 + lift * (size - 1)) / 1000;
   centre.x += value(3) * scale + (food?.x ?? 0) * contact;
   centre.y += value(4) * scale + ((food?.y ?? .780) - .780) * contact;
   centre.z += value(5) * scale + reach * contact;
-  lean(sample, .367 + reach * contact, weight);
+  lean(sample, .367 + (reach + .002) * contact, weight);
   sample.elbows![1].lerp(new Vector3(value(6), -1, value(7)), weight);
   sample.wrists![1].held = { key: "fork", centre: centre.clone().divideScalar(size), rotation, grip: handContact(tall, "fork")!.propFromWrist, weight: 1 };
   return { x: -centre.x, y: centre.y, z: centre.z, yaw, tilt, roll, width: 0, lift: 0, reach: 0 };
