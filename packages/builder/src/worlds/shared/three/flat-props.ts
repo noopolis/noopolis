@@ -41,7 +41,7 @@ export function propFrame(prop: HandProp, seconds: number, seat: number, lounge?
     case "book": return { x: 0, y: seat + .36 + .008 * pulse, z: .312, tilt: -.63, width: .123, lift: .007, reach: -.011 };
     case "phone": return phoneFrame(false, seconds, "reading", seat, lounge);
     case "controller": {
-      const held: PropFrame = { ...(lounge ? { x: -.0327 * lounge.inner, y: seat + .2426, z: .5417, tilt: -.35 + .05 * pulse, yaw: .1 * lounge.inner, roll: -.0175 * lounge.inner } : { x: 0, y: seat + .263, z: .294, tilt: -.37 + .094 * pulse }), width: .0616, lift: .012, reach: -.0135,
+      const held: PropFrame = { ...(lounge ? { x: -.0327 * lounge.inner, y: seat + .2366, z: .5417, tilt: -.35 + .05 * pulse, yaw: .1 * lounge.inner, roll: -.07 - .0175 * lounge.inner } : { x: 0, y: seat + .263, z: .294, tilt: -.37 + .094 * pulse }), width: .0616, lift: .012, reach: -.0135,
       grasp: { fingers: [-.09, -.48, .87], palm: [.99, 0, .1], close: { fingers: [[.05, .84], [.32, .58], [.72, .55], [1.25, 1.14]], thumb: { root: [.09, -.75, -.25], bend: [.14, .4] } } } };
       return lounge?.away ? carried(held, lounge.inner, seat, lounge.away) : held;
     }
