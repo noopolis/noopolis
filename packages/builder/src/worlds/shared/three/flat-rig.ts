@@ -377,7 +377,7 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
       f.y = (targets.kind === "seated" ? (targets.floor ?? leg.sole?.[0][1] ?? 0) / scale : 0)
         + heel.y + (taller ? .003 : 0);
       if (sample?.feet) f.copy(sample.feet[i]).addScaledVector(yAxis, floor);
-      foot = (shin?.foot ?? new Quaternion()).slerp(turn, leaving);
+      foot = sample?.shoes ? new Quaternion().setFromAxisAngle(yAxis, sample.shoes[i]!) : (shin?.foot ?? new Quaternion()).slerp(turn, leaving);
       const direction = f.clone().sub(h), upperLeg = thigh.distanceTo(knee), lowerLeg = knee.distanceTo(heel);
       const rawLength = direction.length(), length = Math.min(rawLength, upperLeg + lowerLeg - 1e-3);
       if (rawLength > 1e-6) direction.divideScalar(rawLength); else direction.set(0, -1, 0);

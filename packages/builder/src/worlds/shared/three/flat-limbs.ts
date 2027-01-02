@@ -17,6 +17,7 @@ export interface BodySample {
   head?: Quaternion;
   wrists?: readonly [WristSample, WristSample];
   feet?: readonly [Vector3, Vector3];
+  shoes?: readonly [number, number];
   pelvis: Quaternion;
   chest: Quaternion;
   shoulders: readonly [Quaternion, Quaternion];
