@@ -2,6 +2,7 @@
 // While its wake says it reaches a network, a wake starts there (the first agent posts a note once, the others read).
 // A body whose profile instructions hold a "Script:" plays it instead, one verb per wake: steps are
 // `verb {json}` joined by " | ", and a step the world refuses ("Nobody is close enough...") is tried again next wake.
+// A hand that took something uses it in the same wake. A shout that nobody could hear is called once more.
 // The narrator reads the time, place and action it was given and says them back in one line.
 import type { AgentMindSpec, MindPlace } from "./society-bodies.ts";
 import { registerArgs } from "./society-memory.ts";
@@ -22,10 +23,13 @@ export function narratorLine(prompt: string): string {
 
 const LINES = ["Morning, the kettle is on", "Mate please, the yerba is fresh", "Class at nine, keep the music down", "Fine, I will fix the mixer quietly",
   "Lunch at one then, milanesas", "Deal, and we clap at nine tonight", "Nico called again, by the way", "Then tell me what he wanted"];
-/** An inner part's advice, or the person's FOLLOW and SAY after its council: the line is the next of LINES. */
+/** An inner part's advice, a council's FOLLOW/SAY decision, or a direct room-talk line: picks the next of LINES. */
 export function councilLine(prompt: string): string | undefined {
   const parts = /\n\nYour inner voices:\n(\w+)/.exec(prompt);
-  if (parts) return "FOLLOW: " + parts[1] + "\nSAY: " + LINES[(/What was said so far:\n([\s\S]*?)\n\n/.exec(prompt)?.[1]?.split("\n").length ?? 0) % LINES.length];
+  const heardCount = /What was said so far:\n([\s\S]*?)(?:\n\n|\n[^:\n]+:$)/.exec(prompt)?.[1]?.split("\n").filter(Boolean).length ?? 0;
+  if (parts && /\n\nFOLLOW:/.test(prompt)) return "FOLLOW: " + parts[1] + "\nSAY: " + LINES[heardCount % LINES.length];
+  if (/\n\nNow advise /.test(prompt) && /\n\n\w+:$/.test(prompt)) return "Keep it kind.";
+  if (!/^Time: /m.test(prompt) && /\n[^\n:]+:$/.test(prompt)) return LINES[heardCount % LINES.length];
   return /\n\n\w+:$/.test(prompt) && !/^Time: /m.test(prompt) ? "Keep it kind." : undefined;
 }
 
@@ -49,14 +53,14 @@ function leadingObject(text: string): string {
 }
 
 /** The steps of a "Script:" in an agent's brief. The brief goes on after the script, on the same line too. */
-export function scriptSteps(brief: string | undefined): { name: string; arguments: object }[] {
+export function scriptSteps(brief: string | undefined): { name: string; arguments: Record<string, unknown> }[] {
   const script = /Script:[ \t]*([\s\S]*?)(?:\r?\n[ \t]*\r?\n|$)/u.exec(brief ?? "")?.[1] ?? "";
-  const steps: { name: string; arguments: object }[] = [];
+  const steps: { name: string; arguments: Record<string, unknown> }[] = [];
   for (let rest = script.trim(); /^[a-z_]+(\s+\{|\s*(\||$))/.test(rest);) {
     const name = /^[a-z_]+/.exec(rest)![0], after = rest.slice(name.length).trimStart();
     const json = after.startsWith("{") ? leadingObject(after) : "";
     const args: unknown = json ? JSON.parse(json) : {};
-    steps.push({ name, arguments: args && typeof args === "object" ? args : {} });
+    steps.push({ name, arguments: args && typeof args === "object" ? args as Record<string, unknown> : {} });
     const tail = after.slice(json.length).trimStart();
     if (!tail.startsWith("|")) break;
     rest = tail.slice(1).trimStart();
@@ -66,6 +70,8 @@ export function scriptSteps(brief: string | undefined): { name: string; argument
 
 /** A verb's answer that means it did not happen, so a script tries the step again. */
 const REFUSED = /^(Nobody|Nothing|You do not|You need|Go to the|Only staff|There is no|No place|You are on the move|.* no longer holds|.* is not close enough)/;
+
+const UNHEARD = /^Said aloud\. Nobody/;
 
 const lastToolText = (context: { messages?: { role: string; content: unknown }[] }): string | null => {
   const last = context.messages?.at(-1);
@@ -79,7 +85,7 @@ export function fakeStream(mind: SocietyModule, spec: AgentMindSpec | null, agen
   const peer = spec ? agents.find((agent) => agent.id !== spec.id) ?? null : null;
   const market = places.find((place) => /market/i.test(place.name)) ?? places.find((place) => place.kind === "shop");
   const steps = scriptSteps(spec?.brief);
-  let step = 0;
+  let step = 0, unheard = -1;
   return (model, context, options) => {
     // Like a provider, it shows Pi the request it answers, so Daimon's raw training capture records it.
     const seams = (options ?? {}) as { onPayload?: (payload: unknown, model: unknown) => unknown; onResponse?: (response: unknown, model: unknown) => unknown };
@@ -94,8 +100,11 @@ export function fakeStream(mind: SocietyModule, spec: AgentMindSpec | null, agen
     if (spec && steps.length) {
       const result = lastToolText(context);
       if (result !== null) {
-        if (!REFUSED.test(result)) step += 1;
-        return reply([{ type: "text", text: REFUSED.test(result) ? "Not yet." : "Done." }]);
+        const missed = UNHEARD.test(result) && steps[step]?.arguments["volume"] === "shout";
+        const again = REFUSED.test(result) || missed && unheard !== step;
+        if (missed) unheard = step;
+        if (!again) step += 1;
+        if (again || steps[step - 1]?.name !== "take" || steps[step]?.name !== "use") return reply([{ type: "text", text: again ? "Not yet." : "Done." }]);
       }
       const next = steps[step];
       return reply(next ? [{ type: "toolCall", id: next.name + "-" + step + "-" + (turn += 1), name: next.name, arguments: next.arguments }] : [{ type: "text", text: "Staying here for now." }]);

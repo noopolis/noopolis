@@ -27,3 +27,5 @@ export function lineRecords() {
       traces.get(agent)?.findLast((trace) => trace.beat === beat && (text === undefined || trace.said === text)) ?? null,
   };
 }
+
+export type LineRecords = ReturnType<typeof lineRecords>;

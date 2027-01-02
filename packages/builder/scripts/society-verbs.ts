@@ -1,35 +1,65 @@
+import { movedThisDecision, offeredThisDecision } from "./society-choice-history.ts";
+import { nextDayWait } from "./society-wait-clock.ts";
 // The eight verbs of Daimon's world verb contract (daimon.world-verbs.v1): read, say, go, leave, wait, use, hand, take.
 // Daimon owns their names, argument shapes and descriptions, the same every turn for every agent; this file is the
 // browser world's port behind them. Only the targets change, and they live in the wake text, not in the schemas.
 // Out of reach is an answer, not a missing tool: a verb that cannot happen says why in plain words.
-import { findItem, isVolume, MOLTNET, networkName, readItemRef, reachableNetworks, removeItem, type NetworkReach, type NetworkSpec } from "@noopolis/model";
+import { isVolume, MOLTNET, networkName, reachableNetworks, type NetworkReach, type NetworkSpec } from "@noopolis/model";
 import type { AgentTool, MoltnetTransport, SocietyModule } from "./society-payload.ts";
-import type { World } from "./society-world.ts";
+import type { HeardDetail, World } from "./society-world.ts";
 import { networkRoom } from "./society-networks.ts";
-import { useThing } from "./society-use.ts";
+import { parseCompanionGo } from "./society-companions.ts";
+import { homeRoomOf, resolveHomeRoom, UNAVAILABLE_DURING_ROOM_WALK, walkingSecondsLeft } from "./society-home-rooms.ts";
+import { walkStaff } from "./society-staff-access.ts";
+import { walkAisle, type ShopHooks } from "./society-aisle-action.ts";
+import { basketTotal, resolveShopSection } from "./society-shop-browse.ts";
+import { speechFeedback } from "./society-continuity.ts";
+import { outcomeOf, REVIEW_SPEECH } from "./society-turn-evidence.ts";
+import type { Verb } from "./society-world-types.ts";
+import { holdPhone } from "./society-offers.ts";
+import { hasPhone, receiveTexts, sendText, TEXT_ONLY, type ComposeText, type TextObserver } from "./society-phone.ts";
+import { walkIntoRoom, walkToSpot } from "./society-home-walk.ts";
+import { handoffTools } from "./society-handoff.ts";
+import { useThing, type UseHooks } from "./society-use.ts";
+import type { HandlingPace } from "./society-handling-pace.ts";
 
-export const VERBS = ["read", "say", "go", "leave", "wait", "use", "hand", "take"] as const;
-export type Verb = (typeof VERBS)[number];
+export { VERBS, type Verb } from "./society-world-types.ts";
 
-export interface VerbOptions {
+export interface VerbOptions extends UseHooks, ShopHooks {
+  /** One model response can request several tools before any result is known. */
+  modelRound?: () => number;
+  personalChoice?: Record<string, unknown>;
+  /** Gives each physical step in that response its own second. */
+  pace?: Pick<HandlingPace, "ready" | "ended">;
   mind: Pick<SocietyModule, "Type" | "createWorldVerbSpecs" | "WORLD_VERB_SCHEMAS">;
   world: World;
   transport: Pick<MoltnetTransport, "send" | "roomMessages">;
   networks: readonly NetworkSpec[];
   /** The private room two agents' phones share. */
   phoneRoom: (a: string, b: string) => string;
-  /** The agent walks or rides to a place. */
-  goPlace: (agent: string, place: string) => void;
+  /** The agent walks or rides to a place, maybe with someone. A string it returns is what the agent is told. */
+  goPlace: (agent: string, place: string, companionIds?: string | readonly string[]) => unknown;
+  /** Where this person was invited to go while the invitation is still current. */
+  followTarget?: (companionId: string, guest: string) => string | undefined;
   /** The agent walks to the stop serving where it stands and boards the line there. */
   board: (agent: string, line: string, name: string) => void;
-  /** The agent gets off its vehicle at the stop it stands at. */
   /** Gets a rider off at the next stop, or at the stop serving place `to`. */
   leave: (agent: string, stop: string, to?: string) => void;
   /** A line for the run log: "hands cash 4 to Max". */
   acted: (agent: string, text: string) => void;
   /** A line said aloud: the city's speech bubble and its one line in the run log, how and at which spot it was said. */
-  said: (agent: string, place: string, text: string, manner?: SaidManner) => void;
+  said: (agent: string, place: string, text: string, manner?: SaidManner, heardDetails?: readonly HeardDetail[]) => void;
   wake: (agent: string, why: string) => void;
+  /** Optional hooks when an agent phones, offers an item, moves indoor spots, inspects a shelf, or goes stale. */
+  compose?: ComposeText;
+  phoned?: TextObserver;
+  sawText?: TextObserver;
+  handed?: (from: string, to: string, item: string) => void;
+  onUse?: (agent: string, thing: string, action: string) => void;
+  onBlocked?: (agent: string, reason: string) => void;
+  onDoorShut?: (agent: string, reason: string) => void;
+  onPhoneArouse?: (from: string, to: string) => void;
+  staleSay?: (agent: string) => string | undefined;
 }
 
 /** How a line was said aloud: its volume as a verb and the spot the speaker stands at. */
@@ -69,8 +99,14 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
     const lines = page.messages.map((m) => (m.from?.id ? world.nameOf(m.from.id) : "Someone") + ": “" + m.parts.map((part) => part.text ?? "").join("") + "”");
     return { lines: lines.slice(from), total: lines.length };
   };
-  const read: Handler = async (params) => {
-      const from = str(params, "from").toLowerCase();
+  const read = async (params: Record<string, string>, readId: string, stage: (present: () => void) => void) => {
+      const from = str(params, "from").toLowerCase(), networks = reach();
+      const matches = (net: NetworkReach) => [net.name, networkName(net), net.id].some(n => n.toLowerCase() === from);
+      if (from === "phone" && !hasPhone(world, agentId)) return { readStatus: "unavailable", result: "You have no phone." };
+      if (from && !["here", "signs", "phone"].includes(from) && !networks.some(matches)) {
+        const sources = ["here (recent speech)", "signs", ...(hasPhone(world, agentId) ? ["phone"] : []), ...networks.map(networkName)];
+        return { readStatus: "unavailable", result: "No such source within reach. You can read " + sources.join(", ") + "." };
+      }
       const agent = me();
       const out: string[] = [];
       if (!from || from === "here") {
@@ -84,43 +120,47 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         for (const sign of signs) agent.seenSigns.add(sign);
         if (signs.length) out.push("Signs:", ...signs.map((sign) => "- " + sign));
       }
-      for (const net of reach()) {
-        if (from && from !== net.name.toLowerCase() && from !== networkName(net).toLowerCase() && from !== net.id) continue;
+      for (const net of networks) {
+        if (from && !matches(net)) continue;
         const cursor = world.cursor(agentId, networkRoom(net.id));
         const { lines, total } = await roomLines(networkRoom(net.id), from ? Math.max(0, cursor - READ) : cursor);
         world.setCursor(agentId, networkRoom(net.id), total);
         if (lines.length) { out.push("On " + networkName(net) + ":", ...lines.slice(-READ).map((line) => "- " + line)); options.acted(agentId, "reads " + networkName(net) + ": " + (lines.at(-1) ?? "")); }
       }
       if (!from || from === "phone") {
-        for (const other of world.state.keys()) {
-          if (other === agentId) continue;
-          const room = options.phoneRoom(agentId, other);
-          const cursor = world.cursor(agentId, room);
-          const { lines, total } = await roomLines(room, from ? Math.max(0, cursor - READ) : cursor);
-          world.setCursor(agentId, room, total);
-          const theirs = lines.filter((line) => !line.startsWith(world.nameOf(agentId) + ":"));
-          if (theirs.length) out.push("To your phone, on " + MOLTNET + ":", ...theirs.map((line) => "- " + line));
-        }
+        if (from) holdPhone(world, agentId);
+        const theirs = await receiveTexts(world, transport, agentId, {
+          room: options.phoneRoom, via: "read", readId, stage, onNew: options.sawText, history: from ? READ : 0,
+        });
+        if (theirs.length) out.push("To your phone, on " + MOLTNET + ":", ...theirs.map((line) => "- " + line));
       }
-      return out.length ? out.join("\n") : from ? "Nothing in " + from + "." : "Nothing new.";
+      return { readStatus: out.length ? "content" : "empty", result: out.length ? out.join("\n") : from ? "Nothing in " + from + "." : "Nothing new." };
     };
 
   const say: Handler = async (params) => {
-      if (world.sleeping(agentId)) return "You are asleep.";
+      const on = str(params, "on").toLowerCase();
+      if (!on) { const stale = options.staleSay?.(agentId); if (stale) return stale; }
       const said = str(params, "text");
       if (!said) return "Say something: text is empty.";
       const toName = str(params, "to");
       const to = toName ? who(toName) : undefined;
       if (toName && !to) return "Nobody called " + toName + " in this city.";
-      const on = str(params, "on").toLowerCase();
       if (on === "phone") {
-        if (!me().items.some((item) => /phone/i.test(item.label))) return "You have no phone.";
+        if (!hasPhone(world, agentId)) return "You have no phone.";
         if (!to) return "Say who the message is for: to, an @name.";
-        await transport.send({ from: { type: "agent", id: agentId }, target: { kind: "room", room_id: options.phoneRoom(agentId, to) }, parts: [{ kind: "text", text: said }] }, token);
-        world.log("phone", { agent: agentId, to, text: said });
-        options.acted(agentId, "texts " + world.nameOf(to) + ": “" + said + "”");
-        options.wake(to, "a message");
-        return "Sent to " + world.nameOf(to) + " on " + MOLTNET + ".";
+        const send = async (draftId?: string) => {
+          await sendText(world, agentId, to, said, () => transport.send({ from: { type: "agent", id: agentId },
+            target: { kind: "room", room_id: options.phoneRoom(agentId, to) }, parts: [{ kind: "text", text: said }] }, token), draftId);
+          options.acted(agentId, "texts " + world.nameOf(to) + ": “" + said + "”");
+          if (hasPhone(world, to)) {
+            options.onPhoneArouse?.(agentId, to);
+            options.wake(to, "a message");
+          }
+          options.phoned?.(agentId, to, said);
+        };
+        if (options.compose) return options.compose(agentId, to, said, send);
+        await send();
+        return "Sent to " + world.nameOf(to) + " on " + MOLTNET + TEXT_ONLY + ".";
       }
       if (on) {
         const nets = reach();
@@ -132,21 +172,36 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         return "Posted on " + networkName(net) + ".";
       }
       const place = world.placeOf(agentId);
-      if (!place) return "You are on the move. Say it when you get there, or send it on " + MOLTNET + " with on: phone.";
+      const near = !place ? world.passingNear(agentId) : [];
+      if (!place && !near.length) return "You are on the move. Say it when you get there, or send it on " + MOLTNET + " with on: phone.";
       const volume = isVolume(str(params, "volume")) ? str(params, "volume") as "whisper" | "normal" | "shout" : "normal";
-      const { heardBy } = world.speak(agentId, said, volume, to);
-      // One line in the run log: the said line carries how and where, so no acted line repeats it.
-      const spot = me().spot;
-      options.said(agentId, place.id, said, { verb: volume === "normal" ? "says" : volume === "shout" ? "shouts" : "whispers", ...(spot && { spot }) });
-      return heardBy.length ? "Said aloud. Within earshot: " + heardBy.map(world.nameOf).join(", ") + "." : "Said aloud. Nobody is close enough to hear.";
+      const pause=options.personalChoice?.pauseTask;
+      if (pause && world.activeTasks.get(agentId)?.taskId===pause) options.interruptTask?.(agentId,"paused to listen");
+      const { heardDetails, passingWhere } = world.speak(agentId, said, volume, to);
+      const spot = place ? me().spot : passingWhere;
+      options.said(agentId, place?.id ?? ("passing:" + (passingWhere ?? "street")), said, { verb: volume === "normal" ? "says" : volume === "shout" ? "shouts" : "whispers", ...(spot && { spot }) }, heardDetails);
+      return speechFeedback(world, agentId, volume);
     };
 
   const go: Handler = (params) => {
-      const to = str(params, "to");
+      const asked = parseCompanionGo(str(params, "to"), who), to = asked.placeQuery;
+      const companionIds = (asked.companionIds ?? []).filter((id) => id !== agentId), [companionId] = companionIds;
+      const names = (ids: readonly string[]): string => ids.map(world.nameOf).join(" and ");
       const place = world.placeOf(agentId);
       if (world.fixed(agentId)) return fixedHere(place?.name);
+      const visit=walkStaff(world,agentId,to,options.acted,options.onSpot);
+      if (visit) return visit;
+      const followId = to ? undefined : companionIds.map((id) => options.followTarget?.(id, agentId)).find(Boolean);
+      const followed = followId ? world.places.get(followId) ?? world.places.get(followId.split("/")[0] ?? "") : undefined;
+      if (companionId && !to && !followed) {
+        const near = companionIds.filter((id) => world.nextTo(agentId, id));
+        if (!near.length) return names(companionIds) + (companionIds.length > 1 ? " are" : " is") + " not heading anywhere from here right now.";
+        me().waitingFor = near.map((id) => "@" + (world.handles.get(id) ?? id)).join(" and ");
+        world.log("wait", { agent: agentId, for: me().waitingFor });
+        return "You wait by the door to walk with " + names(near) + ".";
+      }
       const target = world.find([...world.places.values()].map((entry) => entry.name), to) ?? [...world.places.values()].find((entry) => entry.id === to)?.name;
-      const dest = [...world.places.values()].find((entry) => entry.name === target);
+      const dest = followed ?? [...world.places.values()].find((entry) => entry.name === target);
       if (place?.setup.space === "vehicle" && !dest) return "You are on the " + place.name + ". Name a place to get off for, or leave at a stop.";
       if (dest && dest !== place && (place?.setup.space === "vehicle" || world.onLine(agentId))) {
         // The live run holds the leave until the vehicle stands at a stop serving that place.
@@ -161,25 +216,28 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         world.log("board", { agent: agentId, line: line.line });
         return "You walk to the stop for the " + line.name + " and wait for it.";
       }
-      const spot = place && world.find(place.setup.spots.map((entry) => entry.name), to);
-      if (place && spot) {
-        const agent = me();
-        if (agent.spot === spot && !agent.outside) return "You are already at the " + spot + ".";
-        const outside = place.setup.spots.find((entry) => entry.name === spot)?.outside === true;
-        Object.assign(agent, { spot, since: world.time(), outside, sitting: false });
-        world.offers = world.offers.filter((offer) => offer.from !== agentId && offer.to !== agentId);
-        world.log("spot", { agent: agentId, place: place.id, spot });
-        options.acted(agentId, "goes to the " + spot);
-        return "You are at the " + spot + ".";
-      }
+      const shop = world.shopFloor(place);
+      const section = place && shop && !followed ? resolveShopSection(shop, to) : undefined;
+      if (place && shop && section) return walkAisle(options, agentId, place, shop, section);
+      const homeRoom = place?.kind === "home" && !followed ? resolveHomeRoom(to) : undefined;
+      const sameRoomSpot = homeRoom && homeRoom === world.zoneOf(agentId)
+        ? place?.setup.spots.find(s => !s.outside && s.name.toLowerCase() === to.trim().toLowerCase() && homeRoomOf("home", s.name) === homeRoom) : undefined;
+      if (place && homeRoom && !sameRoomSpot) return walkIntoRoom(options, agentId, place, homeRoom);
+      const spot = sameRoomSpot?.name ?? (place && !followed && world.find(place.setup.spots.map((entry) => entry.name), to));
+      if (place && spot) return walkToSpot(options, agentId, place, spot);
       if (dest) {
         if (place === dest) return "You are already at " + dest.name + ". Pick a spot here, or another place.";
+        if (world.walkingTo(agentId) === dest.id) return "You are already on your way to " + dest.name + ".";
+        const unpaid = place && world.shopFloor(place) ? basketTotal(world.shopFloor(place)!, agentId) : 0;
+        if (unpaid > 0) return "You still have unpaid items in your basket ($" + unpaid + "). Pay at checkout or put them back on a shelf first.";
         const refused = world.refusal(agentId, dest.id);
         if (refused) return refused;
-        options.goPlace(agentId, dest.id);
-        world.log("go", { agent: agentId, place: dest.id });
-        return "On the way to " + dest.name + ".";
+        const note = options.goPlace(agentId, dest.id, companionIds);
+        world.log("go", { agent: agentId, requested: true, place: dest.id, ...(companionId && { with: companionIds.length > 1 ? companionIds : companionId }) });
+        return typeof note === "string" ? note : "On the way to " + dest.name + (followed && companionId ? " with " + names(companionIds) : "") + ".";
       }
+      // The exits list names the street. Use the same exit checks as an explicit leave.
+      if (!companionId && /^(?:the )?street$/i.test(to.trim())) return leave({});
       return "No place or spot called " + to + ". Look under Exits for where you can go.";
     };
 
@@ -195,72 +253,98 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         return "You get off at " + (stop ?? "the next stop") + ".";
       }
       if (place.setup.space === "open" || me().outside) return "You are already outside.";
-      Object.assign(me(), { spot: undefined, since: world.time(), outside: true, sitting: false });
+      const unpaid = world.shopFloor(place) ? basketTotal(world.shopFloor(place)!, agentId) : 0;
+      if (unpaid > 0) return "You still have unpaid items in your basket ($" + unpaid + "). Pay at checkout or put them back on a shelf first.";
+      Object.assign(me(), { spot: "outside", since: world.time(), outside: true, sitting: false });
       world.offers = world.offers.filter((offer) => offer.from !== agentId && offer.to !== agentId);
       world.log("leave", { agent: agentId, place: place.id });
+      world.log("spot", { agent: agentId, place: place.id, spot: "outside", room: "outside" });
+      options.onSpot?.(agentId, place.id, "outside");
       options.acted(agentId, "steps out of " + place.name);
       return "You step out of " + place.name + " onto the street.";
     };
 
   const wait: Handler = (params) => {
       const until = str(params, "for");
-      me().waitingFor = until || undefined;
+      world.waitFor(agentId, until);
       world.log("wait", { agent: agentId, for: until });
+      if (until && nextDayWait(me(), world.minute())) return "You wait until " + until + " tomorrow.";
       return until ? "You wait for " + until + "." : "You wait.";
     };
 
-  const use: Handler = (params) => useThing(world, agentId, str(params, "thing"), str(params, "action"), options.acted);
+  const use = (params: Record<string, string>): string => {
+    const thing = str(params, "thing"), action = str(params, "action");
+    const start = world.record.length;
+    const out = useThing(world, agentId, thing, action, options.acted, options);
+    const used = world.record.slice(start).find(e => e.kind === "used" && e.agent === agentId);
+    if (used && (!used.taskId || used.action === "drink") && (!used.sipIndex || used.sipIndex === 1)) {
+      options.onUse?.(agentId, String(used.thing ?? used.item ?? thing), String(used.action ?? action));
+      if (!options.onHomeAction && /^You (?:wash|brush|take shower)/i.test(out)) options.wake(agentId, "finished task");
 
-  const hand: Handler = (params) => {
-      const near = [...world.state.keys()].filter((other) => other !== agentId && world.nextTo(agentId, other));
-      if (!near.length) return "Nobody is close enough to hand that to.";
-      const to = who(str(params, "to"));
-      if (!to || !near.includes(to)) return (to ? world.nameOf(to) : "Nobody called " + str(params, "to")) + " is not close enough to hand that to. Next to you: " + near.map(world.nameOf).join(", ") + ".";
-      const ref = readItemRef(str(params, "item"));
-      const held = findItem(me().items, ref.label);
-      if (!held || held.count < ref.count) return "You do not hold " + str(params, "item") + ".";
-      const item = { ...held, count: ref.count };
-      const place = world.placeOf(agentId);
-      world.offers = [...world.offers.filter((offer) => !(offer.from === agentId && offer.to === to && offer.item.label === held.label)),
-        { from: agentId, to, item, minute: world.minute(), place: place?.id ?? "", spot: me().spot }];
-      const shown = held.kind === "money" ? held.label + " " + ref.count : held.label;
-      world.log("hand", { agent: agentId, to, item: shown });
-      options.acted(agentId, "holds out " + shown + " to " + world.nameOf(to));
-      options.wake(to, "offered " + shown);
-      return "You hold out " + shown + " to " + world.nameOf(to) + ".";
-    };
+    } else if (/^You put reserved /i.test(out)) options.wake(agentId, "browsing");
+    else if (/^Paid \$/.test(out)) options.wake(agentId, "finished checkout");
+    return out;
+  };
 
-  const take: Handler = (params) => {
-      const want = readItemRef(str(params, "item")).label;
-      const offer = world.offers.find((entry) => entry.to === agentId && findItem([entry.item], want) && world.nextTo(entry.from, agentId));
-      if (offer) {
-        const giver = world.of(offer.from);
-        if (!findItem(giver.items, offer.item.label)) return world.nameOf(offer.from) + " no longer holds it.";
-        giver.items = removeItem(giver.items, offer.item.label, offer.item.count).items;
-        world.addItem(agentId, offer.item);
-        world.offers = world.offers.filter((entry) => entry !== offer);
-        const shown = offer.item.kind === "money" ? offer.item.label + " " + offer.item.count : offer.item.label;
-        world.log("take", { agent: agentId, from: offer.from, item: shown });
-        options.acted(agentId, "takes " + shown + " from " + world.nameOf(offer.from));
-        return "You take " + shown + " from " + world.nameOf(offer.from) + ".";
-      }
-      const place = world.placeOf(agentId);
-      const lying = world.left.find((entry) => entry.place === place?.id && (entry.spot ?? "") === (me().spot ?? "") && findItem([entry.item], want));
-      if (!lying) return "Nothing like that is held out to you or left where you stand.";
-      world.left = world.left.filter((entry) => entry !== lying);
-      world.addItem(agentId, lying.item);
-      world.log("take", { agent: agentId, item: lying.item.label, place: lying.place, spot: lying.spot });
-      options.acted(agentId, "takes the " + lying.item.label + (lying.spot ? " from the " + lying.spot : ""));
-      return "You take the " + lying.item.label + ".";
-    };
-
-  const handlers: Record<Verb, Handler> = { read, say, go, leave, wait, use, hand, take };
-  const port = {
-    async act(call: { verb: Verb } & Record<string, string>): Promise<{ text: string }> {
+  const { hand, take } = handoffTools(options, agentId, str, () => use({ thing: "kettle", action: "pour cup" }));
+  const handlers: Record<Exclude<Verb, "read">, Handler> = { say, go, leave, wait, use, hand, take };
+  // Model providers may dispatch one batch in parallel. Keep each result bound to its own effects.
+  let failedRound: number | undefined;
+  const act = async (call: { verb: Verb } & Record<string, string>): Promise<{ text: string }> => {
       const { verb, ...params } = call;
-      const result = await handlers[verb](params);
-      world.log("verb", { agent: agentId, verb, params, result });
+      const round = options.modelRound?.();
+      const place = world.placeOf(agentId)?.id, room = world.roomOf(agentId), spot = me().spot;
+      // The previous command in this batch can have put the actor to bed.
+      // Reject the attempt without a new wake or a false successful read.
+      if (world.sleeping(agentId)) {
+        const result = "You are asleep.";
+        world.log("verb", { agent: agentId, verb, params, result, ok: false, place, room, spot, ...(round !== undefined && { round }) });
+        return { text: result };
+      }
+      // Only defer precomposed speech in the very same response. A later response has seen the
+      // outcome and can acknowledge it, joke about it, change plans or say exactly the same thing.
+      if (verb === "say" && round !== undefined && round === failedRound) {
+        world.log("reconsider", { agent: agentId, round });
+        return { text: REVIEW_SPEECH };
+      }
+      const start = world.record.length;
+      const staged: (() => void)[] = [], readId = "inbox-" + agentId + "-" + start;
+      const walk = world.roomWalks.get(agentId);
+      const approaching = walkingSecondsLeft(world, agentId) > 0 && UNAVAILABLE_DURING_ROOM_WALK.includes(verb);
+      const moving = verb === "go" || verb === "leave", tick = world.currentTick() ?? 0;
+      const moved = moving && movedThisDecision(world.record, agentId, tick);
+      const offering = moving && offeredThisDecision(world.record, agentId, tick, world.offers, world.of(agentId).items).length;
+      const { result, readStatus } = verb === "read" ? await read(params, readId, show => staged.push(show))
+        : { result: world.staffRooms.back(agentId) && ["leave","hand","take"].includes(verb) ? "Return to the front first." : approaching ? "You are still walking to the " + (typeof walk === "object" ? walk.destination : spot) + "."
+          : offering ? "You are holding out an item. You can move on your next turn."
+          : moved ? "You just moved. Choose another destination on your next turn." : await handlers[verb](params), readStatus: undefined };
+      // A later mailbox can fail or answer on another tick. Commit first displays with the result.
+      for (const show of staged) show();
+      const effects = world.record.slice(start).filter(e => e.agent === agentId);
+      const ok = outcomeOf(verb, effects, readStatus);
+      if (!ok && ["hand", "take", "use", "go", "leave"].includes(verb)) failedRound = round;
+      if (effects.some(e => ["spot", "approach", "go", "board", "leave", "sleep"].includes(e.kind))) {
+        world.speech.advance();
+        options.interruptTask?.(agentId, "moved or went to sleep");
+        // Register the arrival after the old work stops suppressing ordinary attention.
+        if (effects.some(e => e.kind === "spot" && (e.durationSec || e.spot === "outside"))) options.wake(agentId, "moved room");
+      }
+      if (!ok && !/^You are already|^You wait/.test(result)) options.onBlocked?.(agentId, verb + ": " + result);
+      const waited = verb === "go" && ok && effects.some(e => e.kind === "wait") && !effects.some(e => ["spot", "go", "board", "leave"].includes(e.kind));
+      if (options.personalChoice) world.log("personal-choice", { ...options.personalChoice, agent: agentId, verb, params });
+      world.log("verb", { agent: agentId, verb, params, result, ok, ...(waited && { effect: "wait" }), ...(readStatus && { readStatus, readId }), place, room, spot, ...(round !== undefined && { round }) });
       return { text: result };
+  };
+  const paced = async (call: Parameters<typeof act>[0]) => {
+    if (["hand", "take", "use"].includes(call.verb)) await options.pace?.ready();
+    return options.pace?.ended() ? { text: "There is no time left for that." } : act(call);
+  };
+  let tail = Promise.resolve();
+  const port = {
+    act(call: { verb: Verb } & Record<string, string>) {
+      const result = tail.then(() => paced(call));
+      tail = result.then(() => undefined, () => undefined);
+      return result;
     },
   };
   return options.mind.createWorldVerbSpecs({ port }).map((spec) => ({

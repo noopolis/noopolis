@@ -9,7 +9,7 @@ import { tillOf } from "@noopolis/model";
 import type { World, WorldEntry } from "./society-world.ts";
 import type { Holdings } from "./society-loadout.ts";
 
-export async function restoreWallets(project: string | undefined, world: World, runId: string) {
+export async function restoreWallets(project: string | undefined, world: World, runId: string, next?:number) {
   const saved = project && await readHoldings(project).catch(() => undefined);
   const state: SavedHoldings = saved || { agents: new Map(), tills: new Map() };
   const last = new Map<string, string>();
@@ -34,7 +34,7 @@ export async function restoreWallets(project: string | undefined, world: World, 
     world.record.unshift(...priorSessions(receipts));
     const accounts = Object.fromEntries([...world.accounts].map(([id, account]) => [id, { ...account }]));
     const prior = receipts.length ? "receipts" : state.agents.size || state.tills.size ? "holdings" : undefined;
-    world.log("opening", prior ? { accounts, source: "legacy", prior } : { accounts, source: "design" });
+    world.log("opening", prior ? { accounts, source: "legacy", prior } : { accounts, source: "design", ...(next!==undefined && {next}) });
   }
   // The older `bank` field stays on disk as it was; only `ledger` is read from now on.
   state.ledger = ledger;
@@ -43,6 +43,7 @@ export async function restoreWallets(project: string | undefined, world: World, 
   let unsaved = !state.run;
   state.run ??= runId;
   let banked = kept ? ledger.length + resumeVisits(world, state.visits ?? {}, ledger.length) : 0;
+  const visitsNow = visitLog(world);
   const save = (holdings: Holdings, tick: number): void => {
     if (!project) return;
     let changed = unsaved;
@@ -62,7 +63,7 @@ export async function restoreWallets(project: string | undefined, world: World, 
       state.tills.set(id, account);
       changed = true;
     }
-    const visits = visitsOf(world), key = JSON.stringify(visits);
+    const visits = visitsNow(), key = JSON.stringify(visits);
     if (key !== JSON.stringify(state.visits ?? {})) { state.visits = visits; changed = true; }
     if (changed) void saveHoldings(project, state).catch(() => {});
   };
@@ -70,14 +71,23 @@ export async function restoreWallets(project: string | undefined, world: World, 
 }
 
 /** Each agent's ongoing visit: the place it is in, where it stands there and its arrival, placed among the money
- * entries (the saved ledger is every money entry of the record, in order). */
-function visitsOf(world: World): Record<string, SavedVisit> {
-  return Object.fromEntries([...world.state].flatMap(([id, agent]) => {
-    if (!agent.place) return [];
-    const i = world.record.findLastIndex((entry) => entry.kind === "arrive" && entry["agent"] === id);
-    const at = world.record.slice(0, Math.max(0, i)).filter((entry) => MONEY.has(entry.kind)).length, entry = world.record[i];
-    return [[id, { place: agent.place, ...(agent.spot !== undefined && { spot: agent.spot }), outside: agent.outside, sitting: agent.sitting, ...(entry && { arrived: { at, entry } }) }]];
-  }));
+ * entries (the saved ledger is every money entry of the record, in order). Each entry of the record is read once: the
+ * visits are asked for at every step, and the record grows all day. */
+function visitLog(world: World): () => Record<string, SavedVisit> {
+  const arrivals = new Map<string, { at: number; entry: WorldEntry }>();
+  let read = 0, money = 0;
+  return () => {
+    for (const entry of world.record.slice(read)) {
+      if (entry.kind === "arrive" && typeof entry["agent"] === "string") arrivals.set(entry["agent"], { at: money, entry });
+      else if (MONEY.has(entry.kind)) money += 1;
+    }
+    read = world.record.length;
+    return Object.fromEntries([...world.state].flatMap(([id, agent]) => {
+      if (!agent.place) return [];
+      const arrived = arrivals.get(id);
+      return [[id, { place: agent.place, ...(agent.spot !== undefined && { spot: agent.spot }), outside: agent.outside, sitting: agent.sitting, ...(arrived && { arrived }) }]];
+    }));
+  };
 }
 
 /** Puts each agent back in the visit it was saved in, so the first frame after a reload, finding it still there, is no
