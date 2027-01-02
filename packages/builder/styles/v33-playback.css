@@ -202,9 +202,8 @@
   .shell[data-page="map"] :is(.editor-deck [data-pane="world"] .live-mount, .skeleton-dock) { left: var(--w33-edge); right: var(--w33-edge); bottom: 44px; }
   .shell[data-page="map"] .skeleton-dock { height: 54px; padding: var(--space-1); }
   .shell[data-page="map"] .live-strip.v33-live-strip { gap: 0; padding: var(--space-1); }
-  .v33-transport { gap: 0; padding-right: 2px; }
-  .shell[data-page="map"] .live-strip.v33-live-strip .live-play { margin-right: var(--space-1); }
-  .shell[data-page="map"] .live-strip.v33-live-strip .live-clock { width: 44px; }
+  .v33-transport { gap: var(--space-1); padding-right: 2px; }
+  .shell[data-page="map"] .live-strip.v33-live-strip .live-clock { min-width: 44px; width: max-content; }
   .shell[data-page="map"] .live-strip .live-clock .live-time { font-size: var(--text-lg); }
   .shell[data-page="map"] .live-strip.v33-live-strip .v33-speed-trigger { padding: 0; }
   .shell[data-page="map"] .live-strip.v33-live-strip .v33-wave-toggle {

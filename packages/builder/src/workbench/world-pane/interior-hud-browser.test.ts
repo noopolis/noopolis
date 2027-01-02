@@ -67,8 +67,15 @@ test("Almagro normal interior open shows no dock below Find Build Measure on des
     await desktop.locator(".v33-tool-dock-measure").getByRole("button", { name: "Hide live trends" }).click();
     await desktop.locator(".world-hud").waitFor({ state: "hidden" });
 
-    // Interior exit in top-bar navigation works even with inspector closed.
+    // The tablet header leaves enough room for both the project name and the exit control.
+    await desktop.setViewportSize({ width: 800, height: 720 });
+    const projectName = await desktop.locator(".v33-project-trigger .project-nameplate").boundingBox();
+    const exit = await desktop.locator(".v33-interior-exit").boundingBox();
+    const views = await desktop.locator(".v33-topbar .header-picker").boundingBox();
+    assert.ok(projectName && projectName.width >= 24, "the project name remains readable");
+    assert.ok(exit && views && exit.x + exit.width <= views.x, "Exit stays to the left of the view picker");
     await desktop.locator(".v33-interior-exit").click();
+    await desktop.setViewportSize({ width: 1440, height: 900 });
     await desktop.locator('.orbit-pane[data-cutaway=""]').waitFor();
     assert.equal(await desktop.locator(".v33-interior-exit").count(), 0);
 

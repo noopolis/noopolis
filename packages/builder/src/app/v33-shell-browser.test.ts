@@ -233,6 +233,22 @@ describe.skipIf(!driver)("V33 World frame", () => {
         await page.keyboard.press("Escape");
         await page.locator(".timeline-drawer").waitFor({ state: "detached" });
 
+        if (at === "phone") {
+          await page.setViewportSize({ width: 360, height: device.height });
+          await page.locator(".v33-speed-trigger").click();
+          await page.locator(".v33-speed-menu").getByText("60×", { exact: true }).click();
+          const graph = await boxOf(page, '.v33-topbar button[aria-label="Team graph"]');
+          const graphLabel = await boxOf(page, '.v33-topbar button[aria-label="Team graph"] .view-name');
+          assert.ok(graph && graphLabel && graphLabel.x - graph.x >= 3 && graph.r - graphLabel.r >= 3, "Team graph has room on both sides");
+          for (const width of [360, 800]) {
+            if (width !== 360) await page.setViewportSize({ width, height: device.height });
+            const state = await boxOf(page, ".live-run-state");
+            const rate = await boxOf(page, ".v33-speed-trigger span");
+            assert.ok(state && rate && rate.x - state.r >= 3, `Running and the rate have room at ${width}px`);
+          }
+          await page.setViewportSize({ width: device.width, height: device.height });
+        }
+
         // The views switch the deck and come back to the world.
         await page.getByRole("button", { name: "Team graph", exact: true }).click();
         await page.locator('.editor-deck[data-view="map"]').waitFor();
