@@ -116,6 +116,16 @@ test("street traffic opens the room on a cold seek and keeps the resident on the
     assert.ok(arrival.every(([, t]) => Number(t) > 0 && Number(t) < 1));
     assert.deepEqual(await atBreakfast(30), []);
     assert.deepEqual(await atBreakfast(5), arrival);
+    const leaving = async (second: number) => {
+      await set(515 + second / 60);
+      return live.traffic(cut, camera).items.flatMap(t => t.body?.sit?.rising ? [[t.body.id, t.body.sit.settled]] : []);
+    };
+    const first = await leaving(1);
+    assert.deepEqual(first.map(([id]) => id), ["julian"]);
+    const both = await leaving(2);
+    assert.equal(both.length, 2);
+    assert.deepEqual(await leaving(1), first);
+    assert.deepEqual(await leaving(2), both);
     await set(515 + 2 / 60);
     assert.equal(live.traffic(cut, camera).items.filter(t => t.body?.sit?.dining && t.body.sit.rising).length, 2);
     for (const [start, end] of [[780, 820], [1275, 1320], [560, 700], [905, 1020], [1100, 1140]] as const) {
