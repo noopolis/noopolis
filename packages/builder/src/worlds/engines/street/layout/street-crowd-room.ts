@@ -25,6 +25,8 @@ export interface CrowdGround {
 /** One walk's nodes, `ROOM_STRIDE` numbers each: x, y, z, the way across (x, z) the room from `low` to `high` along
  *  it, how both edges run aside, and whether the walk is inside a house here, where nobody is seen. */
 export interface WalkRoom {
+  /** A temporary strip has no measured house flags. Check its actual walking line until it does. */
+  readonly house?: (x: number, z: number) => boolean;
   readonly nodes: Float32Array;
   readonly count: number;
   readonly step: number;
@@ -147,7 +149,7 @@ export class CrowdRoom {
       strip[i * ROOM_STRIDE + 5] = -half;
       strip[i * ROOM_STRIDE + 6] = half;
     }
-    return { stamp, nodes, count, step, from, to, next: 0, free: new Uint8Array(count * ACROSS), inside: new Uint8Array(count), strip: last ?? { nodes: strip, count, step, narrow: half * 2, wide: half * 2, from, to } };
+    return { stamp, nodes, count, step, from, to, next: 0, free: new Uint8Array(count * ACROSS), inside: new Uint8Array(count), strip: last ?? { nodes: strip, count, step, narrow: half * 2, wide: half * 2, from, to, house: (x, z) => this.ground.house(x, z) } };
   }
 
   private lines(): ReturnType<typeof lineIndex> {
