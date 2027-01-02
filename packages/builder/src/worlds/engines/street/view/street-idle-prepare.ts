@@ -79,29 +79,35 @@ export function catchUpPreparer(steps: () => Generator<Promise<unknown> | void, 
 }
 
 type PrepareOnce = (key: object, prepare: () => WorkSteps<void>) => void;
-const idleWork = new WeakMap<object, PrepareOnce>();
-export const streetIdle = (canvas: object) => idleWork.get(canvas);
+const visibleWork = new WeakMap<object, PrepareOnce>();
+export const visibleStreetWork = (canvas: object) => visibleWork.get(canvas);
 
-// Squares and arena seats share one queue per phone view. Keep the current step
-// through a drag or pinch and resume only when all fingers have left the map.
+// Empty squares can wait for idle time. Visible people need progress even when
+// the city paints continuously. Both pause until the last finger leaves the map.
 export function idleStreetWork(canvas: HTMLCanvasElement, signal: AbortSignal): PrepareOnce | undefined {
   const space = canvas.parentElement;
-  if (!space || !("requestIdleCallback" in globalThis) || !(globalThis.navigator?.maxTouchPoints > 0) ||
-      !automaticPhone() || qualityChoice() !== "auto") return;
-  const started = new WeakSet<object>(), pending: WorkSteps<void>[] = [];
-  let idle: IdlePreparer | undefined;
-  function* run(): WorkSteps<void> {
-    while (pending.length) {
-      yield* pending[0]!;
-      pending.shift();
-    }
-    idle = undefined;
-  }
-  const fingers = new Set<number>();
+  if (!space || !(globalThis.navigator?.maxTouchPoints > 0) || !automaticPhone() || qualityChoice() !== "auto") return;
+  const fingers = new Set<number>(), started = new WeakSet<object>();
+  let idle: IdlePreparer | undefined, background: WorkSteps<void> | undefined;
+  let frame: number | undefined, visible: WorkSteps<void> | undefined;
   const resume = () => {
-    if (pending.length && !idle && !fingers.size && !signal.aborted) idle = createIdlePreparer(run());
+    if (fingers.size || signal.aborted) return;
+    if (visible && frame === undefined) frame = requestAnimationFrame(advance);
+    if (background && !idle) idle = createIdlePreparer(background);
   };
-  const pause = () => { idle?.dispose(); idle = undefined; };
+  function advance() {
+    frame = undefined;
+    frameWork("firstFrame", ms => {
+      const until = performance.now() + Math.min(ms, 4);
+      while (visible && performance.now() < until) if (visible.next().done) visible = undefined;
+    });
+    resume();
+  }
+  const pause = () => {
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    frame = undefined;
+    idle?.dispose(); idle = undefined;
+  };
   const opts = { signal, passive: true, capture: true };
   const lift = (event: PointerEvent) => { fingers.delete(event.pointerId); resume(); };
   space.addEventListener("pointerdown", event => {
@@ -109,14 +115,18 @@ export function idleStreetWork(canvas: HTMLCanvasElement, signal: AbortSignal): 
   }, opts);
   space.addEventListener("pointerup", lift, opts);
   space.addEventListener("pointercancel", lift, opts);
-
-  signal.addEventListener("abort", () => { pause(); idleWork.delete(canvas); }, { once: true });
-  const once: PrepareOnce = (key, prepare) => {
+  signal.addEventListener("abort", () => { pause(); visibleWork.delete(canvas); }, { once: true });
+  visibleWork.set(canvas, (key, prepare) => {
     if (started.has(key) || signal.aborted) return;
     started.add(key);
-    pending.push(prepare());
+    visible = prepare();
+    resume();
+  });
+  if (!("requestIdleCallback" in globalThis)) return;
+  return (key, prepare) => {
+    if (started.has(key) || signal.aborted) return;
+    started.add(key);
+    background = (function* () { yield* prepare(); background = undefined; idle = undefined; })();
     resume();
   };
-  idleWork.set(canvas, once);
-  return once;
 }

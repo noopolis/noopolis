@@ -5,7 +5,7 @@ import { romansIn } from "../../../shared/three/index.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { colosseumSeating } from "../layout/colosseum-crowd.ts";
 import { houseSits, seatHouse } from "./colosseum-romans.ts";
-import { idleStreetWork, streetIdle } from "./street-idle-prepare.ts";
+import { idleStreetWork, visibleStreetWork } from "./street-idle-prepare.ts";
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -17,6 +17,8 @@ function phone() {
   vi.stubGlobal("innerWidth", 360);
   vi.stubGlobal("requestIdleCallback", (fn: IdleRequestCallback) => { idle.set(++id, fn); return id; });
   vi.stubGlobal("cancelIdleCallback", (ticket: number) => idle.delete(ticket));
+  vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => { idle.set(++id, () => fn(0)); return id; });
+  vi.stubGlobal("cancelAnimationFrame", (ticket: number) => idle.delete(ticket));
   const next = () => {
     const [key, fn] = Array.from(idle)[0]!;
     idle.delete(key);
@@ -25,7 +27,7 @@ function phone() {
   const event = (type: string, pointerId: number) => panel.dispatchEvent(Object.assign(new Event(type), { pointerId, pointerType: "touch" }));
   const canvas = { parentElement: panel } as HTMLCanvasElement;
   const start = idleStreetWork(canvas, abort.signal)!;
-  expect(streetIdle(canvas)).toBe(start);
+  expect(visibleStreetWork(canvas)).toBeDefined();
   return { canvas, abort, idle, event, next, start };
 }
 
@@ -53,7 +55,7 @@ it("resumes a single queue only after the last finger lifts and drops it on clos
   next();
   expect(calls).toBe(2);
   abort.abort();
-  expect(streetIdle(canvas)).toBeUndefined();
+  expect(visibleStreetWork(canvas)).toBeUndefined();
   expect(idle.size).toBe(0);
 });
 
@@ -61,6 +63,9 @@ it("leaves the old crowd in place through a pinch and switches all seats togethe
   while (!romansIn(() => {})) await new Promise(ok => setTimeout(ok, 10));
   const map = cityMapFor("rome"), b = map.buildings.find(o => o.name === "Amphitheatrum Flavium")!;
   const { canvas, abort, idle, event, next } = phone(), again = vi.fn();
+  vi.stubGlobal("requestIdleCallback", () => { throw Error("A busy street need not go idle for its crowd"); });
+  let clock = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => ++clock);
   const camera = { scale: 1, w: 100, h: 100, project: () => ({ x: 0, y: 0 }) } as unknown as SceneCamera;
   const draw = () => seatHouse(map, b, camera, 700, undefined, () => false, again, [], canvas);
   holding.set(canvas, guest.library!.data);

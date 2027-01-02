@@ -10,7 +10,7 @@ import { faceSteps } from "../layout/colosseum-dress.ts";
 import { keepsSeat, moodOf } from "../layout/colosseum-mood.ts";
 import { hash01 } from "../layout/pompeii-venue-crowd.ts";
 import { ROME_SHOW, showIsOn } from "../layout/rome-show-hours.ts";
-import { streetIdle } from "./street-idle-prepare.ts";
+import { visibleStreetWork } from "./street-idle-prepare.ts";
 import type { Point3 } from "../layout/street-path-types.ts";
 
 /** A bay of a rank: its people are seen or not seen together. */
@@ -55,7 +55,7 @@ export function inView({ perspective: eye, front, right, down, w, h, ...camera }
 
 const hasHouse = (minute: number): boolean => minute >= ROME_SHOW.open && minute <= ROME_SHOW.end + 1;
 /** Whether the house of this minute is drawn on a canvas: then its fighters are too, from the same frame on. */
-export const houseSits = (minute: number, canvas: object, b: MapBuilding): boolean => hasHouse(minute) && holdsRomans(canvas) && (!streetIdle(canvas) || houses.has(b));
+export const houseSits = (minute: number, canvas: object, b: MapBuilding): boolean => hasHouse(minute) && holdsRomans(canvas) && (!visibleStreetWork(canvas) || houses.has(b));
 
 /** Hands the house of this minute to the picture. Whether it is drawn: if not, the old figures are. `hides`: a wall or the
  *  awning between the eye and a point; `again` draws once more; `crew`: who else is in the arena. */
@@ -63,7 +63,7 @@ export function seatHouse(map: CityMap, b: MapBuilding, camera: SceneCamera, min
   if (!hasHouse(minute) || !romansIn(again)) return false;
   let seated = houses.get(b);
   if (!seated) {
-    const prepare = streetIdle(canvas);
+    const prepare = visibleStreetWork(canvas);
     if (prepare) {
       prepare(b, function* () {
         houses.set(b, yield* seatSteps(map, b));
