@@ -58,12 +58,15 @@ for (const tall of [false, true]) for (const phone of [false, true]) {
         .add(offset.fromArray(data, bone * 8 + 4).multiplyScalar(4 / 32767)).multiplyScalar(tall ? 1.01 : 1);
     } });
     const on = new Vector3(), p = new Vector3(), ray = new Ray(p, new Vector3(.003, 1, .007).normalize());
-    let thumb = Infinity, finger = Infinity, middle = Infinity, minimum = Infinity;
+    let thumb = Infinity, finger = Infinity, outer = Infinity, minimum = Infinity;
     for (let i = 0; i < bones.length; i++) {
       const bone = bones[i]!;
       if (bone < 35 || bone > 53 || bone === 39) continue;
       p.fromArray(places, 3 * i);
       p.x = -p.x;
+      if (bone >= 44 && bone <= 50) {
+        outer = Math.min(outer, fork.distanceToPoint(p));
+      }
       if (Math.abs(p.x) > .022 || Math.abs(p.y) > .016) continue;
       let best = Infinity, crossings = 0;
       for (const tri of triangles) {
@@ -75,7 +78,6 @@ for (const tall of [false, true]) for (const phone of [false, true]) {
       minimum = Math.min(minimum, crossings % 2 ? -best : best);
       if (bone === 53) thumb = Math.min(thumb, best);
       if (bone === 38) finger = Math.min(finger, best);
-      if (bone === 41 || bone === 42) middle = Math.min(middle, best);
     }
     const corner = (i: number, v: Vector3) => {
       v.fromArray(places, body.index[i]! * 3);
@@ -96,8 +98,27 @@ for (const tall of [false, true]) for (const phone of [false, true]) {
         expect(crosses(face, t, ray, on) || crosses(t, face, ray, on), "hand triangle " + i + " intersects fork " + j).toBe(false);
       }
     }
-    const label = JSON.stringify({ thumb, finger, middle, minimum });
-    expect(Math.max(thumb, finger, middle), label).toBeLessThan(.002);
+    const label = JSON.stringify({ thumb, finger, outer, minimum });
+    expect(outer).toBeGreaterThan(.005);
+    expect(Math.max(thumb, finger), label).toBeLessThan(.002);
     expect(minimum, label).toBeGreaterThanOrEqual(0);
+  });
+}
+
+// Clip 596 at frame 96, local rotations in the right hand bind frame.
+const curled = [
+  [.188913, .382440, .552195, .716333], [.241658, .385520, .579689, .675971],
+  [.218485, .349570, .523908, .745376], [.067188, .421323, .599611, .677082],
+  [.219359, .357821, .568385, .707661], [.218725, .356787, .566743, .709693],
+];
+for (const tall of [false, true]) {
+  test("the ring and little fingers keep the recorded curl, tall=" + tall, () => {
+    const fingers = handContact(tall, "fork")!.fingers;
+    for (const [i, turn] of curled.entries()) {
+      const current = new Quaternion().fromArray(fingers[i + 6]!).normalize();
+      const degrees = current.angleTo(new Quaternion().fromArray(turn).normalize()) * 180 / Math.PI;
+      // The ring fingertip bends 81 degrees in the take. Its rig limit is 63.136.
+      expect(degrees).toBeLessThan(i === 2 ? 18 : 10);
+    }
   });
 }
