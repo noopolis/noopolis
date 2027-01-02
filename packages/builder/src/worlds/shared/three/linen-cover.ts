@@ -48,10 +48,15 @@ export function drape(write: Vertex, width: number, state: LinenState, people: W
   const scrunch = smooth(.05, .61, gather), release = smooth(.7, .97, gather);
   const draw = Math.sin(Math.PI * straight), tuck = state.stage === "fresh" ? 1 - straight : 0;
   const left = sorted[0]!, right = sorted[sorted.length - 1]!;
-  const loaded = sorted.some(p => p.fold < 1);
+  // Keep the folded half in the cloth, but only rest it on occupied berths.
+  const occupied = sorted.filter(p => p.fold < 1);
+  const loaded = occupied.length > 0;
   const breath = Math.sin(seconds * .92), metre = left.metre ?? 1;
-  const shaped = loaded && sorted.every(p => p.body);
-  const follow = shaped ? Math.min(...sorted.map(p => p.body!.amount)) : 0;
+  const shaped = loaded && occupied.every(p => p.body);
+  const follow = shaped ? Math.min(...occupied.map(p => p.body!.amount)) : 0;
+  const alone = occupied.length === 1 && sorted.length === 2 ? occupied[0]!.body : undefined;
+  // A raised elbow on the side brings the top fold down the chest.
+  const chest = alone && alone.z + (.43 + .122 * alone.side) * alone.size;
   // Reuse a single column of distances, heights and joint supports for this draw.
   const peaks: number[] = [];
   const column = new Float64Array(rows + 1), heights = new Float64Array(rows + 1);
@@ -71,7 +76,7 @@ export function drape(write: Vertex, width: number, state: LinenState, people: W
     const fold = lerp(a.fold, b.fold, blend);
     const rumple = fold * (1 - straight);
     const turn = lerp(a.roll, b.roll, blend);
-    const chin = lerp((a.body?.z ?? 0) + .254 * (a.body?.size ?? 1), (b.body?.z ?? 0) + .254 * (b.body?.size ?? 1), blend);
+    const chin = chest ?? lerp((a.body?.z ?? 0) + .254 * (a.body?.size ?? 1), (b.body?.z ?? 0) + .254 * (b.body?.size ?? 1), blend);
     const shoulder = loaded ? .064 + lerp(.267, chin, follow) * metre : .276;
     const reach = 1 - smooth(0, .6, Math.abs(u - edge));
     const loosened = lerp(shoulder, .97 + .215 * Math.sin(3 * u + .36) + .093 * Math.sin(8 * u + .7), rumple)
@@ -83,7 +88,9 @@ export function drape(write: Vertex, width: number, state: LinenState, people: W
       const deep = creases[k + 3 * j + 1]!;
       column[j] = hem + (1.852 - hem) * stitches[j]!.t + .24 * deep * (1 - straight) - (j === 6 ? .011 : 0);
     }
-    if (shaped) coverProfile(sorted, x, column, looseness, heights, peaks);
+    if (shaped) coverProfile(occupied, x, column, looseness, heights, peaks);
+    // Without a second shoulder the span no longer bridges the forearm.
+    const forearm = alone && follow ? .025 * (1 - alone.side) * (1 - smooth(.16, .32, Math.abs(x / metre - alone.across))) : 0;
     const side = smooth(half - (fitted ? .006 : .041), half + .068, Math.abs(x)), drop = side ** 2 * .132;
     // The hem bridges the palms resting on the chest. The bent knee and the outside heel
     // have separate supports: the cloth falls between them when someone rolls over.
@@ -124,6 +131,7 @@ export function drape(write: Vertex, width: number, state: LinenState, people: W
       // Keep the entire footprint covered. Measure the supports from the pillow
       // in physical metres so a long bed does not stretch the sleeper or the loft.
       const along = .064 + (z - .064) / metre;
+      if (forearm) heights[j] = heights[j]! + forearm * (1 - smooth(.12, .29, Math.abs(along - .624)));
       const breathing = along < .73 ? .005 * metre * rib * (1 - smooth(.48, .73, along)) : 0;
       const back = z > 1.746 ? .119 * smooth(fitted ? 1.777 : 1.746, 1.865, z) : 0;
       if (flat && !stitch.band) {

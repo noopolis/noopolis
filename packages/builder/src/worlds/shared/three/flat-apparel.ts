@@ -9,6 +9,8 @@ import { flatSock } from "./flat-socks.ts";
 import { Pieces } from "./flat-utensils.ts";
 import type { ResidentMetrics } from "./library/near.ts";
 import type { HomeResident } from "./library/split.ts";
+import { mattressTop } from "./flat-furniture.ts";
+import type { SeatSurfaces } from "../layout/index.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
 // Seeking can rebuild the room while both bodies stay loaded. Use the same
@@ -66,6 +68,16 @@ function paintHands(mesh: Mesh, tall: boolean, material: RawShaderMaterial): voi
 const shirts = ["vec3(.109,.192,.237)", "vec3(.395,.252,.218)"] as const;
 
 // This body belongs to a resident. Only its two private materials receive the indoor wardrobe.
+// Seat height, front and contact amount in the frame used by the posed skirt.
+// A reading spot is .18 plan units inside the foot of the bed.
+export function skirtSeat(out: Vector3, surfaces: SeatSurfaces | undefined, metre: number, scale: number): void {
+  if (!surfaces || !scale) { out.set(0, 0, 0); return; }
+  const { floor = 0, front, settled = 1 } = surfaces;
+  const cushion = front !== undefined, bed = !cushion && floor > 0;
+  if (!cushion && !bed) { out.set(0, 0, 0); return; }
+  out.set((floor + (bed ? mattressTop : .42) * metre) / scale, (front ?? .18) / scale, settled);
+}
+
 // Dress the legs down to the ankles and soften the shoes to socks while the resident is in bed.
 // `own`: clothes made for this resident (flat-body.ts) have their day colours in the picture and tell trousers from sweater themselves.
 export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, foam = { value: 0 }, eyelids = { value: 0 }, style?: ApparelStyle, face = style?.metrics, own = false, air = { value: 0 }): void {
@@ -145,6 +157,21 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
       p.z*=.67;
       p.y=p.y*(1.-.28*toe)+.011*toe;
     }${shut ? "shutLid(j.x,p,n);" : ""}`);
+    if (own && !tall) material.vertexShader = material.vertexShader
+      .replace("void body(", "uniform vec3 hemSeat; float rearHem; void body(")
+      .replace("stretched(P);", `stretched(P);
+        if(hemSeat.z>0. && rearHem>0.){
+          // Spread the back of the skirt on the cushion, easing it back from the lip.
+          float d=max(0.,P.z-hemSeat.y+.088);
+          P.z-=rearHem*d*d/(d+.088);
+          P.y+=rearHem*.99*max(0.,hemSeat.x+.003-P.y);
+        }`)
+      .replace("body(p,n,j,weights,P,N);", `rearHem=0.;
+        if(hemSeat.z>0. && inBed<.5 && uv.y>.58 && (uv.y<.752 || abs(uv.x-.5)<.21)){
+          vec3 bind=position.xyz*nearSpan.y+nearSpan.x;
+          rearHem=hemSeat.z*smoothstep(.424,.451,bind.y)*(1.-smoothstep(.60,.695,bind.y))*(1.-smoothstep(-.007,.123,bind.z));
+        }
+        body(p,n,j,weights,P,N);`);
     if (shut) material.vertexShader = material.vertexShader.replace("nearBody(p,j,P,N);", "nearBody(p,j,P,N); if(vKind==0 || vKind==4) vStrand=lid;");
     // These residents are inside the cutaway. Use the same light as the
     // adjacent plaster, even when the missing wall faces the rising sun.
