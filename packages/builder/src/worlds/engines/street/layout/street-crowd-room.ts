@@ -26,7 +26,7 @@ export interface CrowdGround {
  *  it, how both edges run aside, and whether the walk is inside a house here, where nobody is seen. */
 export interface WalkRoom {
   /** A temporary strip has no measured house flags. Check its actual walking line until it does. */
-  readonly house?: (x: number, z: number) => boolean;
+  readonly closed?: (node: number, side: number) => boolean;
   readonly nodes: Float32Array;
   readonly count: number;
   readonly step: number;
@@ -63,6 +63,26 @@ const LEVEL = .15;
 const NODES_A_FRAME = 200, FRAME_MS = 1000 / 60, LONGEST_MS = 1000;
 
 interface Work { stamp: number; nodes: Float32Array; free: Uint8Array; inside: Uint8Array; count: number; step: number; from: number; to: number; next: number; room?: WalkRoom; strip: WalkRoom }
+
+// Measure only the parts of an unfinished strip that somebody reaches. Its
+// centre can miss a wall on one side, so cache each side separately. A new
+// survey replaces the strip and its samples together.
+function stripWalls(ground: CrowdGround, nodes: Float32Array, count: number, half: number) {
+  const across = Math.max(2, 2 * Math.ceil(half / (.95 * METRE))), pitch = 2 * half / across;
+  const stride = across + 1, samples = new Uint8Array(count * stride);
+  const house = (node: number, col: number): boolean => {
+    const key = node * stride + col;
+    if (!samples[key]) {
+      const p = node * ROOM_STRIDE, side = col * pitch - half;
+      samples[key] = ground.house(nodes[p]! + nodes[p + 3]! * side, nodes[p + 2]! + nodes[p + 4]! * side) ? 2 : 1;
+    }
+    return samples[key] === 2;
+  };
+  return (node: number, side: number): boolean => {
+    const col = Math.max(0, Math.min(across - 1, Math.floor((side + half) / pitch)));
+    return house(node, col) || house(node, col + 1);
+  };
+}
 
 export class CrowdRoom {
   private readonly index: CrowdWalkIndex;
@@ -149,7 +169,8 @@ export class CrowdRoom {
       strip[i * ROOM_STRIDE + 5] = -half;
       strip[i * ROOM_STRIDE + 6] = half;
     }
-    return { stamp, nodes, count, step, from, to, next: 0, free: new Uint8Array(count * ACROSS), inside: new Uint8Array(count), strip: last ?? { nodes: strip, count, step, narrow: half * 2, wide: half * 2, from, to, house: (x, z) => this.ground.house(x, z) } };
+    return { stamp, nodes, count, step, from, to, next: 0, free: new Uint8Array(count * ACROSS), inside: new Uint8Array(count),
+      strip: last ?? { nodes: strip, count, step, narrow: half * 2, wide: half * 2, from, to, closed: stripWalls(this.ground, strip, count, half) } };
   }
 
   private lines(): ReturnType<typeof lineIndex> {
