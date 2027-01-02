@@ -4,7 +4,7 @@ import type { TrafficItem } from "./scene-input.ts";
 import type { HandProp, PropFrame } from "./flat-fingers.ts";
 import type { Lounge } from "./flat-sit.ts";
 import { phoneFrame } from "./flat-phone.ts";
-import { carried } from "./flat-shift.ts";
+import { carried, overHandle } from "./flat-shift.ts";
 import { Pieces } from "./flat-utensils.ts";
 
 interface HeldAction { prop: HandProp; hold?: PropFrame["hold"] }
@@ -33,7 +33,7 @@ export function propFrame(prop: HandProp, seconds: number, seat: number, lounge?
     case "book": return { x: 0, y: seat + .36 + .008 * pulse, z: .312, tilt: -.63, width: .123, lift: .007, reach: -.011 };
     case "phone": return phoneFrame(false, seconds, "reading", seat, lounge);
     case "controller": {
-      const held: PropFrame = { ...(lounge ? { x: -.03 * lounge.inner, y: seat + .27, z: .55, tilt: -.35 + .05 * pulse, yaw: .1 * lounge.inner, roll: -.06 * lounge.inner } : { x: 0, y: seat + .263, z: .294, tilt: -.37 + .094 * pulse }), width: .0616, lift: .012, reach: -.0135,
+      const held: PropFrame = { ...(lounge ? { x: -.0327 * lounge.inner, y: seat + .2426, z: .5417, tilt: -.35 + .05 * pulse, yaw: .1 * lounge.inner, roll: -.0175 * lounge.inner } : { x: 0, y: seat + .263, z: .294, tilt: -.37 + .094 * pulse }), width: .0616, lift: .012, reach: -.0135,
       grasp: { fingers: [-.09, -.48, .87], palm: [.99, 0, .1], close: { fingers: [[.05, .84], [.32, .58], [.72, .55], [1.25, 1.14]], thumb: { root: [.09, -.75, -.25], bend: [.14, .4] } } } };
       return lounge?.away ? carried(held, lounge.inner, seat, lounge.away) : held;
     }
@@ -111,7 +111,7 @@ export function placeProp(mesh: Mesh, item: TrafficItem, unit: number, floor: nu
 
 /** Where a hand holds a thing: the wrist, a point ahead of it along the hand and where the palm looks, in the body's own
  *  frame (+x to its left) and its own metres, `unit` to one of the room. `side`: 1 the left hand, -1 the right. */
-export function handOn(prop: HandProp, frame: PropFrame, seconds: number, side: 1 | -1, unit: number, floor: number): { wrist: Vector3; tip: Vector3; palm?: Vector3 } {
+export function handOn(prop: HandProp, frame: PropFrame, seconds: number, side: 1 | -1, unit: number, floor: number, down?: number): { wrist: Vector3; tip: Vector3; palm?: Vector3 } {
   const { width, lift, reach, grasp } = frame, matrix = propMatrix(frame), keys = prop === "laptop", tap = keys ? .004 * Math.sin(seconds * 8 + side) : 0;
   const contact = new Vector3(-side * width, lift, reach).applyMatrix4(matrix).multiply(mirror);
   contact.y += tap;
@@ -124,6 +124,7 @@ export function handOn(prop: HandProp, frame: PropFrame, seconds: number, side: 
   const fingers = own(grasp.fingers), palm = own(grasp.palm);
   // The middle of the palm touches: 75 mm from the wrist, 17 mm under the bones.
   const wrist = contact.addScaledVector(fingers, -.075).addScaledVector(palm, -.017);
+  if (down !== undefined) wrist.add(overHandle(side, down));
   return { wrist, tip: wrist.clone().add(fingers), palm };
 }
 const mirror = new Vector3(-1, 1, 1);

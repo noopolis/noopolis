@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { Vector3 } from "three";
-import { armTurns, clothesOf, pressed, sitters, skinned, Surface, type Sitter } from "./flat-sit-test-support.ts";
+import { Box3, Vector3 } from "three";
+import { armTurns, clothesOf, jointsOf, pressed, sitters, skinned, Surface, type Sitter } from "./flat-sit-test-support.ts";
 import type { HandProp } from "./flat-fingers.ts";
 import { makeProp, propFrame, propMatrix } from "./flat-props.ts";
 import { awayOf } from "./flat-shift.ts";
@@ -20,8 +20,8 @@ const thingOf = (who: Sitter): Vector3[] => {
 };
 /** How near a thing comes to a part of a body; below 0 the skin gives way. */
 const nearest = (thing: readonly Vector3[], to: Surface): number => Math.min(...thing.map((p) => to.gap(p.x, p.y, p.z)));
-const handOf = (who: Sitter, side: 1 | -1): Surface => {
-  const body = bodies[who.tall ? 1 : 0], { places, bones } = skinned(body, who), base = side > 0 ? 6 : 30;
+const handOf = (who: Sitter, side: 1 | -1, { places, bones }: ReturnType<typeof skinned>): Surface => {
+  const body = bodies[who.tall ? 1 : 0], base = side > 0 ? 6 : 30;
   return new Surface(places, body.index, (k) => bones[k]! > base + 3 && bones[k]! < base + 24);
 };
 
@@ -40,7 +40,21 @@ test("on the way no arm is wrung, no wrist bent, no elbow stretched, and nothing
 });
 
 test("her hand holds the phone alike all the while she turns it", () => {
-  const held = (done: number): number => { const [her] = sitters(3.1, { joke: true, done }); return nearest(thingOf(her), handOf(her, -1)); }, still = held(0);
+  // A fingertip can press the long flat side halfway between two case corners.
+  const box = new Box3().setFromPoints(things.phone.slice(0, 24)), p = new Vector3();
+  const held = (done: number): number => {
+    const [her] = sitters(3.1, { joke: true, done });
+    const inverse = propMatrix(her.draw.frame!).invert(), { places, bones } = skinned(bodies[0], her);
+    let gap = nearest(thingOf(her), handOf(her, -1, { places, bones }));
+    bones.forEach((bone, i) => {
+      if (bone < 34 || bone > 53) return;
+      p.fromArray(places, 3 * i);
+      p.setX(her.left - p.x).applyMatrix4(inverse);
+      gap = Math.min(gap, Math.max(box.min.x - p.x, p.x - box.max.x, box.min.y - p.y, p.y - box.max.y, box.min.z - p.z, p.z - box.max.z));
+    });
+    return gap;
+  };
+  const still = held(0);
   assert.ok(still < 0, `it is ${(still * 1000).toFixed(1)} mm in her hand`);
   for (const done of [...parts, 1]) assert.ok(Math.abs(held(done) - still) < .001, `${((held(done) - still) * 1000).toFixed(1)} mm more at ${done}`);
 });
@@ -50,7 +64,7 @@ test("both hands lower the controller onto his thighs, where it lies; only then 
   for (const done of [0, ...parts, 1]) {
     const him = sitters(3.1, { joke: true, done })[1], thing = thingOf(him), { thing: down, inner, outer } = awayOf(done), { places, bones } = skinned(bodies[1], him);
     for (const [side, free] of [[-1, inner], [1, outer]] as const) {
-      const gap = nearest(thing, handOf(him, side)), name = `his ${side > 0 ? "left" : "right"} hand is ${(gap * 1000).toFixed(1)} mm from it at ${done}`;
+      const gap = nearest(thing, handOf(him, side, { places, bones })), name = `his ${side > 0 ? "left" : "right"} hand is ${(gap * 1000).toFixed(1)} mm from it at ${done}`;
       if (!free) assert.ok(gap < 0 && gap > -.009, name);
       else if (free === 1) assert.ok(gap > -.002, name);
       else left++;
@@ -81,5 +95,21 @@ test("the way begins and ends in the two still poses, and is the same there and 
     assert.ok(far(way(1 - 1e-4), joke) < 3 && far(way(1 - 1e-4, false), evening) < 3);
     // Whole numbers, 32,767 to the turn: at most the last one differs.
     for (const done of parts) assert.ok(far(way(done), way(1 - done, false)) < 2, `${evening.id} at ${done}`);
+  }
+});
+
+test("the elbows follow the hands smoothly as they roll over the controller", () => {
+  const arms = (done: number) => {
+    const [, him] = sitters(3.1, { joke: true, done });
+    return ([1, -1] as const).flatMap(side => {
+      const { elbow, wrist } = jointsOf(him, side);
+      return [elbow, wrist];
+    });
+  };
+  let before = arms(0);
+  for (let i = 1; i <= 200; i++) {
+    const now = arms(i / 200);
+    now.forEach((p, k) => assert.ok(p.distanceTo(before[k]!) < .012, `arm joint ${k} jumps at ${i / 200}`));
+    before = now;
   }
 });

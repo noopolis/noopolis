@@ -9,8 +9,8 @@ const moments = [...times.map((seconds) => ({ seconds, joke: false })), ...[0, 7
 const trunk = (bone: number): boolean => bone < 7 || bone === 30;
 
 test("they sit in the sofa, not on its edge: her back rests on the cushion, his forearms rest on his thighs", () => {
-  for (const seconds of times) {
-    const [her, him] = sitters(seconds), hers = skinned(bodies[0], her), his = skinned(bodies[1], him);
+  for (const seconds of times) for (const joke of [false, true]) {
+    const [her, him] = sitters(seconds, { joke }), hers = skinned(bodies[0], her), his = skinned(bodies[1], him);
     let back = Infinity;
     hers.bones.forEach((bone, i) => { if (trunk(bone) && hers.places[i * 3 + 1]! > .7 && hers.places[i * 3 + 1]! < .9) back = Math.min(back, hers.places[i * 3 + 2]!); });
     assert.ok(back - SOFA.back < .02 && back - SOFA.back > -.04, `her back is ${(back - SOFA.back).toFixed(3)} m from the cushion at ${seconds}`);
@@ -53,13 +53,23 @@ test("arms and hands lie on the thighs and never in them, in the body, in the so
   for (const { seconds, joke } of moments) assert.deepEqual(pressed(bodies, sitters(seconds, { joke })), [], `at ${seconds}, ${joke ? "joke" : "evening"}`);
 });
 
+test("the contact check detects an arm displaced 25 mm into the torso", () => {
+  const [her, him] = sitters();
+  const shifted = { ...her, point(bone: number, p: Vector3) {
+    const at = her.point(bone, p);
+    if (bone >= 7 && bone < 30) at.x -= .025;
+    return at;
+  } };
+  assert.ok(pressed(bodies, [shifted, him]).some(issue => issue.includes("mara, bone 8:") && issue.endsWith("in the body")));
+});
+
 test("an empty hand lies down on the thigh with the palm and the fingers", () => {
   for (const { seconds, joke } of moments) for (const [i, who] of sitters(seconds, { joke }).entries()) {
     const { places, bones } = skinned(bodies[i]!, who), legs = new Surface(places, bodies[i]!.index, (k) => bones[k]! > 58);
     for (const base of !joke ? i ? [] : [6] : i ? [6, 30] : [6]) {
       const near = new Map<number, number>();
       bones.forEach((bone, k) => { if (bone >= base + 4 && bone < base + 24) near.set(bone, Math.min(near.get(bone) ?? Infinity, legs.gap(places[k * 3]!, places[k * 3 + 1]!, places[k * 3 + 2]!))); });
-      const lying = [8, 12, 16, 20].filter((tip) => near.get(base + tip)! < .016).length, palm = Math.min(near.get(base + 4)!, near.get(base + 23)!);
+      const lying = [8, 12, 16, 20].filter((tip) => near.get(base + tip)! < .016).length, palm = near.get(base + 5)!;
       assert.ok(lying > 2 && palm < .012, `${who.id} ${base > 6 ? "right" : "left"} at ${seconds}: ${lying} fingers lie, the palm is ${palm.toFixed(3)} m up`);
     }
   }

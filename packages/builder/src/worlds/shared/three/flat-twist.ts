@@ -3,6 +3,7 @@ import { handData } from "./flat-hand-data.ts";
 
 // The two home bodies have a single weighted forearm per side. Unwind its axial
 // rotation near the elbow, leaving the wrist and the hand palette untouched.
+export const seatStep = .00085;
 export const forearms = {
   small: { elbow: [.324, 1.138, -.001], wrist: [.438, 1.013, .139] },
   tall: { elbow: [.351, 1.191, -.01], wrist: [.483, 1.065, .177] },

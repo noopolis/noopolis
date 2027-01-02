@@ -4,7 +4,7 @@ import { BufferAttribute, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace
 import type { IUniform, RawShaderMaterial } from "three";
 import { openPack, unzip } from "./library/pack.ts";
 import { handShapes } from "./flat-hand-shapes.ts";
-import { armShader } from "./flat-twist.ts";
+import { armShader, seatStep } from "./flat-twist.ts";
 import { loadHeadFile } from "#real-heads";
 import type { NearResident } from "./library/index.ts";
 
@@ -18,7 +18,7 @@ export function swapped(shader: string, part: string, by: string): string {
 export function tailored(material: Pick<RawShaderMaterial, "vertexShader" | "fragmentShader">): void {
   material.vertexShader = swapped(swapped(material.vertexShader, "void main(){", "uniform sampler2D picture; out float cavity; in vec3 seatOffset; uniform float seated;\nvoid main(){"), "nearBody(p,j,P,N);", "nearBody(p,j,P,N); cavity=normal.w; if(normal.z<-.9) vPaint=vec4(textureLod(picture,uv,0.).rgb,1.);");
   // A signed 0.85 mm offset at each corner runs before skinning. The arms and hands have zero offset.
-  material.vertexShader = swapped(material.vertexShader, "atRest(p,n);", "atRest(p,n); p+=seatOffset*(seated*.00085);");
+  material.vertexShader = swapped(material.vertexShader, "atRest(p,n);", `atRest(p,n); p+=seatOffset*(seated*${seatStep});`);
   const posed = "void posed(int j,vec3 p,vec3 n,out vec3 P,out vec3 N){";
   material.vertexShader = swapped(material.vertexShader, posed, `${armShader}\n${posed} unwind(j,p,n);`);
   let own = swapped(material.fragmentShader, "void main(){", "in float cavity;\nvoid main(){");

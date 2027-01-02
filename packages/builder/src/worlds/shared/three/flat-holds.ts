@@ -59,7 +59,7 @@ export function contactKey(name: HandProp, prop: PropFrame, left: boolean) {
 }
 
 export function holdProp(name: HandProp, prop: PropFrame, left: boolean, taller: boolean, unit: number,
-  floor: number, weight: number, wrist: Vector3, pole: Vector3, fitted = false) {
+  floor: number, weight: number, wrist: Vector3, pole: Vector3 | undefined, fitted = false) {
   const key = contactKey(name, prop, left);
   if (!key || weight <= 0) return;
   const hand = fitted ? handContact(taller, key) : undefined;
@@ -69,8 +69,8 @@ export function holdProp(name: HandProp, prop: PropFrame, left: boolean, taller:
   centre.y += floor;
   const frame = new Quaternion().setFromEuler(new Euler(prop.tilt, prop.yaw ?? 0, -(prop.roll ?? 0), "YXZ"));
   const samples = prop.hold === "texting" ? left ? textLeft : textRight : prop.hold === "calling" ? calling : reading;
-  if (hand) pole.lerp(new Vector3(...hand.pole), weight);
-  else if (prop.hold === "calling") pole.set(-.37, -1, .25);
+  if (hand) pole?.lerp(new Vector3(...hand.pole), weight);
+  else if (prop.hold === "calling") pole?.set(-.37, -1, .25);
   return { ...solveGrip(hand ?? samples[taller ? 1 : 0]!, frame, centre, weight, wrist), contact: undefined, fitted: !!hand };
 }
 
@@ -108,12 +108,13 @@ export function holdTool(hold: ToolHold, taller: boolean, centre: Vector3, wrist
 
 /** Spread the turn about the forearm instead of collapsing the cuff at the wrist. */
 export function turnWithGrip(held: NonNullable<ReturnType<typeof holdTool | typeof holdProp | typeof followWrist>>, fingers: Quaternion, posedHand: Vector3,
-  lower: Quaternion, bindLower: Vector3, posedLower: Vector3): void {
+  lower: Quaternion, bindLower: Vector3, posedLower: Vector3, drop = 0): void {
   fingers.slerp(held.turn, held.weight);
   if (held.contact && held.weight < 1) fingers.premultiply(new Quaternion().setFromUnitVectors(
     held.contact.applyQuaternion(fingers).normalize(), posedHand));
   if (held.fitted && held.weight < 1) limitWrist(fingers, bindLower.clone().normalize().applyQuaternion(fingers), posedLower);
   const neutral = new Quaternion().setFromUnitVectors(bindLower.clone().normalize().applyQuaternion(fingers),
     posedLower.clone().normalize()).multiply(fingers);
-  lower.slerp(neutral, (held.contact ? .64 : .74) * held.weight);
+  // Share more twist with the sleeve as the palms roll over the handles.
+  lower.slerp(neutral, (held.contact ? .64 : .74 + .65 * drop * (1 - drop)) * held.weight);
 }

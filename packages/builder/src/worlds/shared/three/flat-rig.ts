@@ -218,8 +218,8 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
     const lap = sit ? sit.arm(sign) : undefined, shin = sit ? sit.leg(sign) : undefined, collar = joint(sign * .02, bind.shoulder.y + .02, .02);
     const girdle = sample ? chest.clone().multiply(sample.shoulders[i]) : lap && prop?.hold !== "calling" ? chest.clone().multiply(lap.girdle) : chest;
     const s = place(shoulder, collar, girdle, place(collar, bind.waist, chest, waist)).add(joint(0, .004 * air, 0)), h = place(thigh, root, pelvis, hips);
-    const e = point(arm.middle), w = point(arm.end), k = point(leg.middle), f = point(leg.end);
-    const tip = point(arm.tip);
+    const e = point(arm.middle), w = point(arm.end), k = point(leg.middle), f = point(leg.end), tip = point(arm.tip);
+    const drop = draw.fittedHands && draw.prop === "controller" ? lap?.drop : undefined;
     let facingProp: Vector3 | undefined, close: number | Grip | undefined;
     const hang = (x: number, y: number) => joint(sign * x, y, .036).applyQuaternion(turn).add(s);
     if (targets.kind === "seated") {
@@ -248,7 +248,7 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
       f.z -= (taller ? .54 : .513) * rest;
       toe.z -= (taller ? .54 : .513) * rest;
     } else if (prop && !prop.hold && (draw.prop !== "fork" || i) && (sit || !leaving) && lap?.free !== 1) {
-      const hold = handOn(draw.prop!, prop, draw.time, sign, metre / scale, floor);
+      const hold = handOn(draw.prop!, prop, draw.time, sign, metre / scale, floor, drop);
       w.copy(hold.wrist);
       tip.copy(hold.tip);
       facingProp = hold.palm;
@@ -287,7 +287,7 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
     }
     const holding = prop?.hold && (i || prop.hold === "texting");
     if (sit && leaving) {
-      if (holding) w.copy(hang(.068, -.455));
+      if (holding || drop === 0) w.copy(hang(.068, -.455));
       tip.sub(w).setLength(.108).add(w).lerp(hang(.068, -.563), leaving);
       w.lerp(hang(.068, -.455), leaving);
     }
@@ -306,7 +306,7 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
     const heldTool = sample?.wrists ? followWrist(sample.wrists[i], w, floor, taller, draw.fittedHands)
       : tool && tool.weight ? holdTool(tool, taller, grip(i), w, pole, s, draw.fittedHands, scale)
       : prop && draw.prop && !draw.sleep && (holding || draw.fittedHands) ? holdProp(draw.prop, prop, !i, taller,
-        metre / scale, floor, (1 - leaving) * (1 - (lap?.free ?? 0)), w, pole, draw.fittedHands) : undefined;
+        metre / scale, floor, (1 - leaving) * (1 - (drop ?? lap?.free ?? 0)), w, drop !== undefined || (lap && prop.hold === "reading") ? undefined : pole, draw.fittedHands) : undefined;
     const knuckles = taller ? joint(sign * .091, -.083, .058) : joint(sign * .055, -.095, .071);
     if (sleeping && night) {
       sleeping.guide(sign, s, h, e, w, tip, k, f, toe, thigh.distanceTo(knee), knee.distanceTo(heel), knuckles.length());
@@ -315,7 +315,7 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
     if (sample?.elbows) pole.copy(sample.elbows[i]);
     const wBefore = w.clone();
     e.copy(heldTool && (sample?.wrists || heldTool.fitted) ? sampleElbow(s, w, l1, wrist.clone().sub(elbow), pole, heldTool.turn,
-      !sample?.wrists || sample.wrists[i].held?.weight === 1, sample?.wrists?.[i].held?.weight ?? heldTool.weight) : solveArm(s, w, l1, l2, pole));
+      !sample?.wrists || sample.wrists[i].held?.weight === 1, drop !== undefined ? heldTool.weight ** 4 : sample?.wrists?.[i].held?.weight ?? heldTool.weight) : solveArm(s, w, l1, l2, pole));
     if (sleeping && e.y < .074 * ratio) e.copy(solveArm(s, w, l1, l2, yAxis));
     tip.add(w).sub(wBefore);
     const soft = (sleeping?.relax(sign, e, w, tip) ?? 0) * 1.3; // these fingers bend at their own joints, nearer to the tips: the same touch needs a little more
@@ -345,8 +345,8 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
       fingers.premultiply(new Quaternion().setFromAxisAngle(axis, twist));
       lower.premultiply(new Quaternion().setFromAxisAngle(posedLower.clone().normalize(), twist * .6));
     }
-    if (heldTool) turnWithGrip(heldTool, fingers, posedHand, lower, bindLower, posedLower);
-    else if (tool && draw.fittedHands) limitWrist(fingers, bindLower.clone().normalize().applyQuaternion(fingers), posedLower);
+    if (heldTool) turnWithGrip(heldTool, fingers, posedHand, lower, bindLower, posedLower, drop);
+    else if ((tool && draw.fittedHands) || drop !== undefined) limitWrist(fingers, bindLower.clone().normalize().applyQuaternion(fingers), posedLower);
     put(dst, a, a, girdle, collar, place(collar, bind.waist, chest, waist));
     put(dst, a + 1, a + 1, upper, shoulder, s);
     put(dst, a + 2, a + 3, lower, elbow, e);
