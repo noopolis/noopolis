@@ -3,8 +3,7 @@ import { DataTexture, NearestFilter, Quaternion, RGBAIntegerFormat, ShortType, V
 import { loadResidentBody, type NearResident } from "./library/index.ts";
 import type { ResidentMetrics } from "./library/near.ts";
 import type { HomeResident } from "./library/split.ts";
-import { armTwist } from "./flat-twist.ts";
-import { residentClothes } from "./flat-body.ts";
+import { armTwist, residentClothes, updateHands } from "./flat-body.ts";
 import { clothes, fittedRims, giveWay, nightStyle, Spectacles } from "./flat-apparel.ts";
 import { primeRoom } from "./flat-fade.ts";
 import { mattressTop } from "./flat-furniture.ts";
@@ -204,8 +203,8 @@ class Resident {
     const wash = seconds % 18;
     this.foam.value = draw.targets?.palms ? smooth(3, 4, wash) - smooth(8.7, 10, wash) : 0;
     if (draw.sleep?.night) draw.outline = this.outline ??= pillowOutline(this.body!.rows.mesh, this.dressed ? this.build.tall : undefined);
-    this.size = scale * poseResident(this.data, draw, this.build.tall, metrics, home?.choice.size);
-    if (this.dressed) this.twist.update(this.data);
+    this.size = scale * poseResident(this.data, this.dressed ? { ...draw, fittedHands: true } : draw, this.build.tall, metrics, home?.choice.size);
+    if (this.dressed) { this.twist.update(this.data); updateHands(this.body!, this.data, at, this.size); }
     const ankle = metrics?.ankleX ?? (this.build.tall ? .195 : .168);
     // Take the centre of each sole through the same packed ankle pose as the mesh.
     for (let i = 0; i < 2; i++) {

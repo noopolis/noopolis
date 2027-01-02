@@ -117,7 +117,7 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
         palmArea=(j.x>=10 && j.x<30) || (j.x>=34 && j.x<54) ? foam : 0.;
         garment=vec4(p,j.x>=59 || (j.x==0 && p.y<${hipY}) ? 1. : 0.);
         ${own ? `// Soft cloth lies a little flatter under the duvet, but not at the wrists and the bare neck.
-        if(inBed>.5) p-=unfold(normal.xy)*.008*(1.-smoothstep(.36,.42,abs(p.x)))*max(smoothstep(.08,.13,abs(p.x)),1.-smoothstep(1.12,1.2,p.y));` : ""}
+        if(inBed>.5 && normal.z>-.9) p-=unfold(normal.xy)*.008*(1.-smoothstep(.36,.42,abs(p.x)))*max(smoothstep(.08,.13,abs(p.x)),1.-smoothstep(1.12,1.2,p.y));` : ""}
         ${shut && face ? nightVertex(face) : ""}
         ${hatVert}
         ${sockCond}

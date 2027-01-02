@@ -2,6 +2,7 @@
 // pictures of their own, without a head. It wears a real head (heads/); without one the whole body of the library stands in.
 import { LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace, Texture } from "three";
 import type { IUniform, RawShaderMaterial } from "three";
+import { handShapes } from "./flat-hand-shapes.ts";
 import { armShader } from "./flat-twist.ts";
 import { loadHeadFile } from "#real-heads";
 import type { NearResident } from "./library/index.ts";
@@ -14,12 +15,13 @@ export function swapped(shader: string, part: string, by: string): string {
 
 /** The picture is already linear, the three zones (skin, upper, lower) are one map, and folds lie on a square. `cavity`: how open a place is. */
 export function tailored(material: Pick<RawShaderMaterial, "vertexShader" | "fragmentShader">): void {
-  material.vertexShader = swapped(swapped(material.vertexShader, "void main(){", "out float cavity;\nvoid main(){"), "nearBody(p,j,P,N);", "nearBody(p,j,P,N); cavity=normal.w;");
+  material.vertexShader = swapped(swapped(material.vertexShader, "void main(){", "uniform sampler2D picture; out float cavity;\nvoid main(){"), "nearBody(p,j,P,N);", "nearBody(p,j,P,N); cavity=normal.w; if(normal.z<-.9) vPaint=vec4(textureLod(picture,uv,0.).rgb,1.);");
   const posed = "void posed(int j,vec3 p,vec3 n,out vec3 P,out vec3 N){";
   material.vertexShader = swapped(material.vertexShader, posed, `${armShader}\n${posed} unwind(j,p,n);`);
   let own = swapped(material.fragmentShader, "void main(){", "in float cavity;\nvoid main(){");
   own = swapped(own, "c=toLinear(clothColour(s.rgb,max(w.y,w.z)*(1.-skin)));", "c=s.rgb*mix(vec3(.26,.22,.2),vec3(1.),cavity*cavity);");
   own = swapped(own, "skin=clamp(s.a*2.-1.,0.,1.); w=texture(zones,vUv).rgb;", "vec3 z=texture(zones,vUv).rgb; skin=z.r; w=vec3(0.,z.gb);");
+  own = swapped(own, "if(vKind==0){", "if(vPaint.a>.5){skin=1.; w=vec3(1.,0.,0.);c=vPaint.rgb*mix(vec3(.26,.22,.2),vec3(1.),cavity*cavity);}else if(vKind==0){");
   material.fragmentShader = own.replaceAll("vec2(1856.,1024.)", "vec2(1.)");
 }
 
@@ -39,5 +41,9 @@ export async function residentClothes(file: string, uniforms: Record<string, IUn
   if (!bytes) return;
   const data = await readNear(bytes), body = nearResident(data, uniforms, { open: (part) => open(part, part === data.picture), dispose() {} });
   for (const material of body.rows.mesh.material as RawShaderMaterial[]) tailored(material);
+  await handShapes(body, bytes, file === "jumper-beige", uniforms.viewEye);
   return body;
 }
+
+export { armTwist } from "./flat-twist.ts";
+export { updateHands } from "./flat-hand-shapes.ts";

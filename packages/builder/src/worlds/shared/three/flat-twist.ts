@@ -1,3 +1,5 @@
+import { handData } from "./flat-hand-data.ts";
+
 // The two home bodies have a single weighted forearm per side. Unwind its axial
 // rotation near the elbow, leaving the wrist and the hand palette untouched.
 export const forearms = {
@@ -6,7 +8,10 @@ export const forearms = {
 } as const;
 
 export function armTwist(tall: boolean) {
-  const { elbow, wrist } = tall ? forearms.tall : forearms.small;
+  const { elbow } = tall ? forearms.tall : forearms.small;
+  // The sleeve ends at the fitted cuff. The legacy wrist remains in use for other bodies.
+  const [x, y, z] = handData(tall).wrist;
+  const wrist = [-x, y, z] as const;
   const dx = wrist[0] - elbow[0], dy = wrist[1] - elbow[1], dz = wrist[2] - elbow[2];
   const length = Math.hypot(dx, dy, dz);
   // Project inverse(upper) * lower on the bind axis. Both quaternion scales
