@@ -67,6 +67,7 @@ export function linenFrame({ at, cover, heading, scale }: PlacedBed) {
 }
 
 export interface OpenFlat {
+  books?: ReadonlyMap<string, { at: readonly number[]; turn: readonly number[]; side: number }>;
   meals?: ReadonlyMap<string, { elapsed: number; duration: number }>;
   night?: { minute: number; seed: string; partners: ReadonlyMap<string, string> };
   floor?: Partial<Pick<import("./city-floors.ts").WorldFloor, "frame" | "ceiling" | "partitions" | "passages">> | undefined;

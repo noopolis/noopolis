@@ -2,7 +2,7 @@ import { restingCup } from "./flat-sip.ts";
 import { dinnerFork } from "./flat-fork.ts";
 import { type Box3, Euler, type Object3D, Matrix4, Vector3, type Mesh, type RawShaderMaterial } from "three";
 import { smooth } from "../../core/index.ts";
-import type { RestTag, SeatSurfaces, Triple } from "../layout/index.ts";
+import type { RestTag, Triple } from "../layout/index.ts";
 import type { TrafficItem } from "./scene-input.ts";
 import type { HandProp, PropFrame } from "./flat-fingers.ts";
 import type { Lounge } from "./flat-sit.ts";
@@ -34,15 +34,15 @@ const onTable = {
   lamp: { x: 0, y: .75, z: .36, tilt: 0, width: .057, lift: .16, reach: -.025 },
 };
 
-// Stand and facing are in the seat frame, +X forward and +Z right.
-// Rotate the book around the reader, then take it along as the hips move.
-export function bookFrame(book: PropFrame, surfaces: SeatSurfaces, metre: number, tall: boolean): PropFrame {
-  const { stand, facing, settled = 1 } = surfaces;
-  if (!stand || !facing || settled === 1) return book;
-  const up = 1 - smooth(.02, .98, settled);
-  const yaw = -Math.atan2(facing[2], facing[0]) * up;
-  return { ...book, yaw, x: stand[2] * up / metre - Math.sin(yaw) * book.z,
-    y: book.y + (tall ? .27 : .24) * up, z: stand[0] * up / metre + Math.cos(yaw) * book.z };
+// The outside hand keeps the book while the other returns to the lap.
+// A reader picks it up and puts it down along the same path.
+export function bookFrame(book: PropFrame, side: number, seconds: number): PropFrame {
+  const away = 1 - smooth(.45, 1.95, seconds);
+  const outside = smooth(.08, .45, seconds), inside = smooth(1.95, 2.45, seconds);
+  return { ...book, x: side * .35 * Math.sin(away * Math.PI / 2),
+    y: book.y + (.577 - book.y) * away + .078 * Math.sin(Math.PI * away),
+    z: book.z + (.036 - book.z) * away, tilt: book.tilt * (1 - away), yaw: -side * away * 2.25,
+    bookGrip: side > 0 ? [inside, outside] : [outside, inside] };
 }
 
 export function propFrame(prop: HandProp, seconds: number, seat: number, lounge?: Lounge): PropFrame {
@@ -123,7 +123,7 @@ export function makeProp(prop: HandProp): Pieces {
 }
 
 /** From metres around a person (+x to the right hand, y from the floor, +z forward) to the world. */
-export function bodyFrame(item: TrafficItem, unit: number, floor: number): Matrix4 {
+export function bodyFrame(item: Pick<TrafficItem, "at" | "turn">, unit: number, floor: number): Matrix4 {
   const [c, s] = item.turn;
   return new Matrix4().set(-s!, 0, c!, item.at[0]!, 0, 1, 0, floor, c!, 0, s!, item.at[2]!, 0, 0, 0, 1).scale(new Vector3(unit, unit, unit));
 }
@@ -132,7 +132,7 @@ export function bodyFrame(item: TrafficItem, unit: number, floor: number): Matri
 export const propMatrix = ({ x, y, z, tilt, yaw = 0, roll = 0 }: PropFrame): Matrix4 =>
   new Matrix4().makeRotationFromEuler(new Euler(tilt, -yaw, roll, "YXZ")).setPosition(x, y, z);
 
-export function placeProp(mesh: Mesh, item: TrafficItem, unit: number, floor: number, frame: PropFrame): void {
+export function placeProp(mesh: Mesh, item: TrafficItem | Pick<TrafficItem, "at" | "turn">, unit: number, floor: number, frame: PropFrame): void {
   mesh.matrixWorld.copy(bodyFrame(item, unit, floor)).multiply(propMatrix(frame));
 }
 
@@ -157,6 +157,24 @@ const mirror = new Vector3(-1, 1, 1);
 
 const bounds = new WeakMap<Object3D, Box3>();
 export const propBounds = (object: Object3D) => bounds.get(object);
+
+// Measure the bedding under the cover of an open book. A wash or a sleeper
+// can change the support while the book stays in the same corner.
+export function bookSupport(book: Mesh, pad: Mesh, sheet?: Mesh): number {
+  const local = book.matrixWorld.clone().invert(), p = new Vector3();
+  let top = -Infinity;
+  for (const cloth of [pad, sheet]) {
+    if (!cloth) continue;
+    const points = cloth.geometry.getAttribute("position");
+    const transform = local.clone().multiply(cloth.matrixWorld);
+    for (let i = 0; i < points.count; i++) {
+      p.fromBufferAttribute(points, i).applyMatrix4(transform);
+      if (Math.abs(p.x) < .133 && Math.abs(p.z) < .096) top = Math.max(top, p.y);
+    }
+  }
+  const m = book.matrixWorld.elements;
+  return m[13]! + (Number.isFinite(top) ? (top + .019) * m[5]! : 0);
+}
 
 export class HeldProps {
   private meshes = new Map<HandProp, Mesh>();

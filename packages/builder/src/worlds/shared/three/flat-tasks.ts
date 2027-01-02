@@ -42,6 +42,7 @@ export function mealTarget(table: PlacedFixture, item: TrafficItem, unit: number
 interface Work { fixture: PlacedFixture; hands: ReturnType<typeof washing>; wearing?: TrafficItem }
 export class FlatTasks {
   readonly servings = new Map<number, Serving>();
+  readonly parkedBooks = new Map<string, Mesh>();
   private readonly tableProps = new Map<string, HeldProps>();
   private readonly onTable = new Map<string, (material: RawShaderMaterial) => Mesh>();
   readonly tending = new Map<string, TrafficItem>();
@@ -49,12 +50,13 @@ export class FlatTasks {
   private readonly working = new Map<string, Work>();
   private readonly tools = new Map<PlacedFixture, Tools>();
 
-  private place(id: string, prop: "cup" | "phone" | "fork", frame: PropFrame, item: TrafficItem, unit: number, floor: number) {
+  private place(id: string, prop: "cup" | "phone" | "fork" | "book", frame: PropFrame, item: Pick<TrafficItem, "at" | "turn">, unit: number, floor: number) {
     this.onTable.set(id + "/" + prop, material => {
       let props = this.tableProps.get(id);
       if (!props) this.tableProps.set(id, props = new HeldProps());
       const mesh = props.get(prop, material);
       placeProp(mesh, item, unit, floor, frame);
+      if (prop === "book") this.parkedBooks.set(id, mesh);
       return mesh;
     });
   }
@@ -64,6 +66,7 @@ export class FlatTasks {
     this.servings.clear();
     if (flat.meals) for (const side of [-1, 1]) this.servings.set(side, { removed: flat.meals.size ? 0 : portions });
     this.onTable.clear();
+    this.parkedBooks.clear();
     this.working.clear();
     this.tending.clear();
     const peopled = !!(flat.lockdown || flat.residents);
@@ -125,6 +128,9 @@ export class FlatTasks {
     if (!peopled || !keeper) return items;
     const unit = roomMetre(flat);
     const floor = keeper.at[1] - keeper.cover.height, screen = screenSight(flat.fixtures), playing = traffic.some(t => t.body?.rest?.act === "game");
+    for (const [id, seat] of flat.books ?? []) {
+      this.place(id, "book", bookFrame(propFrame("book", 0, mattressTop), seat.side, 0), seat, unit, floor);
+    }
     return items.map(item => {
       const draw = item.character;
       if (!((item.roomLight ?? 0) & 4)) return item;
@@ -137,7 +143,13 @@ export class FlatTasks {
       }
       const rest = body?.rest, action = flat.lockdown ? handAction(rest?.act, rest?.kind) : undefined, work = this.working.get(draw.id);
       const lounge = flat.lockdown && draw.surfaces && rest?.kind === "sofa" ? loungeOf(rest, unit) : undefined;
-      const prop = lounge?.away === undefined ? action?.prop : "controller", hold = prop === "phone" && action?.hold;
+      const seat = action?.prop === "book" && flat.books?.get(draw.id);
+      const sit = body?.sit, clockBook = sit?.reading;
+      const reading = sit?.rising || (sit && sit.settled < 1) ? 0
+        : clockBook ? Math.min(clockBook.elapsed, clockBook.remaining) : Infinity;
+      const prop = seat && reading <= 0 ? undefined : lounge?.away === undefined ? action?.prop : "controller";
+      if (seat && prop) this.onTable.delete(draw.id + "/book");
+      const hold = prop === "phone" && action?.hold;
       const home = roster?.get(draw.id), tall = tallResident(draw.character, home);
       const size = home?.choice.size ?? (tall ? 1.01 : 1);
       const table = prop === "fork" && flat.fixtures.find(f => f.name === "dining-table");
@@ -149,7 +161,7 @@ export class FlatTasks {
       const bare = rest?.kind === "table" && rest.act === "sit" && flat.fixtures.find(f => f.name === "dining-table");
       if (bare && flat.meals) this.servings.set(placeSide(bare, item), { removed: portions });
       if (table && bite) this.servings.set(placeSide(table, item), { removed: bite.removed });
-      const frame = prop === "book" && draw.surfaces ? bookFrame(propFrame("book", seconds, mattressTop), draw.surfaces, unit / item.scale, tall)
+      const frame = prop === "book" && seat ? bookFrame(propFrame("book", seconds, mattressTop), seat.side, reading)
         : hold ? phoneFrame(tall, seconds, hold,
         rest?.kind === "stand" ? undefined : .42, lounge) : undefined;
       const sees = !flat.lockdown ? undefined : work ? workSight(work.fixture, work.hands) : rest?.act === "game" || !prop && playing && rest?.kind === "sofa" ? screen
@@ -249,6 +261,7 @@ export class FlatTasks {
     for (const props of this.tableProps.values()) props.dispose();
     this.tableProps.clear();
     this.onTable.clear();
+    this.parkedBooks.clear();
     for (const tools of this.tools.values()) tools.dispose(); this.tools.clear();
     this.tending.clear(); this.working.clear(); }
 }

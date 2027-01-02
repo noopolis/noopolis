@@ -172,6 +172,11 @@ function writePose(dst: Int16Array, draw: ResidentDraw, taller: boolean, metrics
   const grip = (i: 0 | 1) => point(targets.arms[i].end).lerp(point(targets.arms[i].tip), 1 / 1.37);
   const bending = working && draw.grip === undefined && Math.max(grip(0).y, grip(1).y) < .84;
   if (draw.prop === "phone" && draw.frame && (targets.kind !== "seated" || draw.frame.hold === "calling")) phonePosture(draw.frame, hips, root, pelvis, chest, head, targets.kind === "seated");
+  if (prop?.bookGrip) {
+    const lean = prop.x * (taller ? .72 : .96) * Math.max(...prop.bookGrip);
+    chest.premultiply(new Quaternion().setFromAxisAngle(joint(0, 0, 1), lean));
+    head.premultiply(new Quaternion().setFromAxisAngle(joint(0, 0, 1), lean * .6));
+  }
   if (working) {
     const centre = grip(0).lerp(grip(1), .5);
     const yaw = Math.atan2(centre.x, centre.z) * .5;
@@ -249,7 +254,7 @@ function writePose(dst: Int16Array, draw: ResidentDraw, taller: boolean, metrics
     const toe = point(leg.tip);
     if (draw.sleep) {
       bedTargets(draw.sleep, !!draw.metre, taller, e, w, tip, k, f, toe);
-    } else if (prop && !prop.hold && (draw.prop !== "fork" || i) && (sit || !leaving)) {
+    } else if (prop && !prop.hold && !prop.bookGrip && (draw.prop !== "fork" || i) && (sit || !leaving)) {
       const hold = handOn(draw.prop!, prop, draw.time, sign, metre / scale, floor);
       w.copy(hold.wrist);
       tip.copy(hold.tip);
@@ -302,7 +307,7 @@ function writePose(dst: Int16Array, draw: ResidentDraw, taller: boolean, metrics
     const heldTool = target ? followWrist(target, w, floor, taller, draw.fittedHands)
       : tool && tool.weight ? holdTool(tool, taller, grip(i), w, pole, s, draw.fittedHands, scale)
       : prop && draw.prop && !draw.sleep && (holding || draw.fittedHands) ? holdProp(draw.prop, prop, !i, taller,
-        metre / scale, floor, draw.prop === "book" ? 1 : 1 - leaving, w, gaming || (lap && prop.hold === "reading") ? undefined : pole, draw.fittedHands) : undefined;
+        metre / scale, floor, prop.bookGrip?.[i] ?? (1 - leaving), w, gaming || (lap && prop.hold === "reading") ? undefined : pole, draw.fittedHands) : undefined;
     const knuckles = taller ? joint(sign * .091, -.083, .058) : joint(sign * .055, -.095, .071);
     if (sleeping && night) {
       sleeping.guide(sign, s, h, e, w, tip, k, f, toe, thigh.distanceTo(knee), knee.distanceTo(heel), knuckles.length());
