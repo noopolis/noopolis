@@ -9,7 +9,7 @@ import { LatheGeometry } from "three/src/geometries/LatheGeometry.js";
 import { TubeGeometry } from "three/src/geometries/TubeGeometry.js";
 import { CatmullRomCurve3 } from "three/src/extras/curves/CatmullRomCurve3.js";
 import type { PlacedFixture } from "../layout/index.ts";
-import { rotation, worktop, type Placement, type Utensil } from "./flat-hands.ts";
+import { carrotHeight, carrotRadius, rotation, worktop, type Placement, type Utensil } from "./flat-hands.ts";
 
 const china = 0xf3eddd, steel = 0xb8c6ce, iron = 0x383c3b, olive = 0x6a7645;
 const night = 0x233541, blue = 0x598697;
@@ -111,8 +111,8 @@ export function utensil(name: Utensil): Pieces {
     case "board":
       p.box(0xb5804c, 0, .008, 0, .225, .016, .205);
       for (let i = 0; i < 6; i++) p.box(0xc9945d, i * .039 - .1, .016, 0, .014, .001, .2);
-      p.cylinder(0xd7592c, -.037, .034, 0, .019, .019, .111, 0, Math.PI / 2);
-      for (let i = 0; i < 4; i++) p.cylinder(0xf28441, .049 + .016 * i, .034, .01 * Math.sin(i), .017, .017, .009, 0, Math.PI / 2);
+      p.cylinder(0xf28441, -.037, carrotHeight, 0, carrotRadius, carrotRadius, .111, 0, Math.PI / 2);
+      for (let i = 0; i < 4; i++) p.cylinder(0xf28441, .049 + .016 * i, carrotHeight, .01 * Math.sin(i), carrotRadius, carrotRadius, .009, 0, Math.PI / 2);
       break;
     case "pan":
       p.cylinder(iron, 0, .025, 0, .122, .103, .05);

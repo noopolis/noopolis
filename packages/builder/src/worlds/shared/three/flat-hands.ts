@@ -6,6 +6,9 @@ import { smooth } from "../../core/index.ts";
 import { restPose, rigTargets, skinMatrices, solvePose, type BodyPose, type PlacedFixture, type RestTag, type Triple } from "../layout/index.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
+// In cooker units, this gives a 34 mm diameter on the cutting board.
+export const carrotRadius = .012, carrotHeight = .017 + carrotRadius;
+
 export type Utensil = "knife" | "pan" | "spoon" | "board" | "plate" | "sponge" | "dish" | "soap" | "pump" | "towel" | "serving";
 export interface Placement { name: Utensil; at: Triple; tilt?: number; roll?: number; yaw?: number }
 interface Hands {
@@ -45,7 +48,7 @@ export function cooking(seconds: number, taller = true): Hands {
     pan.at[2] + .046 - (taller ? .046 : .019) * upright + radius * Math.cos(t * 3.6) + .0019 * lift] };
   const tools: Placement[] = [{ name: "board", at: board }, { name: "plate", at: plate }, pan, knife, spoon];
   if (t >= 21 && t < 27) tools.push({ name: "serving", at: [-.36, .016, .14] });
-  const carrot: Triple = [board[0] - .037, board[1] + .034, board[2]];
+  const carrot: Triple = [board[0] - .037, board[1] + carrotHeight, board[2]];
   const right: Triple = change === 1 ? [...spoon.at] : move(knife.at, spoon.at, change), left = move(carrot, handle, change);
   const arc = change === 1 ? 0 : .11 * Math.sin(change * Math.PI);
   right[1] += arc; left[1] += arc;
@@ -55,7 +58,7 @@ export function cooking(seconds: number, taller = true): Hands {
   const tool = change < .5 ? knife : spoon;
   const other = { name: change < .5 ? "knife" : "spoon", turn: rotation(tool), weight: smooth(.24, .5, Math.abs(.5 - change)) } as const;
   const at: Triple = taller
-    ? [-.6004 + .3334 * change - .135 * lift, 0, .5703 - .0453 * change + .049 * lift]
+    ? [-.62 + .353 * change - .135 * lift, 0, .574 - .049 * change + .049 * lift]
     : [-.622 + .407 * change - .091 * lift, 0, .58 - .042 * change + .041 * lift];
   return { act: change < .5 ? "cut" : pour > .45 ? "serve" : lift > .06 ? "lift" : "stir",
     at, left, right, tools, holds: [support, other] };
