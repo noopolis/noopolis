@@ -2,7 +2,9 @@ import { readFile } from "node:fs/promises";
 import { Euler, Quaternion, Vector3 } from "three";
 import { expect, test } from "vitest";
 import { restSkeleton } from "../layout/index.ts";
-import { portionAt } from "./flat-bites.ts";
+import { mealTarget } from "./flat-tasks.ts";
+import { cityMesh } from "./city-mesh.ts";
+import { portionAt, portions } from "./flat-bites.ts";
 import { decodeDining, diningPose } from "./flat-dining.ts";
 import { seatedWork } from "./flat-meal.ts";
 import { gripMesh } from "./flat-grip-test-support.ts";
@@ -17,9 +19,9 @@ const rest = restSkeleton("seated", measures);
 for (const tall of [false, true]) {
   const id = tall ? "julian" : "mara", size = tall ? 1.01 : 1;
   const clip = await decodeDining(await readFile(new URL("./dining-" + id + ".bin", import.meta.url)));
-  function pose(t: number) {
+  function pose(t: number, food?: Vector3, phase = 5) {
     const sample = diningPose(clip, 150, tall).sample;
-    const fork = seatedWork(sample, tall, "fork", 5, undefined, 1, size);
+    const fork = seatedWork(sample, tall, "fork", phase, food, 1, size);
     const cup = t < 0 || t > 10 ? restingCup(t > 10) : sip(sample, tall, size, t, fork);
     const draw: ResidentDraw = { id, character: "", measures, rest, legs: .385, metre: 1, time: t,
       blink: false, talk: 0, surfaces: { floor: 0, seat: .45, top: .75 }, fittedHands: true, fittedSeat: true,
@@ -84,6 +86,34 @@ for (const tall of [false, true]) {
     expect(bend).toBeLessThan(44);
     expect(flex).toBeLessThan(146);
     expect(delta).toBeLessThan(.04);
+  });
+
+  test.each([false, true])(id + " clears the standing cup with the fork hand, phone=%s", async phone => {
+    const skin = await gripMesh(tall, phone);
+    const unit = 5 / 12, plan = .58743, side = tall ? -1 : 1;
+    const target = (piece: number) => mealTarget({
+      name: "dining-table", at: [0, 0, 0], heading: Math.PI / 2, scale: [.6 * plan, .63 / .76 * plan, plan],
+    }, { at: [side * .6 * plan, 0, 0], turn: [-side, 0], scale: unit, mesh: cityMesh(), step: 0, ink: [] }, unit, 0, piece);
+    let gap = Infinity;
+    const check = (p: ReturnType<typeof pose>) => {
+      const { places, bones } = skinned(skin(p.data), p);
+      // The handle faces the diner. The wall is the nearest part on the fork side.
+      for (let i = 0; i < bones.length; i++) {
+        if (bones[i]! < 34 || bones[i]! > 53 || places[i * 3 + 1]! * size > p.cup.y + .058) continue;
+        gap = Math.min(gap, p.cup.x - .04 + places[i * 3]! * size);
+      }
+    };
+    const next = tall ? 5 : 3;
+    for (let piece = 0; piece < portions; piece++) {
+      for (const phase of [0, .92, 1.65]) check(pose(piece < next ? -1 : 11, target(piece), phase));
+    }
+    for (let i = 0; i <= 12; i++) {
+      check(pose(i / 12, target(next)));
+      check(pose(10 - i / 12, target(next)));
+    }
+    expect(gap).toBeGreaterThan(.01);
+    expect(pose(2).cup.x).toBeCloseTo(restingCup(false).x, 5);
+    expect(pose(8).cup.x).toBeCloseTo(restingCup(true).x, 5);
   });
 
   test.each([false, true])(id + " touches the cup at the palm and every finger, phone=%s", async phone => {

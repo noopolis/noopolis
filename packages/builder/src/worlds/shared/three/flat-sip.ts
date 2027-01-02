@@ -6,8 +6,10 @@ import { handContact } from "./flat-hand-data.ts";
 import { julian, mara } from "./flat-sip-data.ts";
 
 export const restingFork = { x: .011, y: .778, z: .536, roll: Math.PI, yaw: 1.54, tilt: .012, width: 0, lift: 0, reach: 0 };
+// Keep the cup clear of the full sweep of the fork hand, including the outer bites.
+const cupOffset = .114;
 export function restingCup(after: boolean): PropFrame {
-  return { x: .226, y: .7975, z: .425, tilt: 0, yaw: after ? -1.4143 : -1.158, width: 0, lift: 0, reach: 0 };
+  return { x: .226 + cupOffset, y: .7975, z: .425, tilt: 0, yaw: after ? -1.4143 : -1.158, width: 0, lift: 0, reach: 0 };
 }
 
 // One second to put down the fork, one to reach, six to drink. Reverse the handoff on return.
@@ -21,6 +23,7 @@ export function sip(sample: BodySample, tall: boolean, size: number, time: numbe
   const turn = (j: number) => new Quaternion().fromArray(a, j).normalize().slerp(new Quaternion().fromArray(b, j).normalize(), f);
   const vector = (j: number) => new Vector3().fromArray(a, j).lerp(new Vector3().fromArray(b, j), f).divideScalar(10000);
   const cupTurn = turn(16), cup = vector(23);
+  cup.x -= cupOffset * (1 - smooth(2.4, 3, edge));
   const angle = new Euler().setFromQuaternion(cupTurn, "YXZ");
   const wrist = sample.wrists![1], utensil = wrist.held!;
   const rest = restingFork;
@@ -43,7 +46,7 @@ export function sip(sample: BodySample, tall: boolean, size: number, time: numbe
     const rotation = (held: typeof utensil) => held.rotation.clone().multiply(new Quaternion().fromArray(held.grip.rotation));
     const drink = { key: "wall", rotation: cupTurn, centre, grip, weight: 1 };
     wrist.position.copy(at(utensil)).lerp(at(drink), reach);
-    wrist.position.y += .12 * Math.sin(Math.PI * reach);
+    wrist.position.y += .10 * Math.sin(Math.PI * reach);
     wrist.rotation.copy(rotation(utensil)).slerp(rotation(drink), reach);
     wrist.held = reach < .5 ? utensil : drink;
     wrist.held.weight = 1 - smooth(0, .35, reach) + smooth(.65, 1, reach);
