@@ -149,16 +149,14 @@ function* turned(floor: WorldFloor, frame: PlaceFrame): WorkSteps<WorldFloor> {
 }
 
 // The same floor in steps, a room a step: a view opens a big floor (a hall of eighty studios) over a few frames.
-export function* floorInWorldInSteps(place: CutawayPlace, index: number): WorkSteps<FullWorldFloor> {
-  const floor = yield* floorInPlanInSteps(place, index, undefined), world = floor.frame ? yield* turned(floor, floor.frame) : floor;
+export function* floorInWorldInSteps(place: CutawayPlace, index: number, lit = true): WorkSteps<FullWorldFloor> {
+  const floor = yield* floorInPlanInSteps(place, index, undefined, lit), world = floor.frame ? yield* turned(floor, floor.frame) : floor;
   return { ...world, robotBodies: world.robotBodies ?? [] };
 }
 
-/** A floor's faces in the world without a home room's baked light, for what reads only where they stand (the solids a
- *  street camera's sight runs into): the bake is most of a big floor's cost. */
-export function floorFacesInWorld(place: CutawayPlace, index: number): readonly MeshFace[] {
-  const { faces, frame } = finishSteps(floorInPlanInSteps(place, index, undefined, false));
-  return frame ? faces.map((face) => ({ ...face, points: face.points.map((p) => toWorld(frame, p)) })) : faces;
+/** Sight tests need the cutaway's partitions and furniture, without the cost of baking room light. */
+export function unlitFloorInWorld(place: CutawayPlace, index: number): WorldFloor {
+  return finishSteps(floorInWorldInSteps(place, index, false));
 }
 
 export function floorInWorld(place: CutawayPlace, index: number): FullWorldFloor;

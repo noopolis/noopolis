@@ -2,17 +2,31 @@
 // is in (a counter, a cupboard, a table) and the furniture of a stop (its shelter, sign, poles and catenary masts). The
 // solids are the drawn faces themselves, so a thin glass panel hides as much as it does on screen. Plain geometry over
 // faces (street-shot.ts asks it through `ShotWorld.blocks`).
-import type { MeshFace } from "../../../shared/layout/index.ts";
+import { metres, type MeshFace, type WorldFloor } from "../../../shared/layout/index.ts";
 import type { Vec3 } from "./street-shot.ts";
 
 /** The triangles near a point, and whether a line of sight runs into one of them. */
-export interface ShotSolids { readonly count: number; blocks(from: Vec3, to: Vec3): boolean }
+export interface ShotSolids { readonly count: number; home?: WorldFloor; separates?(from: Vec3, to: Vec3): boolean; blocks(from: Vec3, to: Vec3): boolean }
 
 const EPS = 1e-7;
 
 /** The faces within `radius` of `centre` (on the ground plan) as solids an eye's sight may run into. Faces drawn as a
  *  body's figure are people, not furniture, and the floor or ground under everyone (`below`) never hides anyone. */
-export function shotSolids(faces: Iterable<MeshFace>, centre: Vec3, radius: number, below = -Infinity): ShotSolids {
+export function shotSolids(faces: Iterable<MeshFace>, centre: Vec3, radius: number, below = -Infinity, home?: WorldFloor): ShotSolids {
+  const furniture = triangles(faces, centre, radius, below);
+  if (!home) return furniture;
+  // The cutaway stops at the low wall. The furnished flat continues each partition up to
+  // the ceiling, with a jamb at either end. Keep these even when furniture fills the view.
+  const panels = home.partitions.map(([a, b]) => {
+    const dx = b[0] - a[0], dz = b[2] - a[2], k = metres(.1) * home.sy / (Math.hypot(dx, dz) || 1);
+    const left = [a[0] - k * dx, home.base, a[2] - k * dz], right = [b[0] + k * dx, home.base, b[2] + k * dz];
+    return { points: [left, right, [right[0]!, home.ceiling, right[2]!], [left[0]!, home.ceiling, left[2]!]] };
+  });
+  const walls = triangles(panels, centre, Infinity, below);
+  return { ...furniture, home, separates: walls.blocks };
+}
+
+function triangles(faces: Iterable<Pick<MeshFace, "points" | "figure">>, centre: Vec3, radius: number, below: number): ShotSolids {
   const tris: number[] = [];
   for (const face of faces) {
     const pts = face.points;

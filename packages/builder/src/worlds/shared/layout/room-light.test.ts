@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Person } from "@noopolis/model";
 import { floorPlan } from "./city-layout.ts";
-import { floorFacesInWorld, floorInWorld } from "./city-floors.ts";
+import { unlitFloorInWorld, floorInWorld } from "./city-floors.ts";
 import { citySurfaceIndex } from "./city-surfaces.ts";
 import { footprintFloor, footprintFloorInSteps } from "./footprint-floor.ts";
 import { finishSteps } from "../../core/index.ts";
@@ -40,7 +40,7 @@ test("a floor read only for where people stand skips the bake and stands them at
 });
 
 test("a floor's faces read for where they stand come into the world unlit, standing where the drawn floor does", () => {
-  const { place } = home(), drawn = floorInWorld(place, 0).faces, plain = floorFacesInWorld(place, 0);
+  const { place } = home(), drawn = floorInWorld(place, 0).faces, plain = unlitFloorInWorld(place, 0).faces;
   assert.ok(!plain.some((face) => face.shade), "no light baked");
   const bounds = [-1, 10, -1, 17], lit = citySurfaceIndex(bounds, drawn), read = citySurfaceIndex(bounds, plain);
   for (let x = .25; x < 9; x += .5) for (let z = .25; z < 16; z += .5)

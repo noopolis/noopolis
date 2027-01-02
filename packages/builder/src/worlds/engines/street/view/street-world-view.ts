@@ -40,8 +40,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const art = dressedArchitecture(project, dressing.artSet) ?? (dressing.artSet !== "modern" && dressing.artSet !== "roman" ? dressing.artSet : undefined);
   const build = drawnStreetModel(skin, dressing, art);
   if (!build) throw new Error("No street scene for " + skin);
-  const furniture = streetFurniture(skin, art);
-  const ready = layoutReady || furniture ? Promise.all([layoutReady, furniture]) : undefined;
+  const furniture = streetFurniture(skin, art), ready = layoutReady || furniture ? Promise.all([layoutReady, furniture]) : undefined;
   const space = required(canvas.parentElement, "map space"), pane = required(space.parentElement, "pane"), stage = required(pane.parentElement, "stage");
   const { city, navigation, playback, painter, cut, visits, framePeople, roofs, releaseCity } =
     yield* prepareStreetOpening(canvas, space, build.inSteps(project), project, ui, ready);
@@ -68,7 +67,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const live = streetPlaybackView(canvas, city, project, playback, painter, toolbar, ui, draw, inspectDriver);
   const follow = streetFollow(pane, finderButton, project, ui, { trackingPose }, { signal, dressing, cancel: flight.cancel, draw, inspect: inspectDriver,
     begin: () => { tour?.stop(); if (!director?.steering) director?.stop(); flight.cancel(); tip.hide(); lock.release(); setScope(project.id); },
-    start: mark => shots.low || frameStreetLandmark(mark, city, space, ui, camera, flight, draw) });
+    start: mark => shots.low || (!director?.steering && shots.startHome()) || frameStreetLandmark(mark, city, space, ui, camera, flight, draw) });
   const shots = streetCameraModes({ pane, ui, city, people: project.people.map(p => p.id), building: id => buildings.get(id) ?? visits.get(id), follow,
     camera: () => camera, floor: () => overlay?.inside, interrupt: () => { halt(); flight.cancel(); tip.hide(); },
     trackingPose, agentPose, vehicles: () => live.vehicles(), drawnVehicles: () => live.drawnVehicles(), draw, chosen: () => director?.viewerShot(), touring: () => !!director?.active, signal });

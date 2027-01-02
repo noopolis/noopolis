@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { eyeCamera, robotPillowOffset } from "../../../shared/layout/index.ts";
 import { blendPose, clearView, dampPose, followPose, liftedPose, nextShot, NO_OFFSET, poseAngles, shotPose, shotSees, type ShotSubject, type ShotWorld, type Vec3 } from "./street-shot.ts";
 
 const open: ShotWorld = { open: (_x, y) => y > 0 };
@@ -148,4 +149,14 @@ test("over a card along the bottom, a shot turns down so its subject shows in th
   assert.ok(Math.abs(Math.tan(tilt) * focal - inset / 2) < 1e-6, "turned down by the angle of half the card");
   assert.ok(Math.abs(dist(lifted.look, lifted.eye) - 10) < 1e-9, "the look keeps its distance");
   assert.deepEqual(liftedPose(level, h, 0), level, "no card, no turn");
+});
+
+test("a sleeping resident's pillow stays in the middle half of a phone screen", () => {
+  const subject = { ...walker, homePosture: "sleeping", ceiling: 1.65 };
+  for (const mode of ["closeup", "street"] as const) {
+    const pose = shotPose(mode, subject, open), { yaw, tilt } = poseAngles(pose);
+    const camera = eyeCamera(pose.eye, yaw, tilt, pose.fov, 360, 676);
+    const head = camera.project([0, .22, robotPillowOffset]);
+    assert.ok(head.x > 90 && head.x < 270 && head.y > 169 && head.y < 507);
+  }
 });

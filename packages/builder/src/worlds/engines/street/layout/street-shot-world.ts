@@ -5,7 +5,7 @@ import { inFootprint, metres, roadVehicleSize, toPlan, type Point } from "../../
 import type { CityMap } from "./city-map-data.ts";
 import type { StreetBuilding } from "./street-scene.ts";
 import { cityMapFor } from "./city-map-crop.ts";
-import { clearView, type ShotWorld, type Vec3 } from "./street-shot.ts";
+import { clearView, type ShotSubject, type ShotWorld, type Vec3 } from "./street-shot.ts";
 import type { ShotSolids } from "./street-shot-solids.ts";
 
 /** A body the eye keeps out of: a disc on the ground up to a height (a tram is a row of them). */
@@ -59,9 +59,11 @@ export function roomLevels({ building, floor }: ShotRoom): { base: number; ceili
 
 /** The open space round a subject: the street between the map's buildings, or the floor of the building it is in; and the
  *  furniture there (`solids`) a line of sight may run into. */
-export function shotWorld(map: CityMap | undefined, room?: ShotRoom, obstacles: readonly ShotObstacle[] = [], solids?: ShotSolids): ShotWorld {
-  const blocks = solids?.count ? { blocks: solids.blocks } : {};
+export function shotWorld(map: CityMap | undefined, room?: ShotRoom, obstacles: readonly ShotObstacle[] = [], solids?: ShotSolids, resident?: ShotSubject): ShotWorld {
+  const blocks = { ...(solids?.count && { blocks: solids.blocks }), ...(solids?.separates && { separates: solids.separates }) };
   const blocked = (x: number, y: number, z: number): boolean => {
+    const other = resident?.partner;
+    if (other && y < other[1] + resident.height * 1.18 && Math.hypot(x - other[0], z - other[2]) < resident.height * .32) return true;
     for (const o of obstacles) if (y < o.top && Math.hypot(x - o.x, z - o.z) < o.r) return true;
     return false;
   };
@@ -76,7 +78,17 @@ export function shotWorld(map: CityMap | undefined, room?: ShotRoom, obstacles: 
       const [px, , pz] = toPlan(frame, [x, 0, z]);
       return inFootprint([px - frame.x, pz - frame.z], frame.rings);
     };
-    return { open: (x, y, z) => y > base + .05 && y < ceiling - .08 && inFloor(x, z) && !blocked(x, y, z), ...blocks };
+    // A balcony still belongs to this floor, but the camera must stay outside the facade.
+    const outside = resident && !inFloor(resident.at[0], resident.at[2]);
+    const plan = resident && frame && toPlan(frame, resident.at);
+    const zone = plan && solids?.home?.passages.find(({ bounds: [l, r, n, f] }) =>
+      plan[0] >= l && plan[0] <= r && plan[2] >= n && plan[2] <= f);
+    return { ...blocks, open(x, y, z) {
+      if (y <= base + .05 || y >= ceiling - .08 || inFloor(x, z) === !!outside || blocked(x, y, z)) return false;
+      if (!zone || !frame) return true;
+      const [px, , pz] = toPlan(frame, [x, y, z]), [l, r, n, f] = zone.bounds;
+      return px >= l && px <= r && pz >= n && pz <= f;
+    } };
   }
   return {
     ...blocks,
