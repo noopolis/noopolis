@@ -66,7 +66,7 @@ test("the contact check detects an arm displaced 25 mm into the torso", () => {
 test("an empty hand lies down on the thigh with the palm and the fingers", () => {
   for (const { seconds, joke } of moments) for (const [i, who] of sitters(seconds, { joke }).entries()) {
     const { places, bones } = skinned(bodies[i]!, who), legs = new Surface(places, bodies[i]!.index, (k) => bones[k]! > 58);
-    for (const base of !joke ? i ? [] : [6] : i ? [6, 30] : [6]) {
+    for (const base of i ? [] : [6]) {
       const near = new Map<number, number>();
       bones.forEach((bone, k) => { if (bone >= base + 4 && bone < base + 24) near.set(bone, Math.min(near.get(bone) ?? Infinity, legs.gap(places[k * 3]!, places[k * 3 + 1]!, places[k * 3 + 2]!))); });
       const lying = [8, 12, 16, 20].filter((tip) => near.get(base + tip)! < .016).length, palm = near.get(base + 5)!;

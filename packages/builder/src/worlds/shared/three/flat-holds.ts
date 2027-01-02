@@ -108,7 +108,7 @@ export function holdTool(hold: ToolHold, taller: boolean, centre: Vector3, wrist
 
 /** Spread the turn about the forearm instead of collapsing the cuff at the wrist. */
 export function turnWithGrip(held: NonNullable<ReturnType<typeof holdTool | typeof holdProp | typeof followWrist>>, fingers: Quaternion, posedHand: Vector3,
-  lower: Quaternion, bindLower: Vector3, posedLower: Vector3, drop = 0): void {
+  lower: Quaternion, bindLower: Vector3, posedLower: Vector3): void {
   fingers.slerp(held.turn, held.weight);
   if (held.contact && held.weight < 1) fingers.premultiply(new Quaternion().setFromUnitVectors(
     held.contact.applyQuaternion(fingers).normalize(), posedHand));
@@ -116,5 +116,5 @@ export function turnWithGrip(held: NonNullable<ReturnType<typeof holdTool | type
   const neutral = new Quaternion().setFromUnitVectors(bindLower.clone().normalize().applyQuaternion(fingers),
     posedLower.clone().normalize()).multiply(fingers);
   // Share more twist with the sleeve as the palms roll over the handles.
-  lower.slerp(neutral, (held.contact ? .64 : .74 + .65 * drop * (1 - drop)) * held.weight);
+  lower.slerp(neutral, (held.contact ? .64 : .74) * held.weight);
 }

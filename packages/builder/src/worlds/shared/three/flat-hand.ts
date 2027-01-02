@@ -34,7 +34,7 @@ const selections = new WeakMap<Int16Array, Map<number, Selection>>();
 export const selectedHand = (dst: Int16Array, sign: number) => selections.get(dst)?.get(sign);
 
 export function applyHand(dst: Int16Array, taller: boolean, sign: number, wrist: Vector3, turn: Quaternion,
-  turns?: JointTurns, amount = 1, fallback = "rest", ratio = 1, time = 0): void {
+  turns?: JointTurns, amount = 1, fallback = "rest", ratio = 1, time = 0, away = 0): void {
   const data = handData(taller), neutral = data.neutral;
   const idle = fallback === "sleep" ? neutral.sleep :
     ["open", "applaud", "wash", "palms"].includes(fallback) ? neutral.open :
@@ -52,7 +52,7 @@ export function applyHand(dst: Int16Array, taller: boolean, sign: number, wrist:
   // Alternate thumbs while the other fingers stay anchored on the handles.
   const playing = valid && fallback === "controller";
   const phase = playing ? Math.abs((time + (sign < 0 ? .7 : 2.7)) % 4 - 2) : 2;
-  const press = Math.min(1, Math.max(0, (.48 - phase) / .32)) * weight;
+  const press = Math.min(1, Math.max(0, (.48 - phase) / .32)) * weight * (1 - away);
   const start = sign > 0 ? 10 : 34;
   base.copy(turn).multiply(mirrored(delta.fromArray(data.alignment), sign)).normalize();
   write(dst, start + 1, base, wrist);
