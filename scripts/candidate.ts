@@ -1,10 +1,16 @@
 // One committed Builder snapshot per revision. Tests always read fresh source from the same commit.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { repo } from "./changed-files.ts";
+
+/** Older browser suites resolve ../dist from the extracted source instead of
+ * using NOOPOLIS_DIST. Both paths must open the exact same fingerprinted build. */
+export function linkCandidateDist(src: string, dist: string) {
+  symlinkSync(path.resolve(dist), path.join(src, "packages", "builder", "dist"), process.platform === "win32" ? "junction" : "dir");
+}
 
 export function browserFiles(files: string[]): string[] {
   if (!files.length || files.some(file => !/^packages\/builder\/(?:[\w-]+\/)*[\w.-]+-browser\.test\.ts$/.test(file))) {
@@ -90,6 +96,7 @@ function main() {
     const ready = Date.now();
     const report = path.join(lock, "tests.json");
     env.NOOPOLIS_DIST = dist;
+    linkCandidateDist(src, dist);
     run("test:browser", "--maxWorkers=1", "--reporter=default", "--reporter=json", "--outputFile.json=" + report, ...files);
     const results: { testResults: Suite[] } = JSON.parse(readFileSync(report, "utf8"));
     const passed = passedCases(src, files, results.testResults);

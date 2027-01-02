@@ -1,8 +1,8 @@
 import { test, expect } from "vitest";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { passedCases, browserFiles, fingerprint } from "./candidate.ts";
+import { passedCases, browserFiles, fingerprint, linkCandidateDist } from "./candidate.ts";
 
 const file = "packages/builder/src/app/v33-shell-browser.test.ts";
 test("never run a broad suite or an unintended path", () => {
@@ -27,4 +27,20 @@ test("a change to a served asset invalidates the build even if the entry page is
     writeFileSync(path.join(folder, "body.glb"), "v2");
     expect(fingerprint(folder)).not.toBe(before);
   } finally { rmSync(folder, { recursive: true }); }
+});
+
+test("relative browser paths read the pinned build without copying or replacing an existing build", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "builder-links-"));
+  try {
+    const src = path.join(root, "src"), cache = path.join(root, "candidate");
+    const local = path.join(src, "packages", "builder", "dist");
+    mkdirSync(path.dirname(local), { recursive: true });
+    mkdirSync(cache);
+    writeFileSync(path.join(cache, "offline.html"), "pinned");
+    linkCandidateDist(src, cache);
+    expect(readFileSync(path.join(local, "offline.html"), "utf8")).toBe("pinned");
+    expect(() => linkCandidateDist(src, cache)).toThrow();
+    rmSync(src, { recursive: true });
+    expect(readFileSync(path.join(cache, "offline.html"), "utf8")).toBe("pinned");
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });
