@@ -303,7 +303,7 @@ export class FlatPeople {
       this.worn.delete(key);
     }
   }
-
+  get freshHead(): boolean { return !!this.heads?.warming; }
   warmStep(renderer: WebGLRenderer, camera: Camera, probe: Scene): boolean {
     for (const resident of this.worn.values()) if (resident.warmStep(renderer, camera, probe)) return true;
     return !!this.heads?.warmStep() || this.next === "wait";

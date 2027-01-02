@@ -59,7 +59,7 @@ export class RoomFade {
     else if (this.active) this.near.value = Math.max(0, Math.min(1, this.near.value + (this.toward ? delta : -delta)));
     this.toward = close;
     this.far.value = this.near.value - 1;
-    if (!this.active) this.restore();
+    if (!this.active && this.originals.size) this.restore();
     return this.near.value;
   }
 

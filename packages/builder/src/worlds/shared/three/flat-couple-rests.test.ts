@@ -108,6 +108,21 @@ it("keeps the close pair visible when a turn brings another distant figure into 
   visitor.geometry.dispose(); visitor.material.dispose();
 });
 
+it("does no more compilation or warm steps on steady turns", async () => {
+  const page = open();
+  await comes(() => page.room?.fade.near.value === 1);
+  const people = vi.spyOn(page.room.people, "warmStep"), fade = vi.spyOn(page.room.fade, "warmStep");
+  const calls = Object.values(page.asked).flat().length;
+  for (let frame = 0; frame < 60; frame++) {
+    page.queue();
+    await pass(16);
+  }
+  expect(people).not.toHaveBeenCalled();
+  expect(fade).not.toHaveBeenCalled();
+  expect(Object.values(page.asked).flat()).toHaveLength(calls);
+  expect(page.cut).toEqual([]);
+});
+
 const things: readonly Thing[] = ["keepsake", "body", "fade"], faults: readonly Fault[] = ["compile throws", "drawing throws", "hangs"];
 describe.each(things)("a bad %s", (thing) => {
   it.each(faults)("lets the page rest and holds back nobody else: %s", async (fault) => {
