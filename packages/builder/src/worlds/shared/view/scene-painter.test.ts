@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { eyeCamera } from "../layout/index.ts";
 import { cityMesh, type RemadeVertices, type SceneFrame, type TileStats } from "../three/index.ts";
-import { loadSceneInSteps, mergeUploadTileStats, scenePainter } from "./scene-painter.ts";
+import { mergeUploadTileStats } from "./scene-tiles.ts";
+import { loadSceneInSteps, scenePainter } from "./scene-painter.ts";
 
 const baseStats = (extra: Partial<TileStats> = {}): TileStats => ({
   resident: 9,
