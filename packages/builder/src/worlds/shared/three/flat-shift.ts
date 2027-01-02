@@ -31,7 +31,10 @@ export function overHandle(side: 1 | -1, down: number): Vector3 {
   const [out, up, ahead] = side > 0
     ? mixed([.0646, .0753, -.0059], [.0134, .0205, -.0224], down)
     : mixed([.0108, .0359, -.0139], [.0211, .028, .015], down);
-  return new Vector3(side * out, up, ahead);
+  // As the last two fingers clear the underside, draw the palms in to keep contact.
+  const roll = ease(.6, .74, down) * (1 - ease(.74, .87, down));
+  const inward = side > 0 ? .004 : .003, lower = side > 0 ? .009 : .002;
+  return new Vector3(side * (out - inward * roll), up - lower * roll, ahead);
 }
 
 const mixGrip = (a: Grip, b: Grip, k: number): Grip => ({

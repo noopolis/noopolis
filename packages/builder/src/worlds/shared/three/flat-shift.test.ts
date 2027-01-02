@@ -61,7 +61,7 @@ test("her hand holds the phone alike all the while she turns it", () => {
 
 test("both hands lower the controller onto his thighs, where it lies; only then they let go, one after the other", () => {
   let before: Vector3[] | undefined, left = 0;
-  for (const done of [0, ...parts, 1]) {
+  for (const done of [0, ...parts, .31, .315, .32, .33, .34, 1].sort((a, b) => a - b)) {
     const him = sitters(3.1, { joke: true, done })[1], thing = thingOf(him), { thing: down, inner, outer } = awayOf(done), { places, bones } = skinned(bodies[1], him);
     for (const [side, free] of [[-1, inner], [1, outer]] as const) {
       const gap = nearest(thing, handOf(him, side, { places, bones })), name = `his ${side > 0 ? "left" : "right"} hand is ${(gap * 1000).toFixed(1)} mm from it at ${done}`;
