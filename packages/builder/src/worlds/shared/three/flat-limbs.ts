@@ -12,11 +12,13 @@ export interface WristSample {
 /** One pose in bind metres, +X left, +Y up, +Z forward. Hips are measured from the floor.
  * Pelvis and chest turn in body space. Shoulder turns are relative to the chest, left then right. */
 export interface BodySample {
+  seatedBase?: boolean;
   hips: Vector3;
   waist?: Vector3;
   head?: Quaternion;
   wrists?: readonly [WristSample, WristSample];
   feet?: readonly [Vector3, Vector3];
+  shoes?: readonly [number, number];
   pelvis: Quaternion;
   chest: Quaternion;
   shoulders: readonly [Quaternion, Quaternion];
@@ -27,6 +29,7 @@ export interface BodySample {
 export function applySample(sample: BodySample, floor: number, hips: Vector3, pelvis: Quaternion, chest: Quaternion, head: Quaternion) {
   hips.copy(sample.hips).y += floor;
   pelvis.copy(sample.pelvis);
+  if (sample.seatedBase) return;
   chest.copy(sample.chest);
   if (sample.head) head.copy(sample.head);
 }

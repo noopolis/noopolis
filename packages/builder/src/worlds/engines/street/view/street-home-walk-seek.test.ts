@@ -145,3 +145,13 @@ test("an accelerated 60x office rolling-chair trip completes inside the trip and
   }
   assert.equal(maxRoll, 1, "rolling chair moves out during 60x office departure");
 });
+
+test("fast playback can cross three ticks in one picture, a seek still resets the walk", () => {
+  const walks = new HomeWalks(() => false);
+  walks.frame(0, 5);
+  walks.arrive("home", "living", base, anchor, sofa);
+  walks.frame(3, 5 / 300, 0, 5);
+  assert.equal(walks.cached(base.id, "home", "living")?.posture, "seated");
+  walks.frame(6, 5 / 300, 0, 5, true);
+  assert.equal(walks.cached(base.id, "home", "living"), undefined);
+});

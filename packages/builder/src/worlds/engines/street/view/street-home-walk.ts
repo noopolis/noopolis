@@ -65,7 +65,7 @@ interface Stop {
   walk?: Walk;
   // A seat measured to its floor: sitting down onto it after the walk, and standing up before walking away.
   seat?: SitMotion;
-  rise?: { pose: StreetPose; seat: SitMotion };
+  rise?: { pose: StreetPose; seat: SitMotion; delay: number; duration: number };
   // An office trip runs in simulation seconds so 60x playback finishes inside the same-building trip.
   office?: boolean;
 }
@@ -76,6 +76,15 @@ interface Stop {
 const SIT_SECONDS = 1.9, RISE_SECONDS = 1.6, BESIDE = [.46, .58] as const, AHEAD = [.08, -.2] as const;
 // Before a rolling chair, clear of its corners and the desk edge as it swivels round to face the body.
 const CHAIR_STAND = [.72, .95] as const;
+// A stable time to finish the last mouthful, including after a seek.
+function departure(id: string, seat: SitMotion) {
+  if (!seat.dining) return { delay: 0, duration: RISE_SECONDS * (seat.chair ? CHAIR_STRETCH : 1) };
+  let seed = 2166136261;
+  for (const ch of id) seed = Math.imul(16777619, seed ^ ch.charCodeAt(0));
+  const phase = ((seed >>> 0) % 100) / 100;
+  return { delay: seat.settled === 1 ? 1.5 * phase : 0, duration: (133 / 24 + Number(!!seat.meal)) * (.94 + .12 * phase) };
+}
+
 const settledOf = (stop: Stop | undefined): number | undefined => stop?.rise?.seat.settled ?? stop?.seat?.settled;
 
 export class HomeWalks {
@@ -90,10 +99,12 @@ export class HomeWalks {
   private simSecondsPerTick = 1;
   private minute = 0;
 
-  frame(tick: number | undefined, secondsPerTick: number, minute = 0, simSecondsPerTick = secondsPerTick): void {
+  frame(tick: number | undefined, secondsPerTick: number, minute = 0, simSecondsPerTick = secondsPerTick, seeking = false): void {
     this.minute = minute;
     const delta = tick !== undefined && this.lastTick !== undefined ? tick - this.lastTick : 0;
-    if (tick === undefined || delta < 0 || delta > 1.001) { this.stops.clear(); this.arrivals.clear(); }
+    // At fast playback one picture can span several ticks. Use the same quarter second as seatShift.
+    const jump = delta > 1.001 && (seeking || delta * secondsPerTick > .25);
+    if (tick === undefined || delta < 0 || jump) { this.stops.clear(); this.arrivals.clear(); }
     this.delta = Math.max(0, delta);
     this.secondsPerTick = secondsPerTick;
     this.simSecondsPerTick = Math.max(secondsPerTick, simSecondsPerTick);
@@ -179,7 +190,7 @@ export class HomeWalks {
     const settled = settledOf(previous), sitting = previous?.rise?.seat ?? previous?.seat;
     if (previous && sitting && settled && settled > 0 && stop.walk) {
       const facing = stop.walk.route(0, Number(pose["interiorScale"] ?? pose.scale ?? 1)).heading;
-      stop.rise = { pose: previous.rise?.pose ?? previous.pose, seat: { ...sitting, settled, facing } };
+      stop.rise = { ...departure(base.id, sitting), pose: previous.rise?.pose ?? previous.pose, seat: { ...sitting, settled, facing } };
     }
     // Coming to one, it sits down after the walk, from where it stood beside the seat; with no walk, as it was, facing
     // as it did while standing up from it.
@@ -187,7 +198,9 @@ export class HomeWalks {
       const end = stop.walk?.route(1, Number(pose["interiorScale"] ?? pose.scale ?? 1)).heading;
       const chairFloor = spot.chair?.at[1] ?? spot.floorY;
       const stand: [number, number, number] = [point.at[0], chairFloor, point.at[2]];
-      stop.seat = { stand, facing: end ?? sitting?.facing ?? spot.heading, settled: stop.walk ? 0 : settled ?? 1,
+      stop.seat = { stand, ...(spot.dining && { dining: true }),
+        ...(spot.dining && spot.rest?.kind === "table" && !spot.rest.act && { meal: true }),
+        ...(spot.dining && spot.rest?.act === "scroll" && { reading: { elapsed: 0, remaining: Infinity } }), facing: end ?? sitting?.facing ?? spot.heading, settled: stop.walk ? 0 : settled ?? 1,
         ...spot.chair && { chair: { ...spot.chair, height: Number(stop.pose.at?.[1]) + robotSeatHeight * spot.scale - chairFloor } } };
     }
     const phone = spot?.rest?.kind === "stand" && (spot.rest.act === "scroll" || spot.rest.act === "call");
@@ -287,7 +300,11 @@ export class HomeWalks {
     }
     // Stand up before walking away; sit down once there.
     if (stop.rise) {
-      const seat = stop.rise.seat, length = RISE_SECONDS * (seat.chair ? CHAIR_STRETCH : 1);
+      const { seat, duration: length } = stop.rise;
+      const wait = Math.min(seconds, stop.rise.delay);
+      stop.rise.delay -= wait;
+      if (stop.rise.delay > 0) return stop.rise.pose;
+      seconds -= wait;
       seat.settled -= seconds / length;
       if (seat.settled > 0) return { ...stop.rise.pose, sit: { ...seat, rising: true } };
       seconds = -seat.settled * length;
@@ -296,8 +313,16 @@ export class HomeWalks {
     const { walk, pose } = stop;
     if (!walk) {
       if (stop.seat && stop.seat.settled < 1) {
-        stop.seat.settled = Math.min(1, stop.seat.settled + seconds / (SIT_SECONDS * (stop.seat.chair ? CHAIR_STRETCH : 1)));
+        const duration = stop.seat.dining ? 136 / 24 + Number(!!stop.seat.meal) : SIT_SECONDS * (stop.seat.chair ? CHAIR_STRETCH : 1);
+        const left = (1 - stop.seat.settled) * duration;
+        stop.seat.settled = Math.min(1, stop.seat.settled + seconds / duration);
+        seconds = Math.max(0, seconds - left);
         if (stop.seat.settled < 1) return { ...pose, sit: { ...stop.seat } };
+      }
+      if (stop.seat?.reading) {
+        const reading = stop.seat.reading;
+        reading.elapsed += seconds;
+        return { ...pose, sit: { ...stop.seat, reading: { ...reading } } };
       }
       // Seated on a rolling chair, the chair is drawn with the body, where it was rolled to.
       if (stop.seat?.chair) return { ...pose, sit: { ...stop.seat } };

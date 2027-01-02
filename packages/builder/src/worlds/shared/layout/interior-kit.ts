@@ -201,6 +201,8 @@ export function placeFixture(m: MeshSink, name: FixtureName, at: Point3, heading
   if (figure !== undefined) m.figure(figure);
   for (let t = 0; t + 2 < indices.length; t += 3) {
     const a = indices[t]!, b = indices[t + 1]!, c = indices[t + 2]!;
+    // Raised grain strips on the dining surface look like deep cuts at a seated eye height.
+    if (name === "dining-table" && mesh.parts[partOf[a]!] === "grain") continue;
     if (close) {
       // The worked fixtures replace just these faces. Never stack a second glass pane or a water plane.
       const part = mesh.parts[partOf[a]!], y = p[a * 3 + 1]!;

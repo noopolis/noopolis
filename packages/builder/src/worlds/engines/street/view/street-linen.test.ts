@@ -107,6 +107,43 @@ test("street traffic opens the room on a cold seek and keeps the resident on the
       const side = (item.at[2]! - origin[2]) * Math.cos(heading) - (item.at[0]! - origin[0]) * Math.sin(heading);
       assert.ok(Math.abs(side) / unit > width / 2 + .2);
     });
+    const atBreakfast = async (second: number) => {
+      await set(480 + second / 60);
+      return live.traffic(cut, camera).items.filter(t => t.body?.sit?.dining).map(t => [t.body!.id, t.body!.sit!.settled]);
+    };
+    const arrival = await atBreakfast(5);
+    assert.deepEqual(arrival.map(a => a[0]).sort(), ["julian", "mara"]);
+    assert.ok(arrival.every(([, t]) => Number(t) > 0 && Number(t) < 1));
+    assert.deepEqual(await atBreakfast(30), []);
+    assert.deepEqual(await atBreakfast(5), arrival);
+    const leaving = async (second: number) => {
+      await set(515 + second / 60);
+      return live.traffic(cut, camera).items.flatMap(t => t.body?.sit?.rising ? [[t.body.id, t.body.sit.settled]] : []);
+    };
+    const first = await leaving(1);
+    assert.deepEqual(first.map(([id]) => id), ["julian"]);
+    const both = await leaving(2);
+    assert.equal(both.length, 2);
+    assert.deepEqual(await leaving(1), first);
+    assert.deepEqual(await leaving(2), both);
+    await set(515 + 2 / 60);
+    assert.equal(live.traffic(cut, camera).items.filter(t => t.body?.sit?.dining && t.body.sit.rising).length, 2);
+    for (const [start, end] of [[527, 645], [655, 770], [845, 930], [940, 1050], [780, 820], [1275, 1320], [560, 700], [905, 1020], [1100, 1140]] as const) {
+      const expected = start === 780 || start === 1275 ? ["julian", "mara"] : [527, 655, 845, 940].includes(start) ? ["mara"] : ["julian"];
+      for (const [minute, rising] of [[start, false], [end, true]] as const) {
+        const ids = new Set<string>();
+        for (const second of [2, 6, 10, 14, 18, 22, 26, 30, 34, 38]) {
+          await set(minute + second / 60);
+          for (const { body } of live.traffic(cut, camera).items) {
+            if (!body?.sit?.dining || !!body.sit.rising !== rising) continue;
+            assert.equal(body.sit.reading, undefined);
+            assert.equal(!!body.sit.meal, start === 780 || start === 1275);
+            ids.add(body.id!);
+          }
+        }
+        assert.deepEqual([...ids].sort(), expected, "chair transition at " + minute);
+      }
+    }
     await set(1230);
     assert.equal(resident().body?.posture, "seated");
     await set(435);

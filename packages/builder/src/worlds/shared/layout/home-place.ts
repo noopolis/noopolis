@@ -26,6 +26,9 @@ export interface SitMotion {
   settled: number; stand: Point3; facing: number; rising?: boolean | undefined; bend?: number | undefined; chair?: RollingChair | undefined;
   // How far that chair is rolled out, 0 tucked in to 1 out and turned to the body (chairSitPose).
   roll?: number | undefined;
+  dining?: boolean;
+  meal?: boolean;
+  reading?: { elapsed: number; remaining: number };
 }
 
 /** Whether a seat measures the floor under it, so a body sits down onto it and stands up from it on its own legs. */

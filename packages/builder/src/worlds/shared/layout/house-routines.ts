@@ -20,6 +20,7 @@ export type HouseRoomType = "bedroom" | "kitchen" | "living" | "bath";
 export interface HouseRoutineSpot {
   /** A clear point in front of a broad cushion, where there is no aisle beside the sitter. */
   stand?: Point3;
+  dining?: boolean;
   at: Point3;
   heading: number;
   scale: number;

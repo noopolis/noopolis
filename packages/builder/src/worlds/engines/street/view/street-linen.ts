@@ -39,7 +39,7 @@ export function streetLinen(project: Society, schedule: Schedule) {
   const homes = new Map<string, string>();
   const partners = sleepPartners(project);
   const seats: SeatProgress = new Map();
-  let near = false;
+  let near = false, diningUnit = 0;
   let previous: readonly PlacedBed[] | undefined, previousDay = -1, seed: string | undefined;
   let plans: LinenPlan[] = [];
   const hands = new Map<string, LinenPlan>();
@@ -80,6 +80,7 @@ export function streetLinen(project: Society, schedule: Schedule) {
     if (previous !== beds || day !== previousDay) planFloor(beds, day);
     if (!plans.length) { delete cut.flat; return; }
     const fixtures = cut.inside?.fixtures ?? [];
+    diningUnit = fixtures.find(f => f.name === "cooker-60")?.scale[1] ?? 0;
     const residents = realHome(project, cut.id);
     near = nearHome(cut, camera, lockdown || residents, near);
     const preload = near || preloadHome(cut, camera, lockdown || residents);
@@ -125,6 +126,13 @@ export function streetLinen(project: Society, schedule: Schedule) {
       if (!berth) return spot;
       const floor = spot.at[1] + robotSeatHeight * spot.scale - (berth.at[1] - berth.cover.height);
       const seat = { ...spot, rest: { ...spot.rest, floor } };
+      if ((spot.rest.kind === "table" || spot.rest.kind === "desk") && diningUnit) {
+        const c = Math.cos(spot.heading), s = Math.sin(spot.heading);
+        const side = id === "mara" ? .97 : -.97;
+        const stand: HouseRoutineSpot["stand"] = [spot.at[0] + (s * side - c * .235) * diningUnit, spot.floorY,
+          spot.at[2] - (c * side + s * .235) * diningUnit];
+        return { ...seat, stand, dining: true };
+      }
       if (spot.rest.kind === "sofa" || spot.rest.kind === "chair") {
         const step = spot.scale * .55;
         seat.stand = [spot.at[0] + Math.cos(spot.heading) * step, spot.floorY, spot.at[2] + Math.sin(spot.heading) * step];
@@ -147,6 +155,17 @@ export function streetLinen(project: Society, schedule: Schedule) {
       const minute = frame?.daylight?.minute ?? frame?.localMinute;
       const home = homes.get(pose.id);
       if (!home || minute === undefined) return pose;
+      if (frame && pose.sit?.reading && !pose.sit.rising) {
+        const tick = frame.tickSeconds ?? 60, rate = 60 * (frame.playbackSecondsPerTick ?? tick) / tick;
+        const now = minute + (frame.daylight ? 0 : (frame.renderTick - frame.tick) * tick / 60);
+        let end = Math.floor(now) + 1;
+        while ((end - now) * rate < 4 && end - now < 1440) {
+          const next = houseSpot(home, pose.id, end % 1440);
+          if (!next?.dining || next.rest?.act !== "scroll") break;
+          end++;
+        }
+        return { ...pose, sit: { ...pose.sit, reading: { ...pose.sit.reading, remaining: (end - now) * rate } } };
+      }
       let spot: HouseRoutineSpot | undefined;
       if (chore(pose.id, minute)) spot = houseSpot(home, pose.id, minute);
       else if (lockdown && pose.moving && pose.at) {

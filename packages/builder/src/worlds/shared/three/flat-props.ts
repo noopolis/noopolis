@@ -1,4 +1,4 @@
-import { Euler, Matrix4, Vector3, type Mesh, type RawShaderMaterial } from "three";
+import { type Box3, Euler, type Object3D, Matrix4, Vector3, type Mesh, type RawShaderMaterial } from "three";
 import type { RestTag, Triple } from "../layout/index.ts";
 import type { TrafficItem } from "./scene-input.ts";
 import type { HandProp, PropFrame } from "./flat-fingers.ts";
@@ -24,12 +24,17 @@ export function handProp(rest: RestTag | undefined): HandProp | undefined {
   return handAction(rest?.act, rest?.kind)?.prop;
 }
 
+// Only props resting on the surface claim a place. A held utensil can touch the food.
+const onTable = {
+  laptop: { x: 0, y: .75, z: .385, tilt: 0, width: .067, lift: .049, reach: -.025 },
+  lamp: { x: 0, y: .75, z: .36, tilt: 0, width: .057, lift: .16, reach: -.025 },
+};
+
 /** `lounge`: whoever holds it sits back in the deep sofa, or forward over the knees with the game, or has laid it down on them. */
 export function propFrame(prop: HandProp, seconds: number, seat: number, lounge?: Lounge): PropFrame {
   const pulse = Math.sin(seconds * 2.4);
   switch (prop) {
-    case "laptop": return { x: 0, y: .75, z: .318, tilt: 0, width: .067, lift: .049, reach: -.025 };
-    case "lamp": return { x: 0, y: .75, z: .321, tilt: 0, width: .057, lift: .16, reach: -.025 };
+    case "laptop": case "lamp": return { ...onTable[prop] };
     case "book": return { x: 0, y: seat + .36 + .008 * pulse, z: .312, tilt: -.63, width: .123, lift: .007, reach: -.011 };
     case "phone": return phoneFrame(false, seconds, "reading", seat, lounge);
     case "controller": {
@@ -129,11 +134,21 @@ export function handOn(prop: HandProp, frame: PropFrame, seconds: number, side: 
 }
 const mirror = new Vector3(-1, 1, 1);
 
+const bounds = new WeakMap<Object3D, Box3>();
+export const propBounds = (object: Object3D) => bounds.get(object);
+
 export class HeldProps {
   private meshes = new Map<HandProp, Mesh>();
   get(prop: HandProp, material: RawShaderMaterial) {
     let mesh = this.meshes.get(prop);
-    if (!mesh) this.meshes.set(prop, mesh = makeProp(prop).mesh(material));
+    if (!mesh) {
+      mesh = makeProp(prop).mesh(material);
+      if (prop in onTable) {
+        mesh.geometry.computeBoundingBox();
+        bounds.set(mesh, mesh.geometry.boundingBox!);
+      }
+      this.meshes.set(prop, mesh);
+    }
     mesh.material = material;
     return mesh;
   }
