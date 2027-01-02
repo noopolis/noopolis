@@ -3,10 +3,12 @@
 import type { ContinuationEdit, LiveFrame, SimEvent } from "../../simulation/live/index.ts";
 
 export interface WorkerMessage { from: string; text: string; status: string; reason?: string }
-export interface ActResult { status: string; reason?: string; code?: string }
+export interface ActResult { act_id?: string; accepted?: boolean; status?: string; reason?: string; code?: string }
 
 export interface FrameReply {
   type: "frame";
+  /** The recorded step before, on the frame a saved run is opened with. */
+  before?: LiveFrame;
   continuation?: ContinuationEdit[];
   frame: LiveFrame & { localMinute?: number };
   simTime: number;

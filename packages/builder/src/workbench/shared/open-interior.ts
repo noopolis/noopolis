@@ -1,4 +1,5 @@
-// Which place the world pane shows inside (its `data-cutaway`) and whether it can be closed (a fixed single-floor
+// Which place the world pane shows inside (its `data-cutaway`, and on a floor
+// of a house of flats the home there, `data-open-place`) and whether it can be closed (a fixed single-floor
 // story hides its close control), so top-bar navigation and the inspector stay in sync with the world pane.
 import * as React from "react";
 
@@ -11,7 +12,7 @@ export interface OpenInteriorState {
 
 function readInterior(): OpenInteriorState {
   const pane = paneOf();
-  const id = pane?.dataset["cutaway"] ?? "";
+  const id = pane?.dataset["cutaway"] && (pane.dataset["openPlace"] || pane.dataset["cutaway"]) || "";
   const closable = !!id && !!pane?.querySelector<HTMLButtonElement>("[data-close-interior]:not([hidden])");
   return { id, closable };
 }
@@ -25,7 +26,7 @@ export function useOpenInteriorState(): OpenInteriorState {
       setState((prev) => (prev.id === next.id && prev.closable === next.closable ? prev : next));
     };
     const watcher = new MutationObserver(read);
-    watcher.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-cutaway", "hidden"], childList: true });
+    watcher.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-cutaway", "data-open-place", "hidden"], childList: true });
     read();
     return () => watcher.disconnect();
   }, []);

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
-import { clothesOf, defaultDressRules, emptySociety, jungianParts, setAgentMind, setInnerModel, setInnerParts, type Person, type Society } from "@noopolis/model";
+import { test, vi } from "vitest";
+import { clothesOf, defaultDressRules, emptySociety, jungianParts, setAgentMind, setInnerModel, setInnerParts, setOwnChoice, validateSociety, type Person, type Society } from "@noopolis/model";
+import { registryDocument } from "../../simulation/catalog/index.ts";
 import type { ProvidersState } from "./model-providers.ts";
-import { startingMemoryOf, agentMind, clothingRules, innerRunModel, profileRunAgents, runsInWorld, withSteeredAgents } from "./society-minds.ts";
+import { startingMemoryOf, agentMind, clothingRules, innerRunModel, profileRunAgents, runsInWorld, startProfileRun, withSteeredAgents } from "./society-minds.ts";
 
 const person = (id: string): Person => ({ id, name: id, role: "", portrait: -1, traits: [], story: "", goal: "", instructions: "", tools: [], teamIds: [] });
 const society = (): Society => ({ ...emptySociety("S"), people: [person("a"), person("b"), person("c")] });
@@ -122,4 +123,40 @@ test("automatic memories enter the existing seed path only on promotion", () => 
   assert.deepEqual(hydrated, startingMemoryOf(s));
   s.population = "population/berlin";
   assert.deepEqual(startingMemoryOf(s), { a: worker.seed });
+});
+
+test("people who decide alone bring the saved life and voice sheet that stand with them in the scene", () => {
+  const sent: Record<string, unknown>[] = [], life = { form: "life-saved", person: "a" }, voiceSheet = { form: "voice-1", person: "a" };
+  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal("Worker", class extends EventTarget { postMessage(message: Record<string, unknown>) { sent.push(message); } });
+  const s = society();
+  for (const person of s.people) setAgentMind(person, { body: "llm" });
+  Object.assign(s.people[0]!, { life, voiceSheet });
+  setOwnChoice(s, true);
+  startProfileRun(s);
+  const run = sent.find(message => message["type"] === "society")!;
+  assert.deepEqual(run["personalVoices"], [voiceSheet]);
+  assert.deepEqual((run["agents"] as { id: string; life?: unknown }[]).map(a => a.life), [life, undefined, undefined]);
+  vi.unstubAllGlobals();
+});
+
+test("the couple's neighbourhood falls ill and moves by its minds only while people decide for themselves", () => {
+  const sent: Record<string, unknown>[] = [];
+  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal("Worker", class extends EventTarget { postMessage(message: Record<string, unknown>) { sent.push(message); } terminate(): void {} });
+  const couple = validateSociety(registryDocument("society/scene-covid-couple"));
+  const run = (own: boolean): Record<string, unknown> => {
+    const s = structuredClone(couple);
+    setOwnChoice(s, own);
+    startProfileRun(s);
+    assert.equal(withSteeredAgents(s).liveSession?.agents?.length, own ? couple.people.length : undefined);
+    return sent.filter((message) => message["type"] === "society").at(-1)!;
+  };
+  const off = run(false), on = run(true);
+  assert.equal(off["contagion"], undefined);
+  assert.deepEqual(on["contagion"], couple.contagion);
+  const minds = (off["agents"] as { id: string; body: string; rules: string; parts?: unknown }[]);
+  assert.ok(minds.every((mind) => mind.body === "mechanical" && mind.rules === "deterministic"));
+  assert.deepEqual(minds.filter((mind) => mind.parts).map((mind) => mind.id), ["mara", "julian"]);
+  vi.unstubAllGlobals();
 });

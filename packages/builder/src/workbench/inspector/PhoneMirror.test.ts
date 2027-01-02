@@ -10,7 +10,11 @@ const person = (id: string, name: string): Person => ({ id, name, role: "", stor
 const s: Society = {
   id: "mirror", name: "Flat", description: "", projectType: "society", relations: [],
   teams: [{ ...teamFields("barrio", "Barrio"), groupType: "Circle" }, { ...teamFields("flat", "The flat", "barrio"), groupType: "Household" }],
-  people: [person("mara", "Mara"), person("julian", "Julián")],
+  // A laptop gives Mara the worker routine with an evening phone picture to show Julián.
+  people: [{ ...person("mara", "Mara"), items: [
+    { id: "mara-phone", kind: "tool", label: "phone", count: 1 },
+    { id: "mara-laptop", kind: "tool", label: "laptop", count: 1 },
+  ] }, person("julian", "Julián")],
 };
 
 test("the tab draws the very screen the phone in the hand is painted from, view by view", () => {
@@ -27,4 +31,21 @@ test("the tab draws the very screen the phone in the hand is painted from, view 
     seen.add(screen.view);
   }
   assert.deepEqual([...seen].sort(), ["agora", "call", "chats", "thread"]);
+});
+
+test("a missing phone pose shows the inbox without attributing a call or pocket to the person", () => {
+  const who = s.people[0];
+  assert.ok(who);
+  const screen = phoneScreen(s, who, "call", 650);
+  assert.equal(screen.hold, "ear");
+  const now = { inboxOnly: true, live: true, replaying: true, tick: 6, minute: 650, screen, inbox: phoneInbox(s, who, 650) };
+  const html = renderToStaticMarkup(createElement(PhoneMirror, { society: s, person: who, now }));
+  assert.match(html, /data-hold="unknown"/u);
+  assert.match(html, /Inbox preview/u);
+  assert.doesNotMatch(html, /On a call|in a pocket|At the ear|data-screen=|phone-call/iu);
+  const typing = { ...now, inboxOnly: false, replaying: false, screen: phoneScreen(s, who, "living", 650, true) };
+  const busy = renderToStaticMarkup(createElement(PhoneMirror, { society: s, person: who, now: typing }));
+  assert.match(busy, /data-hold="hand"/u);
+  assert.match(busy, /Typing a message/u);
+  assert.doesNotMatch(busy, /On a call|Showing a meme|in a pocket|phone-call/iu);
 });

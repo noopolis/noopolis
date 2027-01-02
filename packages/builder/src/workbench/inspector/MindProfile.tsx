@@ -2,8 +2,8 @@
 // model), its model, memory and dreaming, and its voice. What it remembers and said have their own tabs. Loaded on
 // demand.
 import * as React from "react";
-import { isSimulation, setAgentMind, type AgentBody, type Person, type Society } from "@noopolis/model";
-import { Card, Row, PanelBody, Section, SegmentedTabs, ToggleSwitch } from "@noopolis/ui/react";
+import { isSimulation, ownChoice, setAgentMind, type AgentBody, type Person, type Society } from "@noopolis/model";
+import { Card, Note, Row, PanelBody, Section, SegmentedTabs, ToggleSwitch } from "@noopolis/ui/react";
 import { agentMind, editProject, useTechnicalDetails, type AgentMind } from "../shared/index.ts";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { InnerMind } from "./InnerMind.tsx";
@@ -44,6 +44,7 @@ export function MindProfile({ society, person, data }: { society: Society; perso
     <PanelBody label="Mind">
       <section className="mind-profile ds-stack" aria-label={"Mind of " + person.name} data-mind-body={mind.body} data-mind-voice={mind.voice ? "narrator" : "none"}>
         {isSimulation(society) && <Section title="Thinks with" label="Thinks with">
+          {ownChoice(society) && <Note>People decide for themselves here, without a model. This setting counts again when that is off in Simulation.</Note>}
           <SegmentedTabs label="Thinks with" value={mind.body} options={bodies(technical)} onChange={(value) => { if (isBody(value)) change({ body: value }); }} />
           <Card>
             <p className="ds-card-note">{BODY_NOTES[mind.body]}</p>

@@ -2,7 +2,7 @@
 // name, a record removed, edited or made again in another tab, unreadable rows and storage errors all refuse before any
 // write, and every other row stays byte for byte.
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import { whatifVariantsKey } from "../shared/index.ts";
 import type { BranchDraft } from "./branch-draft.ts";
 import { checkSave, dropVariant, FULL, MAX_VARIANTS, NO_LOCK, readVariants, saveVariant, withDraftLock, type VariantRef } from "./branch-variants.ts";
@@ -104,9 +104,12 @@ test("the check the confirm button shows is the one the save applies", () => {
   assert.equal(checkSave(kept, "", two)?.code, "name");
 });
 
-test("without a lock the tabs share, no draft is written at all; with one, the write runs while it is held", async () => {
+test("without a lock the tabs share, no draft is written at all; with one, the write runs while it is held", async ({ onTestFinished }) => {
+  // Newer versions of Node have their own lock manager. Exercise a browser without one explicitly.
+  vi.stubGlobal("navigator", {});
+  onTestFinished(() => { vi.unstubAllGlobals(); });
   const store = filled(2), before = store.getItem(key);
-  assert.deepEqual(await withDraftLock(() => saveVariant("cafe", "brewed", "Mine", draft(60), 9, store)), NO_LOCK, "no navigator.locks in Node");
+  assert.deepEqual(await withDraftLock(() => saveVariant("cafe", "brewed", "Mine", draft(60), 9, store)), NO_LOCK, "no navigator.locks");
   assert.deepEqual(await withDraftLock(() => saveVariant("cafe", "brewed", "Mine", draft(60), 9, store), undefined), NO_LOCK);
   assert.equal(store.getItem(key), before, "nothing written");
   let held = false;

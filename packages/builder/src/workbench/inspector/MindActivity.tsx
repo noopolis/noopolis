@@ -2,7 +2,7 @@
 // what the person saw (the Talk tab),
 // and the memories it learned (read by the Memory tab). Loaded on demand.
 import * as React from "react";
-import type { Person, Society } from "@noopolis/model";
+import { ownChoice, type Person, type Society } from "@noopolis/model";
 import { Empty, PanelBody, Section } from "@noopolis/ui/react";
 import { askMind, Avatar, onMindEvent, type MindHistory, type MindMemory } from "../shared/index.ts";
 import { Councils } from "./InnerMind.tsx";
@@ -32,13 +32,16 @@ function useMindHistory(society: Society, person: Person): { history: MindHistor
     void askMind(society.id, { op: "history", agent: person.id }).then((value) => { setHistory(value as MindHistory); setError(""); }, (failure: unknown) => setError(String(failure)));
   }, [society.id, person.id]);
   React.useEffect(load, [load]);
-  React.useEffect(() => onMindEvent((projectId, event) => { if (projectId === society.id && (event.kind === "act" || event.kind === "say")) load(); }), [society.id, load]);
+  React.useEffect(() => onMindEvent((projectId, event) => {
+    const finished = event.agent === person.id && (event.kind === "heard" || (event.kind === "state" && event.note === "thought"));
+    if (projectId === society.id && (finished || event.kind === "act" || event.kind === "say")) load();
+  }), [society.id, person.id, load]);
   return { history, error };
 }
 
 function Who({ society, id }: { society: Society; id: string }): React.JSX.Element {
   const person = society.people.find((p) => p.id === id);
-  return person ? <Avatar society={society} agent={person} /> : <span className="avatar insp-initial">{id.slice(0, 1).toUpperCase()}</span>;
+  return person ? <Avatar society={society} agent={person} /> : <span className="avatar insp-initial">{id.slice(0, 1).toUpperCase() || "?"}</span>;
 }
 
 type Line = MindHistory["messages"][number];
@@ -48,7 +51,7 @@ function Saw({ who, text }: { who: string; text: string }): React.JSX.Element {
   return <details className="mind-saw"><summary>What {who} saw</summary><pre>{text}</pre></details>;
 }
 
-// "said to Jan", "heard it", or the chat room it was written in.
+// A room receipt proves audibility. Only addressed chat messages identify intended recipients.
 const where = (room: string): string => (room.startsWith("said:") || room.startsWith("heard:") ? "" : " in " + room);
 // A chat message carries its full date; a line said aloud only the clock time.
 const clock = (time: string): string => /T(\d{2}:\d{2})/u.exec(time)?.[1] ?? time;
@@ -59,15 +62,18 @@ export function TalkTab({ society, person }: { society: Society; person: Person 
   const [opened, setOpened] = React.useState<OpenLine | null>(null);
   React.useEffect(() => setOpened(null), [person.id]);
   const decisions = history.decisions ?? [];
-  const name = (id: string): string => society.people.find((p) => p.id === id)?.name ?? id;
-  const heading = (line: Line): string => line.dir === "said"
-    ? (line.to?.length ? "said to " + line.to.map(name).join(", ") : "said, no one heard") + where(line.room)
-    : line.dir === "heard" ? "to " + person.name + where(line.room) : where(line.room).trim();
+  const name = (id: string): string => (society.people.find((p) => p.id === id)?.name ?? id) || "Unknown voice";
+  const heading = (line: Line): string => {
+    if (line.room.startsWith("said:")) return line.to?.length ? "heard by " + line.to.map(name).join(", ") : "no listener recorded";
+    if (line.room.startsWith("heard:")) return line.perception === "gist" ? "gist" : line.perception === "partial" ? "partly heard" : "heard";
+    if (line.dir === "said") return (line.to?.length ? "sent to " + line.to.map(name).join(", ") : "sent") + where(line.room);
+    return line.dir === "heard" ? "to " + person.name + where(line.room) : where(line.room).trim();
+  };
   if (opened) return <PanelBody label="Talk"><LinePrompt society={society} person={person} line={opened} onBack={() => setOpened(null)} /></PanelBody>;
   return (
     <PanelBody label="Talk">
       <RecentLines society={society} person={person} onOpen={(line) => setOpened({ agent: line.agent, beat: line.beat, text: line.text, time: line.time, where: line.where })} />
-      <Councils society={society} person={person} onOpen={(council) => setOpened({ agent: council.agent, beat: council.beat, text: council.said, time: council.time })} />
+      {!ownChoice(society) && <Councils society={society} person={person} onOpen={(council) => setOpened({ agent: council.agent, beat: council.beat, text: council.said, time: council.time })} />}
       <Section title="Talked to">
         <ul className="mind-contacts" data-mind-contacts aria-label="Talked to">
           {history.contacts.length

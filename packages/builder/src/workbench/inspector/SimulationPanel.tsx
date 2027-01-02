@@ -1,8 +1,8 @@
 // The Simulation tab and its settings form.
 import * as React from "react";
-import { daylightState, forecastState, personalTransportPackage, type Society } from "@noopolis/model";
+import { daylightState, forecastState, ownChoice, personalTransportPackage, setOwnChoice, type Society } from "@noopolis/model";
 import { count } from "@noopolis/ui";
-import { Action, Card, Chip, CodeEditor, countCodeEntries, Icon, LinkButton, Note, Row, Section, SegmentedTabs, type TabOption } from "@noopolis/ui/react";
+import { Action, Card, Chip, CodeEditor, countCodeEntries, Icon, LinkButton, Note, Row, Section, SegmentedTabs, ToggleSwitch, type TabOption } from "@noopolis/ui/react";
 import {
   simulationSections,
   simulationSettings,
@@ -12,11 +12,16 @@ import {
   type SimulationSection,
   type SimulationValues,
 } from "../../simulation/world/index.ts";
-import { openDialog } from "../shared/index.ts";
+import { editProject, openDialog, OWN_CHOICE_STEP_SECONDS } from "../shared/index.ts";
+import { forgetRun } from "../../simulation/live/index.ts";
 
 const labels = { variables: "Variables", generators: "Generators", rules: "Rules" } as const;
 const singulars = { variables: "variable", generators: "generator", rules: "rule" } as const;
 const keysOf = (value: unknown): string[] => (value && typeof value === "object" ? Object.keys(value) : []);
+
+const UNITS: Readonly<Record<string, string>> = { ms: "millisecond", s: "second", m: "minute", h: "hour", d: "day" };
+/** "1s" as "1 second", "5m" as "5 minutes"; anything else as it stands. */
+const inWords = (span: string): string => span.replace(/^([\d.]+)(ms|s|m|h|d)$/, (_, n: string, unit: string) => n + " " + UNITS[unit] + (n === "1" ? "" : "s"));
 
 export function SimulationPanel({ s }: { s: Society }): React.JSX.Element {
   const [schemaOpen, setSchemaOpen] = React.useState(false);
@@ -32,12 +37,27 @@ export function SimulationPanel({ s }: { s: Society }): React.JSX.Element {
     .map(({ keys, singular, key }) => count(keys.length, singular, key))
     .join(" · ");
 
+  // The saved steps belong to the other kind of people, so the session starts again.
+  const decide = (on: boolean): void => {
+    void forgetRun(s.id).catch(() => {});
+    editProject((society) => { setOwnChoice(society, on); return on ? "People decide for themselves. The session starts again." : "People follow their routine. The session starts again."; });
+  };
+
   return (
     <>
+      <Section title="People">
+        <Card>
+          <div className="ds-switches">
+            <ToggleSwitch label="People decide for themselves" checked={ownChoice(s)} onCheckedChange={decide}
+              description="Each person chooses what to do and say from their own needs, habits, ties and what they notice. No model is needed. Changing this starts the session again." />
+          </div>
+        </Card>
+      </Section>
+
       <Section title="Simulation clock" action={<Action action="simulation-settings" label="Edit" icon="settings" className="ds-link" />}>
         <Card>
-          <Row label="Real tick">{clock?.tick ? clock.tick + " real" : "Default"}</Row>
-          <Row label="World step">{clock?.sim_per_tick ? clock.sim_per_tick + " world" : "Real time"}</Row>
+          <Row label="Real tick">{clock?.tick ? inWords(clock.tick) : "Default"}</Row>
+          <Row label="World step">{ownChoice(s) ? inWords(OWN_CHOICE_STEP_SECONDS + "s") : clock?.sim_per_tick ? inWords(clock.sim_per_tick) : "Real time"}</Row>
         </Card>
       </Section>
 

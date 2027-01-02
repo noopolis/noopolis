@@ -52,7 +52,7 @@ test("an Amsterdam LLM agent's real Moltnet messages show in her Phone tab", { s
   setPhone(wim, true);
   anneke.goal = "Text Wim Jansen on your phone (Moltnet) to ask him to dinner tonight, then answer anyone who writes to you.";
   if (!baseUrl) anneke.instructions = [anneke.instructions, SCRIPT].filter(Boolean).join("\n");
-  // A morning off at home: she scrolls her phone from 08:18 to 08:45, so real-time speed keeps it in her hand on slow runners.
+  // Start at home during a scheduled scroll. Only a real draft should put the phone in her hand.
   delete anneke.trips;
   project.liveSession = { ...project.liveSession, speed: 1, startMinute: 8 * 60 + 18 };
   const browser = await launchChrome();
@@ -89,7 +89,20 @@ test("an Amsterdam LLM agent's real Moltnet messages show in her Phone tab", { s
   await openTab(page, "phone");
   await page.locator(".phone-mirror").waitFor();
   const play = page.getByRole("button", { name: "Play live simulation" });
+  if (!baseUrl) {
+    // The script performs one task per wake. Let the same simulated minutes
+    // pass while avoiding a wall-clock timeout between the text and the post.
+    await page.locator(".v33-speed-trigger").click();
+    await page.locator(".v33-speed-menu").getByText("10×", { exact: true }).click();
+  }
   if (await play.count()) await play.click();
+  if (!baseUrl) {
+    await page.waitForFunction(() => {
+      const mirror = document.querySelector<HTMLElement>(".phone-mirror");
+      return mirror?.dataset["hold"] === "hand" && mirror.innerText.includes("Typing a message")
+        && document.querySelector<HTMLElement>(".agent-phone")?.dataset["run"] === "0";
+    }, undefined, { timeout: 90000 });
+  }
   // The script texts Wim, then posts on the Agora: the world plays until both are in (a model needs only one).
   await page.waitForFunction((both) => {
     const phone = document.querySelector<HTMLElement>(".agent-phone")?.dataset;
@@ -104,8 +117,11 @@ test("an Amsterdam LLM agent's real Moltnet messages show in her Phone tab", { s
       throw Error("WAIT " + dock + " LIVE " + live + " " + String(error).slice(0, 120));
     });
   await page.getByRole("button", { name: "Pause live simulation" }).click();
-  // Her phone in her hand in the world, the same screen as the tab's mirror.
-  if (!baseUrl) assert.equal(await page.locator(".phone-mirror").getAttribute("data-hold"), "hand");
+  // Delivery and a post do not establish a continued hold or a scheduled call.
+  if (!baseUrl) {
+    assert.equal(await page.locator(".phone-mirror").getAttribute("data-hold"), "unknown");
+    assert.match(await page.locator(".phone-mirror").innerText(), /Inbox preview/);
+  }
   // A street tree hides her window from the default side: a quarter turn shows her facing the camera.
   await follow(page, NAME);
   await turn(page, 90);

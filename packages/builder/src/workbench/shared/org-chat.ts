@@ -25,7 +25,10 @@ const changed = (projectId: string): void => { for (const listener of listeners)
 export function noteMessage(projectId: string, message: Omit<ChatMessage, "id">): void {
   const log = logs.get(projectId) ?? [];
   const kept = (log.at(-1)?.tick ?? -1) > message.tick ? log.filter((line) => line.tick <= message.tick) : log;
-  kept.push({ ...message, id: next++, room: chatRoomKey(message.room) });
+  const room = chatRoomKey(message.room);
+  // A reopened run says the lines of its saved step once more.
+  if (kept.some((line) => line.tick === message.tick && line.agent === message.agent && line.room === room && line.text === message.text)) return;
+  kept.push({ ...message, id: next++, room });
   if (kept.length > KEPT) kept.splice(0, kept.length - KEPT);
   logs.set(projectId, kept);
   save(projectId);
