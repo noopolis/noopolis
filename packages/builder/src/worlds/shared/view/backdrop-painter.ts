@@ -79,7 +79,10 @@ export function backdropPainter(canvas?: EventTarget, redraw?: () => void): Back
     planting = undefined;
     if (!plant?.prepareTrees) return;
     const step = plant.prepareTrees;
-    if (frameWork(++still >= 3 ? "stillTiles" : "tiles", ms => step(ms, plantingDay))) redraw?.();
+    // The clock may advance between callbacks even with the camera at rest.
+    // Share up to 4 ms of the opening budget until the normal still slice applies.
+    const work = ++still >= 3 ? "stillTiles" : plantingDay === undefined ? "tiles" : "firstFrame";
+    if (frameWork(work, ms => step(work === "firstFrame" ? Math.min(ms, 4) : ms, plantingDay))) redraw?.();
     else planting = requestAnimationFrame(prepare);
   };
   return {
@@ -183,7 +186,7 @@ export function backdropPainter(canvas?: EventTarget, redraw?: () => void): Back
       if (tiles?.pending) pauseTrees();
       if (planting === undefined && ((plant === backdrop && tiles && !tiles.pending) || (!plant && backdrop.tiles.generation && backdrop.trees))) {
         const step = backdrop.prepareTrees;
-        plantingDay = automaticPhone() && qualityChoice() === "auto" && (globalThis.navigator?.maxTouchPoints ?? 0) > 0 ? day : undefined;
+        plantingDay = plant && step && automaticPhone() && qualityChoice() === "auto" && (globalThis.navigator?.maxTouchPoints ?? 0) > 0 ? day : undefined;
         if (!plant || !step || frameWork(settling ? "stillTiles" : "tiles", ms => step(ms, plantingDay))) {
           trees = backdrop.trees?.() ?? null;
           plant = null;

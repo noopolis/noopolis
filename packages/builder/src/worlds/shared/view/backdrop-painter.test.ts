@@ -191,7 +191,17 @@ it("prepares a complete yard without repainting each batch and pauses it while d
     const draw = () => painter.frame(city, camera, true, null, null, [], 173);
     for (let i = 0; i < 10 && !calls.size; i++) draw();
     expect(painter.stats()).toMatchObject({ pending: 1, asyncOnly: true });
-    step();
+    // Several slow frames reduce the ordinary tile allowance to 1 ms. The clock
+    // keeps moving even though the camera is fixed and the tiles have finished.
+    const timeline = { currentTime: 500000 };
+    vi.stubGlobal("document", { timeline });
+    for (let tick = 1; tick <= 5; tick++) {
+      timeline.currentTime += 50;
+      painter.frame(city, camera, true, null, null, [], 173, 0, undefined, [], tick);
+      step();
+      expect(prepareTrees.mock.lastCall).toEqual([4, 173]);
+    }
+    vi.stubGlobal("document", undefined);
     painter.pauseTrees();
     expect(calls.size).toBe(0);
     expect(painter.stats()?.asyncOnly).toBeFalsy();

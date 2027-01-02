@@ -104,7 +104,10 @@ export function* cityTreeFieldSteps(map: CityMap, skip?: ReadonlySet<number>, re
     if (list) list.push(i);
     else byCell.set(key, [i]);
   }
+  let indexed = 0;
   for (const trees of byCell.values()) {
+    if (firstDay !== undefined && indexed >= 128) { yield; indexed = 0; }
+    indexed += trees.length;
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, floor = Infinity, ceiling = -Infinity;
     for (const i of trees) {
       const t = planted[i]!, reach = t.height * (t.width * .6 + .012 + Math.hypot(t.lean[0], t.lean[1]));
