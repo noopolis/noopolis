@@ -134,6 +134,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const drawn = yield* live.trafficSteps(2, undefined, view, ui.selected, stationStands, queue);
     yield;
     refresh(view, drawn, [...drawn.items.filter(item => !item.underground), ...drawn.crowd]);
+    stage.touched(drawn);
   });
   const bodyIdOf = (actor: StreetActor | null): string | null => {
     if (!actor || actor.service || actor.driver) return null;
