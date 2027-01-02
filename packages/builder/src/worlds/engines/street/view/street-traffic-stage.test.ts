@@ -62,7 +62,7 @@ it("a seek, a change to the full view or disposal cannot revive an old tick", ()
   expect(draw(false)).toEqual(["full"]);
   expect(draw()).toBeUndefined();
   expect(stage.hold(stale)).toBe(true);
-  stage.cancel();
+  stage.moved();
   controller.abort();
   vi.runAllTimers();
   expect(stale).not.toHaveBeenCalled();
@@ -119,4 +119,17 @@ it("reuses only a complete traffic picture for the same opening view", () => {
   timeline.currentTime++;
   expect(draw(true)).toBe(shown);
   expect(draw(false)).toBeUndefined();
+});
+
+it("places traffic in slices on the first full paint after a touch pan", () => {
+  const { stage, timeline, full, again } = setup();
+  const paint = (ox: number) => stage.draw(true, undefined, { ...camera, ox }, null, false, true);
+  expect(paint(0)).toEqual(["full"]);
+  stage.moved();
+  expect(paint(50)).toBeUndefined();
+  expect(again).toHaveBeenCalledOnce();
+  timeline.currentTime++;
+  expect(paint(50)).toEqual(["ready"]);
+  expect(full).toHaveBeenCalledOnce();
+  expect(paint(80)).toEqual(["full"]);
 });
