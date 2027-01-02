@@ -99,10 +99,12 @@ export class HomeWalks {
   private simSecondsPerTick = 1;
   private minute = 0;
 
-  frame(tick: number | undefined, secondsPerTick: number, minute = 0, simSecondsPerTick = secondsPerTick): void {
+  frame(tick: number | undefined, secondsPerTick: number, minute = 0, simSecondsPerTick = secondsPerTick, seeking = false): void {
     this.minute = minute;
     const delta = tick !== undefined && this.lastTick !== undefined ? tick - this.lastTick : 0;
-    if (tick === undefined || delta < 0 || delta > 1.001) { this.stops.clear(); this.arrivals.clear(); }
+    // At fast playback one picture can span several ticks. Use the same quarter second as seatShift.
+    const jump = delta > 1.001 && (seeking || delta * secondsPerTick > .25);
+    if (tick === undefined || delta < 0 || jump) { this.stops.clear(); this.arrivals.clear(); }
     this.delta = Math.max(0, delta);
     this.secondsPerTick = secondsPerTick;
     this.simSecondsPerTick = Math.max(secondsPerTick, simSecondsPerTick);
