@@ -11,7 +11,7 @@ import { atCounter, cooking, taskAt, washing } from "./flat-hands.ts";
 import { handsSight, propSight, screenSight, workSight } from "./flat-life.ts";
 import { isFlatResident, tallResident } from "./flat-people.ts";
 import { phoneFrame } from "./flat-phone.ts";
-import { bodyFrame, handAction, HeldProps, placeProp, propFrame, propMatrix } from "./flat-props.ts";
+import { bodyFrame, bookFrame, handAction, HeldProps, placeProp, propFrame, propMatrix } from "./flat-props.ts";
 import type { ResidentDraw } from "./flat-rig.ts";
 import { loungeOf } from "./flat-sit.ts";
 import type { HomeResident } from "./library/split.ts";
@@ -137,7 +137,8 @@ export class FlatTasks {
       const bare = rest?.kind === "table" && rest.act === "sit" && flat.fixtures.find(f => f.name === "dining-table");
       if (bare && flat.meals) this.servings.set(placeSide(bare, item), { removed: portions });
       if (table && bite) this.servings.set(placeSide(table, item), { removed: bite.removed });
-      const frame = hold ? phoneFrame(tall, seconds, hold,
+      const frame = prop === "book" && draw.surfaces ? bookFrame(propFrame("book", seconds, mattressTop), draw.surfaces, unit / item.scale, tall)
+        : hold ? phoneFrame(tall, seconds, hold,
         rest?.kind === "stand" ? undefined : .42, lounge) : undefined;
       const sees = !flat.lockdown ? undefined : work ? workSight(work.fixture, work.hands) : rest?.act === "game" || !prop && playing && rest?.kind === "sofa" ? screen
         : prop && hold !== "calling" ? propSight(prop, item, unit, floor, frame ?? propFrame(prop, seconds, prop === "book" ? mattressTop : .42, lounge)) : rest?.act === "linen" ? handsSight(item) : undefined;

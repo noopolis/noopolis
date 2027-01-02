@@ -5,11 +5,10 @@
 import { Euler, Quaternion, Vector3 } from "three";
 import type { RestTag, Triple } from "../layout/index.ts";
 import type { Grip, HandProp } from "./flat-fingers.ts";
-import { awayOf, FORWARD, mix, mixed, RAISED } from "./flat-shift.ts";
 
 /** The sofa round one place: how far its front edge is from the middle, metres of the room, and the side of the other one
  *  (1 the left; the arm of the sofa is on the other side). `shared`: the two look at one phone, 0 to 1 on the way there.
- *  `away`, for whoever has a game: 0 both hands hold it, 1 it lies on their thighs (flat-shift.ts). */
+ *  `away`, for whoever has a game: 0 watching the game, 1 looking at the phone while still holding the controller. */
 export interface Lounge { readonly front: number; readonly inner: 1 | -1; readonly shared: number; readonly away?: number }
 /** Without the measures of a sofa (a chair, a bench) nobody lounges, and a book is held as it was. */
 export const loungeOf = ({ front, armrest, act, shift }: RestTag, unit: number): Lounge | undefined => {
@@ -53,13 +52,6 @@ const empty: Posture = {
   ],
 };
 
-/** From the one to the other: the back and the head by `k`, the hips and the legs by `low`; an empty hand lies where the second has it. */
-const toward = (a: Posture, b: Posture, k: number, low: number): Posture => {
-  const leg = (i: 0 | 1): Leg => ({ heel: [mix(a.legs[i].heel[0], b.legs[i].heel[0], low), mix(a.legs[i].heel[1], b.legs[i].heel[1], low)], knee: mix(a.legs[i].knee, b.legs[i].knee, low), toes: mix(a.legs[i].toes, b.legs[i].toes, low) });
-  const arm = (i: 0 | 1): Arm => ({ ...b.arms[i], girdle: [mix(a.arms[i].girdle[0], b.arms[i].girdle[0], k), mix(a.arms[i].girdle[1], b.arms[i].girdle[1], k)], elbow: mixed(a.arms[i].elbow, b.arms[i].elbow, k) });
-  return { hips: mixed(a.hips, b.hips, low), pelvis: mixed(a.pelvis, b.pelvis, low), chest: mixed(a.chest, b.chest, k), head: mixed(a.head, b.head, k), legs: [leg(0), leg(1)], arms: [arm(0), arm(1)] };
-};
-
 const lying = (close: number, thumb: number): Grip => {
   const finger = [.62 * close, .79 * close] as const;
   return { fingers: [finger, finger, finger, finger], thumb: { root: [-.188 * thumb, .823 * thumb, .535 * thumb], bend: [0, 0] } };
@@ -69,14 +61,14 @@ export interface Sit {
   /** The middle of the hips: to the left, over the usual height, ahead. */ readonly hips: Vector3;
   readonly pelvis: Quaternion; readonly chest: Quaternion; readonly head: Quaternion;
   leg(side: 1 | -1): { x: number; z: number; knee: Vector3; foot: Quaternion };
-  /** `free`: how far the hand has let go of the game, 0 to 1. */
-  arm(side: 1 | -1): { girdle: Quaternion; pole: Vector3; drop: number; free: number; rest?: { wrist: Vector3; way: Vector3; palm: Vector3; close: Grip } | undefined };
+  arm(side: 1 | -1): { girdle: Quaternion; pole: Vector3; rest?: { wrist: Vector3; way: Vector3; palm: Vector3; close: Grip } | undefined };
 }
 
 /** `unit`: the body's own metres in one of the room. `down`: how far they have sat down, 0 to 1. `glance`: where the head of
  *  every seated body turns at this moment (home-poses.ts), radians to the left; it goes on top of the posture. */
-export function sitIn({ front, inner, away = 0 }: Lounge, prop: HandProp | undefined, seconds: number, unit: number, down: number, glance: number): Sit {
-  const playing = prop === "controller", way = awayOf(away), pose = !playing ? prop ? phone : empty : !away ? game : away === 1 ? empty : toward(game, empty, way.body, way.thing), slow = Math.sin(seconds * .19);
+export function sitIn({ front, inner }: Lounge, prop: HandProp | undefined, seconds: number, unit: number, down: number, glance: number): Sit {
+  // He looks across at the phone without letting go or lifting his forearms.
+  const pose = prop === "controller" ? game : prop ? phone : empty, slow = Math.sin(seconds * .19);
   const out = (side: number, [x, y, z]: Triple): Vector3 => new Vector3(side * x, y, z), turnedBy = (x: number, y: number, z: number): Quaternion => new Quaternion().setFromEuler(new Euler(x, y, z, "YXZ"));
   const turn = ([ahead, round, over]: Turn, life = 0): Quaternion => turnedBy(ahead + life * slow, inner * round, -inner * over);
   return {
@@ -87,10 +79,9 @@ export function sitIn({ front, inner, away = 0 }: Lounge, prop: HandProp | undef
       return { x: side * heel[0], z: heel[1], knee: new Vector3(side * knee * down, 0, 1), foot: turnedBy(0, side * toes, 0) };
     },
     arm(side) {
-      const free = !playing ? 0 : side === inner ? way.inner : way.outer;
       const { girdle: [low, fore], elbow, rest } = pose.arms[side === inner ? 0 : 1];
-      return { drop: way.thing, girdle: turnedBy(0, -side * fore * down, -side * low * down), pole: out(side, playing ? mixed(elbow, RAISED, way.thing * (1 - free)) : elbow), free,
-        rest: rest && { wrist: out(side, playing ? [rest.wrist[0], rest.wrist[1] + FORWARD[0] * (1 - way.body), rest.wrist[2] + FORWARD[1] * (1 - way.body)] : rest.wrist), way: out(side, rest.way).normalize(), palm: out(side, rest.palm).normalize(), close: lying(rest.close, rest.thumb) } };
+      return { girdle: turnedBy(0, -side * fore * down, -side * low * down), pole: out(side, elbow),
+        rest: rest && { wrist: out(side, rest.wrist), way: out(side, rest.way).normalize(), palm: out(side, rest.palm).normalize(), close: lying(rest.close, rest.thumb) } };
     },
   };
 }

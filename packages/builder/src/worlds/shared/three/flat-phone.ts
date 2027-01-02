@@ -1,6 +1,5 @@
 import { Euler, Quaternion, Vector3 } from "three";
 import type { PhoneHold, PropFrame } from "./flat-fingers.ts";
-import { mix } from "./flat-shift.ts";
 import type { Lounge } from "./flat-sit.ts";
 
 export function phoneFrame(tall: boolean, seconds: number, hold: PhoneHold, seat?: number, lounge?: Lounge): PropFrame {
@@ -8,7 +7,7 @@ export function phoneFrame(tall: boolean, seconds: number, hold: PhoneHold, seat
   if (hold === "calling")
     return { ...grip, x: 0, y: 0, z: 0, tilt: -.925, yaw: Math.PI + .09, roll: -Math.PI / 2 };
   if (seat !== undefined) return lounge
-    ? { ...grip, x: .05, y: seat + .45, z: .12, tilt: -.95 + .03 * pulse, yaw: lounge.inner * mix(.12, .3, lounge.shared) }
+    ? { ...grip, x: .05, y: seat + .45, z: .12, tilt: -.95 + .03 * pulse, yaw: lounge.inner * (.12 + .18 * lounge.shared) }
     : { ...grip, x: .026, y: seat + .365, z: .282, tilt: -1.03 + .055 * pulse };
   return { ...grip, x: hold === "texting" ? 0 : .073, y: tall ? 1.33 : 1.23, z: .439,
     yaw: hold === "texting" ? 0 : .15, tilt: -.74 + .025 * pulse };

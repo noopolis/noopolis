@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { Box3, Vector3 } from "three";
+import { Box3, Euler, Quaternion, Vector3 } from "three";
 import { armTurns, clothesOf, jointsOf, pressed, sitters, skinned, Surface, type Sitter } from "./flat-sit-test-support.ts";
 import type { HandProp } from "./flat-fingers.ts";
-import { makeProp, propFrame, propMatrix } from "./flat-props.ts";
-import { awayOf } from "./flat-shift.ts";
+import { bookFrame, makeProp, propFrame, propMatrix } from "./flat-props.ts";
+import { restLegLength, restSkeleton, type SeatSurfaces } from "../layout/index.ts";
+import { handContact } from "./flat-hand-data.ts";
+import { poseResident } from "./flat-rig.ts";
+import { mattressTop } from "./flat-furniture.ts";
 
 const bodies = [await clothesOf(false), await clothesOf(true)] as const;
 /** Parts of the way from the evening to the joke, none of them an end; the way back is the same (below). */
@@ -59,31 +62,17 @@ test("her hand holds the phone alike all the while she turns it", () => {
   for (const done of [...parts, 1]) assert.ok(Math.abs(held(done) - still) < .001, `${((held(done) - still) * 1000).toFixed(1)} mm more at ${done}`);
 });
 
-test("both hands lower the controller onto his thighs, where it lies; only then they let go, one after the other", () => {
-  let before: Vector3[] | undefined, left = 0;
-  for (const done of [0, ...parts, .31, .315, .32, .33, .34, 1].sort((a, b) => a - b)) {
-    const him = sitters(3.1, { joke: true, done })[1], thing = thingOf(him), { thing: down, inner, outer } = awayOf(done), { places, bones } = skinned(bodies[1], him);
-    for (const [side, free] of [[-1, inner], [1, outer]] as const) {
-      const gap = nearest(thing, handOf(him, side, { places, bones })), name = `his ${side > 0 ? "left" : "right"} hand is ${(gap * 1000).toFixed(1)} mm from it at ${done}`;
-      if (!free) assert.ok(gap < 0 && gap > -.009, name);
-      else if (free === 1) assert.ok(gap > -.002, name);
-      else left++;
+test("both hands keep the controller above the knees while he looks at her phone", () => {
+  for (const done of [0, ...parts, 1]) {
+    const him = sitters(3.1, { joke: true, done })[1], thing = thingOf(him);
+    const skin = skinned(bodies[1], him);
+    for (const side of [-1, 1] as const) {
+      const gap = nearest(thing, handOf(him, side, skin));
+      assert.ok(gap < .002 && gap > -.009, `hand ${side} is ${gap * 1000} mm away at ${done}`);
     }
-    assert.ok(!inner || down > .97, `the first hand lets go when it lies, not at ${down.toFixed(2)} of the way down`);
-    assert.ok(inner >= outer, "the hand on her side goes first");
-    const legs = nearest(thing, new Surface(places, bodies[1].index, (k) => bones[k]! > 58)), trunk = nearest(thing, new Surface(places, bodies[1].index, (k) => bones[k]! < 6));
-    assert.ok(legs > -.004 && trunk > .01, `it is ${(-legs * 1000).toFixed(1)} mm in his thigh at ${done}`);
-    if (down === 1) {
-      // Both sides of it touch: it lies on both thighs, and stays where it is while he leans back.
-      for (const half of [thing.filter((p) => p.x < him.left), thing.filter((p) => p.x > him.left)]) {
-        const gap = nearest(half, new Surface(places, bodies[1].index, (k) => bones[k]! > 58));
-        assert.ok(gap < .004, `one side of it is ${(gap * 1000).toFixed(1)} mm over the thigh at ${done}`);
-      }
-      before ??= thing;
-      assert.ok(Math.max(...thing.map((p, i) => p.distanceTo(before![i]!))) < 1e-9, `it slips at ${done}`);
-    }
+    const legs = new Surface(skin.places, bodies[1].index, k => skin.bones[k]! > 58);
+    assert.ok(nearest(thing, legs) > .005, "the handles clear the thighs");
   }
-  assert.ok(before && left > 2);
 });
 
 test("the way begins and ends in the two still poses, and is the same there and back", () => {
@@ -98,7 +87,7 @@ test("the way begins and ends in the two still poses, and is the same there and 
   }
 });
 
-test("the elbows follow the hands smoothly as they roll over the controller", () => {
+test("the elbows follow the hands smoothly as they hold the controller", () => {
   const arms = (done: number) => {
     const [, him] = sitters(3.1, { joke: true, done });
     return ([1, -1] as const).flatMap(side => {
@@ -111,5 +100,28 @@ test("the elbows follow the hands smoothly as they roll over the controller", ()
     const now = arms(i / 200);
     now.forEach((p, k) => assert.ok(p.distanceTo(before[k]!) < .012, `arm joint ${k} jumps at ${i / 200}`));
     before = now;
+  }
+});
+
+test("the open book follows both wrists while the reader stands and turns", () => {
+  const measures = { armZ: .118, legZ: .051, legR: .049, tune: .095 };
+  const rest = restSkeleton("seated", measures), data = new Int16Array(67 * 8);
+  const metre = .59;
+  for (const tall of [false, true]) for (let tick = 0; tick <= 24; tick++) {
+    const surfaces = { seat: .31, floor: .022, settled: tick / 24, stand: [.24, 0, -.09], facing: [.8, 0, .6] } satisfies SeatSurfaces;
+    const frame = bookFrame(propFrame("book", 0, mattressTop), surfaces, metre, tall);
+    const size = poseResident(data, {
+      id: "reader", character: "", measures, rest, legs: restLegLength(rest), metre, time: 0,
+      surfaces, fittedHands: true, fittedSeat: true, blink: false, talk: 0, prop: "book", frame,
+    }, tall) / metre;
+    const turn = new Quaternion().setFromEuler(new Euler(frame.tilt, frame.yaw, 0, "YXZ"));
+    for (const left of [false, true]) {
+      const grip = handContact(tall, left ? "bookLeft" : "bookRight")!;
+      const goal = new Vector3(...grip.propFromWrist.position).multiplyScalar(size).applyQuaternion(turn)
+        .add(new Vector3(-frame.x, frame.y + surfaces.floor / metre, frame.z));
+      const wrist = new Vector3().fromArray(data, (left ? 11 : 35) * 8 + 4).multiplyScalar(size * 4 / 32767);
+      assert.ok(goal.distanceTo(wrist) < .001, JSON.stringify({ tall, tick, left, goal, wrist }));
+    }
+    if (!tick) assert.ok(frame.y > 1.1 && frame.z > .55);
   }
 });
