@@ -59,7 +59,7 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       }
     });
 
-  test("the landing stylesheet paints before the app download starts", async () => {
+  test("the landing paints before the picker and app module downloads", async () => {
     const page = await browser.newPage();
     try {
       await page.goto(site.origin, { waitUntil: "commit" });
@@ -68,8 +68,10 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
         paint: performance.getEntriesByName("first-contentful-paint")[0]?.startTime,
         entry: performance.getEntriesByType("resource")
           .find(({ name }) => /\/assets\/index-[^/]+\.js$/.test(name))?.startTime,
+        picker: performance.getEntriesByType("resource")
+          .find(({ name }) => /\/assets\/picker-boot-[^/]+\.js$/.test(name))?.startTime,
       }));
-      assert.ok(timing.paint && timing.entry && timing.paint <= timing.entry, JSON.stringify(timing));
+      assert.ok(timing.paint && timing.entry && timing.picker && timing.paint <= Math.min(timing.entry, timing.picker), JSON.stringify(timing));
     } finally {
       await page.close();
     }

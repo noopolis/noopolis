@@ -130,14 +130,15 @@ function firstPaint(){
   document.addEventListener("visibilitychange",hidden);
  });
 }
-let clearOpening=()=>{}, starting;
+let clearOpening=()=>{}, starting, pickerBoot;
+const loadPickerBoot=()=>pickerBoot??=import(${JSON.stringify(script)});
 function startPicker(){
  if(!frame)return;
  return starting??=(async()=>{
   frame.dataset.bootPending="";
   frame.dataset.workspaceKey=${JSON.stringify(STORAGE)};
   try {
-   const boot=await import(${JSON.stringify(script)});
+   const boot=await loadPickerBoot();
    clearOpening=boot.clearOpeningEditor;
    const warm=()=>{${workbench ? "void import(" + JSON.stringify("./" + workbench) + ").catch(()=>{});" : ""}};
    boot.startPickerFrame(frame,warm);
@@ -162,6 +163,7 @@ if(frame&&early){
 }else {
  await initialStyleReady;
  await firstPaint();
+ void loadPickerBoot().catch(()=>{});
  if(root.dataset.openingScene)await startPicker()?.catch(()=>{});
 }
 try { await import(${JSON.stringify(entry)}) }
