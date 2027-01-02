@@ -150,7 +150,7 @@ export function eventLines(data: FrameReply, project: Society, input: SessionInp
     }
   }
   for (const act of data.actResults) {
-    if (act.status === "rejected") lines.push(lineFromParts(tick, time, ["Action refused · " + (act.reason || act.code)]));
+    if (act.accepted === false || act.status === "rejected") lines.push(lineFromParts(tick, time, ["Action refused · " + (act.reason || act.code || "unknown reason")]));
   }
   return lines;
 }
@@ -228,7 +228,7 @@ export function startSessionRecording(
   active?: Worker | null,
 ): Pick<Worker, "terminate"> {
   const channel = active && input?.settings.sceneDesign ? new MessageChannel() : undefined;
-  const runner = channel?.port1 ?? openWorldWorker(), parts: Blob[] = [];
+  const runner = channel?.port1 ?? openWorldWorker(input?.settings), parts: Blob[] = [];
   const terminate = (): void => { if ("terminate" in runner) runner.terminate(); else runner.close(); };
   const finish = (): void => { terminate(); onDone(); };
   runner.onmessage = (event) => {

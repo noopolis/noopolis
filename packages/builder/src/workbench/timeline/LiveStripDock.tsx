@@ -36,7 +36,7 @@ export interface LiveStripDockProps {
   timelineOpen: boolean;
   timeline?: TimelineSnapshot | undefined;
   /** The minds' run state and its last note, for scripts and tests. */
-  minds: { phase: string; note: string; warning?: string };
+  minds: { phase: string; note: string; warning?: string; morning?: string | undefined };
   triggerRef: React.RefObject<HTMLButtonElement>;
   settingsTriggerRef: React.RefObject<HTMLButtonElement>;
   /** The open panel, drawn upward above the playback bar. */
@@ -138,7 +138,7 @@ export function LiveStripDock({
             ref={triggerRef}
             aria-label="Show session activity"
             aria-expanded={view === "activity"}
-            title={sky || undefined}
+            title={minds.morning ? "People live their morning before the scene begins" : sky || undefined}
             onClick={() => onToggleView("activity")}
           >
             {minute !== undefined && !failure && (
@@ -147,9 +147,9 @@ export function LiveStripDock({
             <span className="live-clock-readout">
               <b className="live-time">
                 <span className={"live-dot" + (running && !failure ? " on" : "")} />
-                {failure ? "Issue" : minute !== undefined ? timeText(minute) : "--:--"}
+                {failure ? "Issue" : minds.morning ? minds.morning : minute !== undefined ? timeText(minute) : "--:--"}
               </b>
-              <span className="live-run-state">{failure ? "Session" : locked ? "Paused while building" : !output ? "Opening" : running ? "Running" : "Paused"}</span>
+              <span className="live-run-state">{failure ? "Session" : locked ? "Paused while building" : !output ? "Opening" : minds.morning ? "Morning" : running ? "Running" : "Paused"}</span>
               {sky && <span className="live-sky">{sky}</span>}
             </span>
           </button>

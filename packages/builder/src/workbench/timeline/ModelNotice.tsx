@@ -1,8 +1,9 @@
 // Said at Play: agents with an LLM body think only on a model set up in Settings > Providers. Without one they stand
 // still, so the clock offers to set one up, or to run them on rules for now. With no model at all, it says plainly
-// that everyone runs on rules: they keep their daily routine but do not talk or make choices of their own.
+// that everyone runs on rules: they keep their daily routine but do not talk or make choices of their own. Where people
+// decide for themselves it says that instead, since no model is asked.
 import * as React from "react";
-import { agentBody, isSimulation, setAgentMind, type Society } from "@noopolis/model";
+import { agentBody, isSimulation, ownChoice, setAgentMind, type Society } from "@noopolis/model";
 import { Action, Icon } from "@noopolis/ui/react";
 import { editProject, needsModel, openProvidersAt, useConfiguredModels } from "../shared/index.ts";
 
@@ -15,6 +16,12 @@ export function ModelNotice({ project, running }: { project: Society; running: b
   const dismiss = (): void => { dismissed.add(project.id); setShown((n) => n + 1); };
   const close = <button type="button" className="icon-btn" aria-label="Dismiss" title="Dismiss" onClick={dismiss}><Icon name="x" /></button>;
   if (!running || dismissed.has(project.id)) return null;
+  if (ownChoice(project)) return (
+    <div className="live-model-notice" data-tone="info" role="status">
+      <p><Icon name="people" /><span><b>People decide for themselves:</b> each one chooses what to do and say from their own needs, habits, ties and what they notice. Open a person to see why. No model is needed.</span></p>
+      <div className="live-model-actions">{close}</div>
+    </div>
+  );
   const onRules = project.people.filter((person) => agentBody(project, person) === "mechanical");
   if (project.civics?.hearing && onRules.length === project.people.length) return (
     <div className="live-model-notice" data-tone="info" role="status">

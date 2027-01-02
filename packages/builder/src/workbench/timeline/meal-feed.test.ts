@@ -1,6 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { householdMeals, type Society } from "@noopolis/model";
+import { clearMindHomeSpots, noteMindControlled, noteMindHomeSpot } from "../../worlds/contract/index.ts";
 import { createMealFeed } from "./meal-feed.ts";
 
 // The Bakker household of two, nobody with a job: meals at the usual times.
@@ -32,4 +33,20 @@ test("a session that opens or jumps into a meal still tells it", () => {
   const feed = createMealFeed(), home = [{ id: "marco", place: "home" }, { id: "lotte", place: "home" }];
   assert.equal(feed(project, home, meals.breakfast.start + 15, 400, "07:15").length, 1, "the first frame lands in breakfast");
   assert.deepEqual(feed(project, home, meals.breakfast.end + 600, 900, "17:00"), [], "after it, nothing");
+});
+
+test("a scheduled meal reports only the diners the timetable actually controls", () => {
+  const project = street(), breakfast = householdMeals(project).get("home")?.breakfast;
+  assert.ok(breakfast);
+  const feed = createMealFeed(), marco = { id: "marco", place: "home/bedroom" }, lotte = { id: "lotte", place: "home" };
+  noteMindControlled(["marco"]);
+  noteMindHomeSpot("marco", "home", "bedroom");
+  try {
+    assert.deepEqual(feed(project, [marco], breakfast.start, 1, undefined), []);
+    assert.deepEqual(feed(project, [marco, lotte], breakfast.start + 1, 2, undefined).map(l => l.text),
+      ["Lotte Bakker has breakfast in the kitchen at home (Bakker household)."]);
+    noteMindHomeSpot("marco", "home", "kitchen");
+    assert.deepEqual(createMealFeed()(project, [{ ...marco, place: "home/kitchen" }], breakfast.start, 1, undefined), []);
+  } finally { clearMindHomeSpots(); }
+  assert.match(createMealFeed()(project, [marco, lotte], breakfast.start, 1, undefined)[0]?.text ?? "", /have breakfast together/u);
 });

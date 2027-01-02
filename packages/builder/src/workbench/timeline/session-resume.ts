@@ -115,7 +115,9 @@ export async function checkpointFrame(checkpoint: Pick<SessionCheckpoint, "sourc
   const row = await read(checkpoint.tick);
   if (!row || !checkpoint.recording || row.recording !== checkpoint.recording || row.frame.tick !== checkpoint.tick) return null;
   preview(replyOfRecord(row));
-  return row;
+  // Who walks ahead of whom shows only against the step before.
+  const before = (await read(checkpoint.tick - 1))?.frame;
+  return before?.tick === checkpoint.tick - 1 ? { ...row, before } : row;
 }
 
 export async function readCheckpoint(project: string): Promise<SessionCheckpoint | undefined> {
