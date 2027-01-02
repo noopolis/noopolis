@@ -16,9 +16,9 @@ const closets: PlanRoom[] = [{ type: "wc", name: "WC", people: [], closet: true 
 
 // Every piece stands inside the room, clear of the walls, the door's walk and every other piece; every face lies
 // inside the room.
-function check(room: PlanRoom, w: number, d: number, door: number, closet: boolean): number {
+function check(room: PlanRoom, w: number, d: number, door: number, closet: boolean, residents = 0): number {
   const m = citySolids(), back = -d / 2, front = closet ? d / 2 - .15 : d / 2 - FRONT, what = room.name + " " + room.set + " " + w + "x" + d;
-  const { blocks } = furnishPeriod({ m, w, d, back, front, walk: { door: [door, d / 2], apron: .9 } }, room, undefined);
+  const { blocks } = furnishPeriod({ m, w, d, back, front, walk: { door: [door, d / 2], apron: .9 }, residents }, room, undefined);
   for (const face of m.faces) for (const [x, , z] of face.points)
     assert.ok(Math.abs(x!) <= w / 2 + 1e-6 && Math.abs(z!) <= d / 2 + 1e-6, what + ": a face at " + x!.toFixed(2) + ", " + z!.toFixed(2));
   blocks.forEach(([l, r, n, f], i) => {
@@ -36,7 +36,7 @@ test("each period room's furniture stands inside it, clear of the walls, the doo
     assert.ok(isPeriodRoom(room));
     let pieces = 0;
     for (const w of [2.6, 3.4, 4.2, 5.4, 6.6, 8]) for (const d of [3, 3.4, 4.2, 5.2]) for (const door of [-w / 2 + .8, 0, w / 2 - .8])
-      pieces += check(room, w, d, door, false);
+      pieces += check(room, w, d, door, false) + check(room, w, d, door, false, 3);
     assert.ok(pieces > 0, room.set + " furnishes something");
   }
 });

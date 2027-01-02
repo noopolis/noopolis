@@ -30,6 +30,7 @@ import { furnishPlanRoom, planFloorColor } from "./plan-furnish.ts";
 import { isHomeRoom } from "./plan-furnish-home.ts";
 import { romanFloorColor } from "./roman-venue-programs.ts";
 import { windowPlaces } from "./home-windows.ts";
+import { residentsAt, standingPlaces } from "./household-places.ts";
 import { litFloor, roomLight } from "./room-light.ts";
 import { drawLiftDoors, isLiftLinked, type WalkLift } from "./vertical-links.ts";
 
@@ -178,7 +179,8 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
     const windows = !hall && !underground && WINDOW_ROOMS.has(room.type ?? "") && isHomeRoom(place, room)
       ? windowPlaces(glazed.map(([a, b]) => [toRoom(a), toRoom(b)] as const), width, depth, recorded, doorAt, [-turn, 0],
         frame.windows?.map(toRoom)) : [];
-    const homePlaces = [...furnished.homePlaces ?? [], ...windows];
+    const seated = furnished.homePlaces ?? [], homePlaces = [...seated, ...windows,
+      ...!hall && isHomeRoom(place, room) ? standingPlaces(room, residentsAt(place, index), seated, width, depth, { door: doorAt, apron: APRON }, recorded) : []];
     for (const seat of furnished.seats) furnishRobot(local, seat);
     const inRoom = ([x, y, z]: readonly number[]): Point3 =>
       [cx + turn * (across ? -across * (z ?? 0) : x ?? 0) * k, (y ?? 0) * k, cz + turn * (across ? across * (x ?? 0) : z ?? 0) * k];
