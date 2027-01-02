@@ -32,6 +32,9 @@ describe("Living station platform waiting crowd", () => {
     const waiters = stationPlatformWaiters(
       "berlin", map, { "hub-friedrichstrasse": 618 }, services, [], [], 616, 15, 1,
     );
+    const at = (near: boolean) => stationPlatformWaiters("berlin", map, { "hub-friedrichstrasse": 618 }, services, [], [], 616, 15, 1, () => near);
+    assert.deepEqual(at(false), []);
+    assert.deepEqual(at(true), waiters);
     assert.ok(waiters.length >= 20 && waiters.length <= 60, `expected 20..60 waiters, got ${waiters.length}`);
     const activities = new Set(waiters.map((w) => w.activity));
     assert.ok(waiters.some((w) => w.posture === "seated" && (w.rest as { kind?: string } | undefined)?.kind === "transit"), "expected seated bench sitters in relaxed transit rest pose");

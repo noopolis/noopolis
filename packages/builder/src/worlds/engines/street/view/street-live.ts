@@ -26,6 +26,7 @@ import { streetPose, streetServices, walkwayMesh, type CohortDoor, type Recorded
 import { streetFleet } from "../layout/street-vehicles.ts";
 import { streetLampPools, type LampStream } from "../layout/street-lights.ts";
 import { waitingRiders } from "../layout/street-platform-crowd.ts";
+import { stationWindow } from "./street-station-window.ts";
 import { createPlatformFlows } from "./street-platform-flows.ts";
 import { mergeStationPlatformWalkers } from "./street-platform-waiters.ts";
 import { hauptbahnhofCrowdPoses } from "./berlin-hbf-crowd.ts";
@@ -116,8 +117,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   let cachedSentimentFrame: unknown = null, cachedSentiments: Readonly<Record<string, LiveAgentSentiment>> | undefined;
   const scale = drawScale(city), street = city.residentScale ?? 1, roadMoment = roadClock();
   const responses = emergencyTraffic(project.id, scale, sirens);
-  const driveSide = cityDriveSide(city.mapCity);
-  const streetLamps = streetLampPools(city);
+  const driveSide = cityDriveSide(city.mapCity), streetLamps = streetLampPools(city);
   const platformFlows = createPlatformFlows(city);
   const cohortDoor: CohortDoor = (placeId) => {
     if (!placeId) return undefined;
@@ -355,11 +355,11 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const frameVehicles = openUnderground
         ? baseVehicles.map(v => isVisibleUndergroundVehicle(v, openUnderground, maxDepthMetres) ? { ...v, underground: false } : v)
         : baseVehicles;
-      const exchange = platformFlows(walkersNow, frameVehicles, renderTick, Math.min(5, tickSec));
+      const near = overlay ? undefined : stationWindow(camera), exchange = platformFlows(walkersNow, frameVehicles, renderTick, Math.min(5, tickSec), near);
       drawnVehicles = exchange.vehicles;
       yield;
-      const waiting = mergeStationPlatformWalkers(city.mapCity, map, frame?.crowd?.at, departureBoards.circuits(tickSec), departureBoards.vehicles(), exchange.walkers, renderTick, tickSec, scale, hallOpen(map, camera))
-        .concat(hauptbahnhofCrowdPoses(city.mapCity, map, overlay?.id, floor, renderTick, tickSec, scale, undefined, stationStands));
+      const waiting = mergeStationPlatformWalkers(city.mapCity, map, frame?.crowd?.at, departureBoards.circuits(tickSec), departureBoards.vehicles(), exchange.walkers, renderTick, tickSec, scale, hallOpen(map, camera), near)
+        .concat(hauptbahnhofCrowdPoses(city.mapCity, map, overlay?.id, floor, renderTick, tickSec, scale, undefined, stationStands, near));
       const hidden = stationStands ? hbfUnderStreet(map, overlay?.id, floor) : undefined, minute = layer.motion?.minute ?? frame?.daylight?.minute, stands = venueStands(map, minute, camera, overlay, city.buildings, again, canvas);
       yield;
       const prepared = yield* walkers.prepareSteps({

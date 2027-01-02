@@ -1,5 +1,6 @@
 // Living Berlin Hauptbahnhof winter-dressed commuter crowd driven by the simulation clock:
 // places in the halls, on the escalators, the forecourt and the lower platforms (berlin-hbf-crowd-places.ts), detailed look only.
+import type { StationWindow } from "./street-station-window.ts";
 import { walkPhaseFromDistance } from "../../../shared/layout/index.ts";
 import { liveNoise, renderLook, type RenderLook } from "../../../core/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
@@ -55,10 +56,11 @@ export function hauptbahnhofCrowdPoses(
   scale: number,
   look: RenderLook = renderLook(),
   modelStands = true,
+  near?: StationWindow,
 ): StreetPose[] {
   if (!modelStands || look !== "detailed" || cityId !== "berlin" || !map) return [];
   const hbf = findHauptbahnhof(map);
-  if (!hbf) return [];
+  if (!hbf || (near && !near(...hbf.box))) return [];
   const frame = hauptbahnhofFrame(hbf);
   const underground = cutawayId === "hauptbahnhof" && cutawayFloor === 0;
   const spots = underground ? (tiefSpots ??= spotsOf(HBF_TIEF_PLACES)) : (hallSpots ??= spotsOf(HBF_HALL_PLACES));

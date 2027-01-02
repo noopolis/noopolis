@@ -12,6 +12,8 @@ describe("hauptbahnhofCrowdPoses", () => {
 
     const hall = hauptbahnhofCrowdPoses("berlin", berlin, null, null, 120, 5, 1, "detailed");
     const tief = hauptbahnhofCrowdPoses("berlin", berlin, "hauptbahnhof", 0, 120, 5, 1, "detailed");
+    expect(hauptbahnhofCrowdPoses("berlin", berlin, null, null, 120, 5, 1, "detailed", true, () => false)).toEqual([]);
+    expect(hauptbahnhofCrowdPoses("berlin", berlin, null, null, 120, 5, 1, "detailed", true, () => true)).toEqual(hall);
     expect(hall.length).toBeGreaterThanOrEqual(40);
     expect(tief.length).toBeGreaterThanOrEqual(15);
     expect([...hall, ...tief].every((pose) => pose["unfading"] === true), "one opacity for all, so that they share their draws").toBe(true);
