@@ -20,6 +20,7 @@ import { findCityById } from "./city-registry.ts";
 import { createTerrainField, type TerrainPlateauSpec } from "./city-map-terrain.ts";
 import type { Point2 } from "./street-path-types.ts";
 import { TREE_KINDS, type TreeKind } from "./city-tree-species.ts";
+import { decodeOpeningRoofs, openingRoofFootprints, type OpeningRoofFootprints } from "./city-map-opening-roofs.ts";
 import { joinOpeningDetails, openingDetailParts, type CityDetailMode, type OpeningCityDetail } from "./city-opening-details.ts";
 import { fittedRoof } from "./city-map-fitted-roof.ts";
 import { readRoofModel, type CityRoofsFile } from "./city-map-roof-model.ts";
@@ -119,6 +120,7 @@ export const cityMapLoaded = (id: string): boolean => {
 };
 
 const decoded = new Map<string, { file: CityMapFile; map: CityMap }>();
+const roofFootprints = new WeakMap<CityMap, OpeningRoofFootprints>();
 
 /** A city's decoded map. Throws in a browser that has not awaited loadCityMap(id). */
 export function cityMap(id: string): CityMap {
@@ -133,7 +135,10 @@ export function cityMap(id: string): CityMap {
 export function openingRenderDetails(map: CityMap) {
   const files = cityMapFiles(map.city), stream = files?.openingDetail;
   if (!files || !stream || decoded.get(map.city)?.map !== map) return;
-  return { stream, async decode(additional: readonly OpeningCityDetail[], signal: AbortSignal): Promise<CityMap | undefined> {
+  const footprints = roofFootprints.get(map);
+  const roofs = (file: CityRoofsFile, signal: AbortSignal) =>
+    footprints ? decodeOpeningRoofs(file, map.buildings, footprints, signal) : Promise.resolve([]);
+  return { stream, roofs, async decode(additional: readonly OpeningCityDetail[], signal: AbortSignal): Promise<CityMap | undefined> {
     const details = joinOpeningDetails(stream.first, additional);
     const next = await decodeCityMapSliced(map.city, { ...files, ...details }, () => signal.aborted);
     if (next && additional.length === openingDetailParts.length - 1) {
@@ -246,6 +251,8 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
       ...(label && { name: label }), ...(status && { status }), centre: [x / Math.max(1, outer.length), z / Math.max(1, outer.length)], box,
     };
   });
+  const openingFootprints = replaceableYards && !file.buildings.measured
+    ? openingRoofFootprints(buildings, kept, file.buildings.rings.length) : undefined;
   if (roofs) yield* readRoofs(roofs, buildings);
   for (const index of file.buildings.outline) {
     const outline = buildings[index];
@@ -367,6 +374,7 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
     ...(file.districts?.length && { districts: { value: file.districts, enumerable: false } }),
     ...(file.treeSpecies && treeColumns(file.treeSpecies)),
   });
+  if (openingFootprints) roofFootprints.set(map as CityMap, openingFootprints);
   if (id === "pompeii") patchPompeiiHinterlandTrees(map as CityMap);
   return map as CityMap;
 }

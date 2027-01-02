@@ -245,6 +245,8 @@ export class Resident {
     return this.overview ?? tile;
   }
 
+  contains(tile: MapTile): boolean { return this.tile === tile || this.overview === tile; }
+
   release(released: MapTile[]): void {
     released.push(this.tile);
     if (this.overview) released.push(this.overview);

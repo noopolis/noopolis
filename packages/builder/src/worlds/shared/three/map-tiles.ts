@@ -57,6 +57,8 @@ export interface TileSource {
   idle?(): boolean;
   // One step of streaming the map in, run first in each frame's time slice until `deadline` (a `now()` reading).
   step?(deadline: number): void;
+  /** Report a current tile selected for drawing, excluding a stale stand-in or a shadow caster. */
+  onTileDrawn?(level: number, column: number, row: number): void;
   // A count that changes whenever tile boxes may have changed; arriving is true while an async source is on its way; approach runs once district detail is wanted; sweep releases idle street data at overview.
   generation?(): number; arriving?(): boolean; approach?(): void; sweep?(idleMs: number): void;
 }
@@ -303,6 +305,10 @@ export class MapTiles {
     this.waiting += made;
     const fades = this.fades?.frame(this.now(), { drawn, seen, levels }, tiles, use);
     if (this.replaced.frame(this.now(), drawn, tiles, fades, released) || this.fades?.busy) this.waiting++;
+    if (this.source.onTileDrawn) for (const [key, tile] of drawn) {
+      const current = this.resident.get(key);
+      if (current?.contains(tile) && !this.stale.has(key)) this.source.onTileDrawn(tile.level, tile.column, tile.row);
+    }
     const visible = [...tiles];
     if (fades) visible.sort((a, b) => a.level - b.level);
     return { tiles: visible, released, ...(fades && { fades }),

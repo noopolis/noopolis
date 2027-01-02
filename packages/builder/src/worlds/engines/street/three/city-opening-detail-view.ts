@@ -1,6 +1,6 @@
 import { WORLD_FIRST_VIEW_READY_EVENT } from "../../../core/index.ts";
 import type { AxisView } from "../../../shared/layout/index.ts";
-import { openingRenderDetails, type CityMap } from "../layout/city-map-data.ts";
+import { openingRenderDetails, type CityMap, type MapBuilding } from "../layout/city-map-data.ts";
 import type { OpeningCityDetail, OpeningDetailDirection } from "../layout/city-opening-details.ts";
 
 type NextPart = OpeningDetailDirection | "outer";
@@ -15,32 +15,50 @@ function direction(first: AxisView, next: AxisView): OpeningDetailDirection | un
 
 export type OpeningDetailView = (view: AxisView, usable: boolean, redraw: () => void, signal: AbortSignal, space: HTMLElement | null) => void;
 
-export function openingCityDetailView(map: CityMap, apply: (next: CityMap, parts: number, complete: boolean, signal: AbortSignal) => Promise<void>): OpeningDetailView | undefined {
+export function openingCityDetailView(map: CityMap,
+  apply: (next: CityMap, parts: number, signal: AbortSignal) => Promise<void>,
+  partial: (buildings: readonly MapBuilding[], drawn: () => void) => void,
+): OpeningDetailView | undefined {
   const detail = openingRenderDetails(map);
   if (!detail) return;
-  const { stream, decode } = detail;
+  const { stream, decode, roofs } = detail;
   let first: AxisView | undefined, current: AxisView, wanted: OpeningDetailDirection | undefined;
-  let bound = false, ready = false, lowPriority = false, desired = 0, applied = 0, pending = 0, applying = false;
+  let bound = false, ready = false, lowPriority = false, pending = 0, completing = false;
+  let roofWork = Promise.resolve(), drawn = false;
   let idle: ReturnType<typeof setTimeout> | undefined;
+  let finishTimer: ReturnType<typeof setTimeout> | undefined;
   let stopWaiting: (() => void) | undefined;
   let touch: { id: number; x: number; y: number } | undefined;
   const asked = new Set<NextPart>(), retried = new Set<NextPart>(), received = new Map<NextPart, OpeningCityDetail>();
 
-  async function fill(signal: AbortSignal, redraw: () => void): Promise<void> {
-    desired = received.size;
-    if (applying) return;
-    applying = true;
-    try {
-      while (applied < desired && !signal.aborted) {
-        const batch = [...received.values()];
-        const next = await decode(batch, signal);
-        if (!next || signal.aborted) break;
-        await apply(next, batch.length, batch.length === ring.length + 1, signal);
-        if (signal.aborted) break;
-        applied = batch.length;
-        redraw();
-      }
-    } finally { applying = false; }
+  function complete(signal: AbortSignal, redraw: () => void, offscreen = false): void {
+    if (completing || signal.aborted || received.size !== ring.length + 1) return;
+    // Do not replace the backdrop while the dragged view still builds its first new roof.
+    if (wanted && !drawn && !offscreen) {
+      finishTimer ??= setTimeout(() => complete(signal, redraw, true), 4_000);
+      return;
+    }
+    clearTimeout(finishTimer);
+    completing = true;
+    void roofWork.then(async () => {
+      const next = await decode([...received.values()], signal);
+      if (!next || signal.aborted) return;
+      await apply(next, received.size, signal);
+      redraw();
+    }).catch(() => { completing = false; });
+  }
+
+  function extendRoofs(page: OpeningCityDetail, signal: AbortSignal, redraw: () => void): void {
+    roofWork = roofWork.then(async () => {
+      if (signal.aborted) return;
+      const buildings = await roofs(page.roofs, signal);
+      if (signal.aborted) return;
+      partial(buildings, () => {
+        drawn = true;
+        complete(signal, redraw);
+      });
+      redraw();
+    }).catch(() => {});
   }
 
   function order(): OpeningDetailDirection[] {
@@ -60,8 +78,8 @@ export function openingCityDetailView(map: CityMap, apply: (next: CityMap, parts
     void stream.load(part, lowPriority ? "low" : undefined).then((page) => {
       if (signal.aborted) return;
       received.set(part, page);
-      // A drag needs its neighboring detail now. Without a drag, apply the background pages together.
-      if (part === wanted || received.size === ring.length + 1) void fill(signal, redraw).catch(() => {});
+      extendRoofs(page, signal, redraw);
+      complete(signal, redraw);
     }).catch(() => {
       if (!retried.has(part)) { retried.add(part); asked.delete(part); }
     }).finally(() => {
@@ -75,8 +93,7 @@ export function openingCityDetailView(map: CityMap, apply: (next: CityMap, parts
     wanted = side;
     if (!ready || signal.aborted) return;
     clearTimeout(idle);
-    if (received.has(side)) void fill(signal, redraw).catch(() => {});
-    else if (pending < 2 && !asked.has(side)) request(side, signal, redraw);
+    if (pending < 2 && !asked.has(side)) request(side, signal, redraw);
   }
 
   function schedule(signal: AbortSignal, redraw: () => void): void {
@@ -135,7 +152,11 @@ export function openingCityDetailView(map: CityMap, apply: (next: CityMap, parts
       for (const kind of ["pointerup", "pointercancel", "lostpointercapture"]) {
         space.addEventListener(kind, () => { touch = undefined; schedule(signal, redraw); }, { signal, passive: true });
       }
-      signal.addEventListener("abort", () => { clearTimeout(idle); stopWaiting?.(); }, { once: true });
+      signal.addEventListener("abort", () => {
+        clearTimeout(idle);
+        clearTimeout(finishTimer);
+        stopWaiting?.();
+      }, { once: true });
     }
     if (usable) { lowPriority = false; open(view, signal, redraw); }
     const side = first && !touch ? direction(first, view) : undefined;

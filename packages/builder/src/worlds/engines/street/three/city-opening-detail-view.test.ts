@@ -22,7 +22,7 @@ test("loads the dragged side at low priority after tile progress stops", async (
   const space = new EventTarget() as HTMLElement;
   Object.assign(space, { closest: () => pane });
   const control = new AbortController();
-  const update = openingCityDetailView({ city: "amsterdam" } as CityMap, async () => {});
+  const update = openingCityDetailView({ city: "amsterdam" } as CityMap, async () => {}, () => {});
   expect(update).toBeDefined();
   try {
     update!(view, false, () => {}, control.signal, space);

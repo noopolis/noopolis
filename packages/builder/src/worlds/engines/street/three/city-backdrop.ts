@@ -11,6 +11,7 @@
 // glowing red. After dusk the street lamps and red windows light the ground and walls round them from a light map
 // baked once (city-backdrop-light.ts). Each tile records the vertices every building takes, so a building opened in the cutaway, and those
 // standing in front of it, can be left out of the solid city.
+import { openingRoofTiles, type OpeningRoofTiles } from "./city-backdrop-roof-tiles.ts";
 import { WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { BRIDGE_Y, GROUND_Y, VIADUCT_TRACK_Y, WATER_Y } from "../layout/city-map-levels.ts";
 import { waterLevel } from "../layout/city-canal-level.ts";
@@ -85,7 +86,7 @@ export function streetDetailCeiling(map: CityMap): number {
 type BackdropOptions = BuildingOptions & { streamed?: boolean; framed?: boolean; interiors?: ReadonlyMap<string, number> | undefined };
 
 /** The map's backdrop, leaving out the buildings in `skip` (and any outline's parts when the outline is in it). */
-export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: BackdropOptions = {}): Backdrop {
+export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: BackdropOptions = {}): Backdrop & Partial<OpeningRoofTiles> {
   const index = new BackdropIndex(map, skip, options.streamed);
   const prisms = new WeakMap<MapBuilding, BuildingPrism>();
   const wholeHouses = new WeakMap<MapBuilding, NonNullable<BuildingPrism["whole"]>>();
@@ -239,13 +240,14 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     idle: warmLandmarks(map, skip, 2.5),
     levels,
   };
+  const roofUpdates = map.city === "amsterdam" ? openingRoofTiles(tiles, index, levels) : undefined;
   const land = new BackdropSink(1 << 10);
   const palette = groundPalette(map.city), city = findCityById(map.city);
   if (map.hasTerrain) drawTerrainFallbackLand(land, map, palette.land.color);
   else land.polygon([map.outline], GROUND_Y, palette.land.color);
 
   return {
-    tiles,
+    tiles, ...roofUpdates,
     land: land.result(),
     reach: Math.max(-l, r) + Math.max(-n, f) + GROUND_Y + top + maxTerrain,
     ...(map.hasTerrain && { hasTerrain: true }),

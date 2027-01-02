@@ -99,7 +99,8 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
       };
     }
     if (city === "amsterdam") {
-      drawn.openingDetails = openingCityDetailView(map, async (next, parts, complete, signal) => {
+      let hasSectionRoofs = false;
+      drawn.openingDetails = openingCityDetailView(map, async (next, parts, signal) => {
         const updated = cityBackdrop(next, skip, options);
         // A refinement reuses the active tile stream, so its replacement index must be ready first.
         await decodeSteps((function* () {
@@ -109,7 +110,10 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
         renderedMap = next;
         const previous = drawn.mesh.backdrop;
         // Keep the tiles on screen until their replacements are ready, including late garden geometry.
-        const tiles = { ...updated.tiles, levels: updated.tiles.levels.map((level) => ({ ...level, keepOnRoofChange: false })) };
+        // The block level already has the streamed roofs and does not draw yards.
+        if (hasSectionRoofs && backdrop.blockRoofVersions) updated.keepBlockRoofs?.(backdrop.blockRoofVersions);
+        const levels = updated.tiles.levels.map((level, i) => ({ ...level, keepOnRoofChange: hasSectionRoofs && i === 1 }));
+        const tiles = { ...updated.tiles, levels };
         const refined = {
           ...updated, tiles, ...(previous && { refines: previous.tiles }),
           onRefined: () => {
@@ -119,7 +123,14 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
           },
         };
         drawn.mesh.backdrop = refined;
-        if (complete) drawn.openingDetails = undefined;
+        drawn.openingDetails = undefined;
+      }, (buildings, onDrawn) => {
+        if (!buildings.length) return;
+        hasSectionRoofs = true;
+        backdrop.addRoofs?.(buildings, () => {
+          drawn.drawnDetailParts = (drawn.drawnDetailParts ?? 0) + 1;
+          onDrawn();
+        });
       });
       let own = amsterdamHall(map);
       drawn.refresh = () => {
