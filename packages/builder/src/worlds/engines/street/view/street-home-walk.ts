@@ -187,7 +187,8 @@ export class HomeWalks {
       const end = stop.walk?.route(1, Number(pose["interiorScale"] ?? pose.scale ?? 1)).heading;
       const chairFloor = spot.chair?.at[1] ?? spot.floorY;
       const stand: [number, number, number] = [point.at[0], chairFloor, point.at[2]];
-      stop.seat = { stand, facing: end ?? sitting?.facing ?? spot.heading, settled: stop.walk ? 0 : settled ?? 1,
+      stop.seat = { stand, ...(spot.dining && { dining: true }),
+        ...(spot.dining && spot.rest?.act === "scroll" && { reading: { elapsed: 0, remaining: Infinity } }), facing: end ?? sitting?.facing ?? spot.heading, settled: stop.walk ? 0 : settled ?? 1,
         ...spot.chair && { chair: { ...spot.chair, height: Number(stop.pose.at?.[1]) + robotSeatHeight * spot.scale - chairFloor } } };
     }
     const phone = spot?.rest?.kind === "stand" && (spot.rest.act === "scroll" || spot.rest.act === "call");
@@ -287,7 +288,7 @@ export class HomeWalks {
     }
     // Stand up before walking away; sit down once there.
     if (stop.rise) {
-      const seat = stop.rise.seat, length = RISE_SECONDS * (seat.chair ? CHAIR_STRETCH : 1);
+      const seat = stop.rise.seat, length = seat.dining ? 133 / 24 : RISE_SECONDS * (seat.chair ? CHAIR_STRETCH : 1);
       seat.settled -= seconds / length;
       if (seat.settled > 0) return { ...stop.rise.pose, sit: { ...seat, rising: true } };
       seconds = -seat.settled * length;
@@ -296,8 +297,16 @@ export class HomeWalks {
     const { walk, pose } = stop;
     if (!walk) {
       if (stop.seat && stop.seat.settled < 1) {
-        stop.seat.settled = Math.min(1, stop.seat.settled + seconds / (SIT_SECONDS * (stop.seat.chair ? CHAIR_STRETCH : 1)));
+        const duration = stop.seat.dining ? 136 / 24 : SIT_SECONDS * (stop.seat.chair ? CHAIR_STRETCH : 1);
+        const left = (1 - stop.seat.settled) * duration;
+        stop.seat.settled = Math.min(1, stop.seat.settled + seconds / duration);
+        seconds = Math.max(0, seconds - left);
         if (stop.seat.settled < 1) return { ...pose, sit: { ...stop.seat } };
+      }
+      if (stop.seat?.reading) {
+        const reading = stop.seat.reading;
+        reading.elapsed += seconds;
+        return { ...pose, sit: { ...stop.seat, reading: { ...reading } } };
       }
       // Seated on a rolling chair, the chair is drawn with the body, where it was rolled to.
       if (stop.seat?.chair) return { ...pose, sit: { ...stop.seat } };
