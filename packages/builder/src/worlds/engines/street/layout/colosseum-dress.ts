@@ -1,6 +1,7 @@
 // What everybody in the Colosseum wears by the place they sit in, and which face goes on which seat. Attested: senators in
 // bordered togas at the arena, knights and citizens in white togas above them, dark wool higher up, women under the colonnade
 // (Suetonius, Augustus 40 and 44; Calpurnius, Eclogue 7). The shares are ours.
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { BAYS, RANKS } from "./colosseum-plan.ts";
 
 export type Dress = "senator" | "knight" | "citizen" | "elder" | "belted" | "worker" | "poor" | "matron" | "dyed" | "dress";
@@ -26,17 +27,23 @@ export const APART = 5;
 /** A head and its colours for every seat. `heads`: how many heads go with a dress, and the group that shares them; `tints`: how
  *  many colours of hair and skin a head comes in. The same head in the same colours never sits within `APART`, and among
  *  the heads left the one farthest off is taken. `unit`: metres to a world unit; `order` and `bays`: the ranks from the arena up, and into how many parts the ring is cut. */
-export function facesOf<D = Dress>(seats: readonly Placed<D>[], heads: (dress: D) => { readonly group: string; readonly count: number }, tints: number, unit: number,
-  order: readonly string[] = RANKS.map(({ id }) => id), bays = BAYS): Face[] {
+export function facesOf<D = Dress>(...args: Parameters<typeof faceSteps<D>>): Face[] {
+  return finishSteps(faceSteps(...args));
+}
+
+export function* faceSteps<D = Dress>(seats: readonly Placed<D>[], heads: (dress: D) => { readonly group: string; readonly count: number }, tints: number, unit: number,
+  order: readonly string[] = RANKS.map(({ id }) => id), bays = BAYS): WorkSteps<Face[]> {
   // Who sits near: the places of the same rank and the ones above and below it, by bay.
-  const cells = new Map<number, number[]>(), faces: Face[] = [], groups = seats.map(({ dress }) => heads(dress));
+  const cells = new Map<number, number[]>(), faces: Face[] = [], groups: string[] = [];
   const cell = (rank: string, bay: number): number => order.indexOf(rank) * bays + (bay + bays) % bays;
   const near = new Float32Array(64), used = new Uint32Array(64), far = (APART / unit) ** 2;
-  seats.forEach((seat, i) => {
-    const { group, count } = groups[i]!, level = Math.max(0, order.indexOf(seat.rank));
+  for (let i = 0; i < seats.length; i++) {
+    if (i && i % 64 === 0) yield;
+    const seat = seats[i]!, { group, count } = heads(seat.dress), level = Math.max(0, order.indexOf(seat.rank));
+    groups.push(group);
     near.fill(Infinity); used.fill(0);
     for (let rank = Math.max(0, level - 1); rank <= Math.min(order.length - 1, level + 1); rank++) for (let bay = seat.bay - 3; bay <= seat.bay + 3; bay++) for (const j of cells.get(cell(order[rank]!, bay)) ?? []) {
-      if (groups[j]!.group !== group) continue;
+      if (groups[j] !== group) continue;
       const other = seats[j]!.at, d = (other[0] - seat.at[0]) ** 2 + (other[1] - seat.at[1]) ** 2 + (other[2] - seat.at[2]) ** 2;
       if (d >= far) continue;
       const { head, tint } = faces[j]!;
@@ -52,6 +59,6 @@ export function facesOf<D = Dress>(seats: readonly Placed<D>[], heads: (dress: D
     faces.push({ head, tint });
     const at = cell(order[level]!, seat.bay), list = cells.get(at);
     if (list) list.push(i); else cells.set(at, [i]);
-  });
+  }
   return faces;
 }

@@ -135,7 +135,7 @@ export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
       return { models: meshes.map((mesh) => ({ ...model(mesh), ...(wet && (mesh === body.part("cavea") ? { first: SAND_CORNERS } : mesh === body.part("masts") && ROPES)) })), out: awning.out, moving: awning.moving || t !== undefined, ships: word, groundCut: scene?.groundCut };
     },
     people: (camera, now, open, canvas) => {
-      const sits = houseSits(now, canvas), t = open ? undefined : second(), { items: inShow, crew } = ships && t !== undefined ? ships.show.people(camera, t, out, sits) : { items: [], crew: open ? [] : onSand(camera, now, sits) }, stir = ships && t !== undefined ? { level: ships.show.thrill(t), beat: Math.floor(t / 1.7) } : undefined;
+      const sits = houseSits(now, canvas, b), t = open ? undefined : second(), { items: inShow, crew } = ships && t !== undefined ? ships.show.people(camera, t, out, sits) : { items: [], crew: open ? [] : onSand(camera, now, sits) }, stir = ships && t !== undefined ? { level: ships.show.thrill(t), beat: Math.floor(t / 1.7) } : undefined;
       const eye = camera.perspective?.eye, shell = colosseumShell(map, b), [cx, , cz] = body.site.put(0, 0, 0);
       const metres = (x: number, y: number, z: number): readonly [number, number, number] => { const [u, h, v] = body.site.along(x - cx, y - body.site.y0, z - cz); return [u * CITY_UNIT, v * CITY_UNIT, h * CITY_UNIT]; };
       const from = eye && !open && cloth.some((n) => n) ? metres(eye[0]!, eye[1]!, eye[2]!) : undefined;

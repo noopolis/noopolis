@@ -1,6 +1,6 @@
 // Idle-slice scheduler that prepares street building floors and weather surfaces before the first live frame.
 import { automaticPhone } from "../../../shared/three/index.ts";
-import { frameWork, qualityChoice } from "../../../core/index.ts";
+import { frameWork, qualityChoice, type WorkSteps } from "../../../core/index.ts";
 
 export interface IdlePreparer {
   whenPrepared(waitForRealMap: boolean): Promise<void> | null;
@@ -76,4 +76,66 @@ export function catchUpPreparer(steps: () => Generator<Promise<unknown> | void, 
     },
     dispose() { disposed = true; running?.dispose(); },
   };
+}
+
+type PrepareOnce = (key: object, prepare: () => WorkSteps<void>) => void;
+const visibleWork = new WeakMap<object, PrepareOnce>();
+export const visibleStreetWork = (canvas: object) => visibleWork.get(canvas);
+
+// Empty squares can wait for idle time. Visible people need progress even when
+// the city paints continuously. Both pause until the last finger leaves the map.
+export function idleStreetWork(canvas: HTMLCanvasElement, signal: AbortSignal): PrepareOnce | undefined {
+  const space = canvas.parentElement;
+  if (!space || !(globalThis.navigator?.maxTouchPoints > 0) || !automaticPhone() || qualityChoice() !== "auto") return;
+  const fingers = new Set<number>(), started = new WeakSet<object>();
+  const visible: WorkSteps<void>[] = [], background: WorkSteps<void>[] = [];
+  let idle: IdlePreparer | undefined, frame: number | undefined;
+  function* squares(): WorkSteps<void> {
+    while (background.length) {
+      yield* background[0]!;
+      background.shift();
+    }
+    idle = undefined;
+  }
+  const resume = () => {
+    if (fingers.size || signal.aborted || globalThis.document?.hidden) return;
+    if (visible.length && frame === undefined) frame = requestAnimationFrame(advance);
+    if (background.length && !idle) idle = createIdlePreparer(squares());
+  };
+  function advance() {
+    frame = undefined;
+    frameWork("firstFrame", ms => {
+      const until = performance.now() + Math.min(ms, 4);
+      while (visible.length && performance.now() < until) if (visible[0]!.next().done) visible.shift();
+    });
+    resume();
+  }
+  const pause = () => {
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    frame = undefined;
+    idle?.dispose(); idle = undefined;
+  };
+  const opts = { signal, passive: true, capture: true };
+  const lift = (event: PointerEvent) => { fingers.delete(event.pointerId); resume(); };
+  space.addEventListener("pointerdown", event => {
+    if (event.pointerType !== "touch") return;
+    if (event.isPrimary) fingers.clear();
+    fingers.add(event.pointerId);
+    pause();
+  }, opts);
+  space.addEventListener("pointerup", lift, opts);
+  space.addEventListener("pointercancel", lift, opts);
+  globalThis.document?.addEventListener("visibilitychange", () => {
+    if (document.hidden) { fingers.clear(); pause(); }
+    else resume();
+  }, { signal });
+  signal.addEventListener("abort", () => { pause(); visibleWork.delete(canvas); }, { once: true });
+  const enqueue = (queue: WorkSteps<void>[]): PrepareOnce => (key, prepare) => {
+    if (started.has(key) || signal.aborted) return;
+    started.add(key);
+    queue.push(prepare());
+    resume();
+  };
+  visibleWork.set(canvas, enqueue(visible));
+  return "requestIdleCallback" in globalThis ? enqueue(background) : undefined;
 }
