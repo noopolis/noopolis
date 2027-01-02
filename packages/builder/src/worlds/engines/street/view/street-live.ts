@@ -51,7 +51,7 @@ export type TrackedPose = StreetPose | TrafficPose | Anchor;
 export interface TrackEntry { type?: string | undefined; vehicleId?: string | undefined; id: string }
 export type Atmosphere = (Partial<WeatherStreams> & { lamps?: LampStream | undefined }) | null;
 export type { DrawnTraffic } from "./street-walkers.ts";
-export interface StreetLive {
+export interface StreetLive extends Pick<StreetWalkers, "prepareSquares"> {
   set(frame: unknown): Promise<void> | null;
   // Hasten floor preparation on real maps. Return null if ready or safe to prepare on the first frame.
   whenPrepared(): Promise<void> | null;
@@ -117,8 +117,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   let cachedSentimentFrame: unknown = null, cachedSentiments: Readonly<Record<string, LiveAgentSentiment>> | undefined;
   const scale = drawScale(city), street = city.residentScale ?? 1, roadMoment = roadClock();
   const responses = emergencyTraffic(project.id, scale, sirens);
-  const driveSide = cityDriveSide(city.mapCity), streetLamps = streetLampPools(city);
-  const platformFlows = createPlatformFlows(city);
+  const driveSide = cityDriveSide(city.mapCity), streetLamps = streetLampPools(city), platformFlows = createPlatformFlows(city);
   const cohortDoor: CohortDoor = (placeId) => {
     if (!placeId) return undefined;
     const building = city.places.get(placeId)?.building ?? city.buildings.get(placeId);
@@ -156,6 +155,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   }
   const visitors = project.dynamics && createSceneQueues(project.dynamics, locate, scale, canvas);
   return {
+    prepareSquares: walkers.prepareSquares,
     whenPrepared() { return preparer.whenPrepared(Boolean(city.mapSkip)); },
     set(frame) {
       pendingGuests = null;

@@ -6,14 +6,14 @@ import {
   DOT_INSTANCE_FLOATS, projectEye, projectWalkerGroups, visibleGroundBounds, visibleGroundEdges, walkerGroupColor, walkerLod,
   writeDotInstance, writeFigureInstance, type GroupColorKey, type SceneCamera,
 } from "../../../shared/layout/index.ts";
-import { actOf, automaticPhone, calmsCrowd, type Choice, type DotDraw, type Figure, type TrafficInstance, type TrafficItem, type TrafficPose } from "../../../shared/three/index.ts";
+import { actOf, calmsCrowd, type Choice, type DotDraw, type Figure, type TrafficInstance, type TrafficItem, type TrafficPose } from "../../../shared/three/index.ts";
 import {
   nearestWalkCorridor, visibleCrowdSteps, type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
 } from "../layout/street-crowd-placement.ts";
 import { showIsOn } from "../layout/rome-show-hours.ts";
 import { crowdDistricts } from "../layout/street-crowd-districts.ts";
 import { pavementRoom, resolvePeople } from "../layout/street-crowd-lives.ts";
-import { chosenLook, finishSteps, qualityChoice, renderLook, type LiveLooks, type WorkSteps } from "../../../core/index.ts";
+import { chosenLook, finishSteps, renderLook, type LiveLooks, type WorkSteps } from "../../../core/index.ts";
 import { crowdWalkIndexSteps } from "../layout/street-crowd-index.ts";
 import { applyGroupFormations } from "../layout/street-group-formation.ts";
 import { carriagewayBlock } from "../layout/street-square-life.ts";
@@ -23,6 +23,7 @@ import type { StreetPose } from "../three/street-movement.ts";
 import { placeRiders } from "../layout/street-cycle-riders.ts";
 import { ROAD_Y } from "../layout/city-map-levels.ts";
 import type { StreetCut } from "./street-playback-types.ts";
+import { nearbySquares } from "./street-square-preparation.ts";
 import { crowdRoom, prepareCrowdGround, terrainGroundAt } from "./crowd-ground.ts";
 import { ancientWallBlock, outdoorAreas, parkDog, withoutShowSeats } from "./park-activity.ts";
 import { calmCrowdTone, crowdShare, cutawayArea, enamelOf, populationVisuals, sameCrowdTail, SquareFrame, walkerStamp, wornColours, type CrowdTail } from "./street-walker-visuals.ts";
@@ -74,6 +75,7 @@ export interface WalkerFrameInput {
 }
 export interface StreetWalkers {
   prepareCrowd(): WorkSteps<void>;
+  prepareSquares(camera: SceneCamera): WorkSteps<void>;
   prepare(input: WalkerFrameInput): PreparedWalkers;
   prepareSteps(input: WalkerFrameInput, pavementMs?: number): WorkSteps<PreparedWalkers>;
 }
@@ -102,12 +104,11 @@ export function streetCrowdIndex(city: StreetScene, project: Society): CrowdWalk
 }
 
 export function createStreetWalkers(city: StreetScene, project: Society): StreetWalkers {
-  const namedGroups = projectWalkerGroups(project);
-  const speakers = new Set((project.people ?? []).filter(person => agentBody(project, person) === "llm").map(person => person.id));
+  const namedGroups = projectWalkerGroups(project), speakers = new Set((project.people ?? []).filter(person => agentBody(project, person) === "llm").map(person => person.id));
   const { seed, groupCycle, groupBands } = populationVisuals(project);
   // Bodies draw at the scene's body scale; the crowd keeps the street's pace and spacing.
   const scale = drawScale(city), street = city.residentScale ?? 1;
-  const outdoor = outdoorAreas(city), noShow = withoutShowSeats(outdoor);
+  const outdoor = outdoorAreas(city), noShow = withoutShowSeats(outdoor), squares = new SquareFrame();
   const roads = city.carriageways?.length ? city.carriageways
     : city.streetPaths?.roads.length ? city.streetPaths.roads
     : city.streetPaths?.road.edges.map(edge => ({ points: [edge.from, edge.to], halfWidth: 2.4 })) ?? [];
@@ -134,15 +135,13 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
     return crowdIndex;
   };
 
-  const outdoorIds = new Set(outdoor.map(area => area.id)), squares = new SquareFrame();
-  const local = city.mapCity === "amsterdam", vehicleLooks = personalLooks(project, local);
+  const outdoorIds = new Set(outdoor.map(area => area.id)), local = city.mapCity === "amsterdam", vehicleLooks = personalLooks(project, local);
 
   return {
+    prepareSquares: camera => nearbySquares(city, outdoor, camera, seed, street, offCarriageway),
     *prepareCrowd() {
       if (!crowdIndex && city.mapCity && (project.population || project.populationSettings))
         crowdIndex = yield* sceneCrowdIndex(city, outdoor, groupCycle, groupBands);
-      if (city.mapCity && crowdIndex && outdoor.some(a => a.obstructed) && automaticPhone() && qualityChoice() === "auto" && globalThis.navigator?.maxTouchPoints > 0)
-        yield* prepareCrowdGround(city, city.mapCity);
     },
     prepare(input) { return finishSteps(this.prepareSteps(input)); },
     *prepareSteps({ camera, walkers, vehicles, crowd, progress = 1, tickSeconds, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId, library, looks, hidden, minute }, pavementMs) {
@@ -233,6 +232,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         ? walkerStamp(camera, surveyChanges(), renderTick, minute, crowd?.at, eye ? 1 : crowdShare(robotPx, project.id, selectedId)) : null;
       const wide = kept = city.mapCity && library?.of && !overlay && !hidden && !crowd?.detail && !chosenLook() && camera.scale > crowded
         ? wideCrowd(kept, camera, renderTick, street, outdoor[0]?.y ?? 0.33, [library.of, looks, selectedId, surveyChanges(), crowd?.at, walkLinks, recordedCohortMoving, minute && Math.floor(minute)]) : null;
+      if (city.mapCity && Number.isFinite(pavementMs) && outdoor.some(a => a.obstructed && !a.walled && (staying.size || crowd?.at?.[a.id]))) yield* prepareCrowdGround(city, city.mapCity);
       yield* squares.draw(stamp ?? wide?.stamp ?? null, !colosseumStands(city.mapCity) && (minute === undefined || showIsOn(minute)) ? outdoor : noShow, staying, crowd?.detail ? undefined : crowd?.at, seed, wide?.tick ?? renderTick, street, wide?.bounds ?? squareBounds, (square, existing) => {
         reserved.push(square);
         if (crowd?.detail) {
