@@ -19,7 +19,7 @@ vi.mock("./library/index.ts", async importOriginal => ({
   ...await importOriginal<typeof import("./library/index.ts")>(), loadResidentBody: vi.fn(),
 }));
 
-vi.mock("./flat-body.ts", () => ({ residentClothes: vi.fn(async () => undefined) }));
+vi.mock("./flat-body.ts", async original => ({ ...await original<object>(), residentClothes: vi.fn(async () => undefined) }));
 const heads = vi.hoisted(() => ({ ready: false, made: 0, dropped: 0 }));
 vi.mock("./heads/index.ts", () => ({ RealHeads: class {
   constructor() { heads.made++; }

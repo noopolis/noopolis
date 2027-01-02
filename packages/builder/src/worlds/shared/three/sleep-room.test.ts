@@ -19,7 +19,7 @@ vi.mock("./library/index.ts", async importOriginal => ({
   ...await importOriginal<typeof import("./library/index.ts")>(), loadResidentBody: vi.fn(),
 }));
 // The library bodies carry their own heads here. The pages of the heads and clothes made for these two have tests of their own.
-vi.mock("./flat-body.ts", () => ({ residentClothes: vi.fn(async () => undefined) }));
+vi.mock("./flat-body.ts", async original => ({ ...await original<object>(), residentClothes: vi.fn(async () => undefined) }));
 vi.mock("./heads/index.ts", () => ({ RealHeads: class {
   ready = true;
   load() {}
