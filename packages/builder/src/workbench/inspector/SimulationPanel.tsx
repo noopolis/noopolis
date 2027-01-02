@@ -12,7 +12,7 @@ import {
   type SimulationSection,
   type SimulationValues,
 } from "../../simulation/world/index.ts";
-import { editProject, openDialog, OWN_CHOICE_STEP_SECONDS } from "../shared/index.ts";
+import { editProject, openDialog, OWN_CHOICE_STEP_SECONDS, prioritizeProfileRun } from "../shared/index.ts";
 import { forgetRun } from "../../simulation/live/index.ts";
 
 const labels = { variables: "Variables", generators: "Generators", rules: "Rules" } as const;
@@ -40,6 +40,7 @@ export function SimulationPanel({ s }: { s: Society }): React.JSX.Element {
   // The saved steps belong to the other kind of people, so the session starts again.
   const decide = (on: boolean): void => {
     void forgetRun(s.id).catch(() => {});
+    if (on) prioritizeProfileRun(s.id, on);
     editProject((society) => { setOwnChoice(society, on); return on ? "People decide for themselves. The session starts again." : "People follow their routine. The session starts again."; });
   };
 

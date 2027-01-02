@@ -85,6 +85,7 @@ export {
   mindRunning,
   hasMindWorker,
   pauseProfileRun,
+  prioritizeProfileRun,
   needsModel,
   ownRunModel,
   innerRunModel,

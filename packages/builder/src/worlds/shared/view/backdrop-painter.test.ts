@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AxisView } from "../layout/index.ts";
-import { TREE_CARD, type Backdrop, type TileSource, type TreeSource } from "../three/index.ts";
+import { TREE_CARD, trackTreeLoad, type Backdrop, type TileSource, type TreeSource } from "../three/index.ts";
 import { backdropPainter } from "./backdrop-painter.ts";
 
 const plan = (scale: number, cx = 50, cz = 50, w = 200, h = 200): AxisView => ({
@@ -253,4 +253,23 @@ it("finishes the opening map on a stationary phone even when the clock ticks eve
     now.mockRestore();
     vi.unstubAllGlobals();
   }
+});
+
+it("clears the last map item when the crown atlas request aborts", async () => {
+  const painter = backdropPainter();
+  const camera = plan(2), city = mockBackdrop(mockSource(1), mockTrees(4));
+  for (let frame = 0; frame < 20; frame++) {
+    if (painter.frame(city, camera, true)?.trees && !painter.stats()?.pending) break;
+  }
+  expect(painter.stats()?.pending).toBe(0);
+  const request = new AbortController();
+  const atlas = trackTreeLoad(new Promise<void>((_, reject) => {
+    request.signal.addEventListener("abort", () => reject(request.signal.reason), { once: true });
+  }));
+  expect(painter.stats()).toMatchObject({ pending: 1, asyncOnly: true });
+
+  request.abort();
+  await expect(atlas).rejects.toMatchObject({ name: "AbortError" });
+  expect(painter.stats()?.pending).toBe(0);
+  painter.clear();
 });
