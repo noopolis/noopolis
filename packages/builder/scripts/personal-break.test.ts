@@ -1,0 +1,100 @@
+import {expect,test} from "vitest";
+import {shopFixture} from "./society-shop-fixture.ts";
+import {staffRooms,STAFF_ROOM,DIRECTIONS} from "./society-staff-room.ts";
+import {useThing} from "./society-use.ts";
+import {personalMemory} from "./personal-facts.ts";
+import {personalChoice} from "./personal-choice.ts";
+import {wordings} from "./personal-speech.ts";
+
+function shop() {
+  const m=shopFixture(),w=m.world,place=w.placeOf("nico")!;
+  const agents=m.agents.map(s=>s.id==="nico"?{...s,day:[{at:440,to:place.id},{at:920,to:s.home}]}:s);
+  const rooms=staffRooms(agents,[place],17);
+  for (const [k,v] of rooms.fixtures) w.staffRooms.fixtures.set(k,v);
+  const at=(id:string)=>w.of(id).spot;
+  const enter=(id:string)=>m.begin(id,"go",{to:STAFF_ROOM});
+  const use=(id:string,thing:string,action:string)=>useThing(w,id,thing,action,()=>{},{onHomeAction:t=>m.autonomy.tasks.start({...t,startedSec:w.seconds()})});
+  const step=(seconds:number)=>{
+    m.elapse(seconds);
+    m.autonomy.tasks.advance(w.seconds());
+  };
+  return {...m,agents,place,at,enter,use,step};
+}
+test("a four hour shift creates a fixture only with the new rules",()=>{
+  const {agents,place}=shop();
+  expect(staffRooms(agents,[place],16).fixtures.size).toBe(0);
+  const clerk=agents[1]!;
+  const shift=(length:number)=>staffRooms([{...clerk,day:[{at:420,to:place.id},{at:420+length,to:clerk.home}]}],[place],17);
+  expect(staffRooms([{...clerk,home:place.id,day:[]}],[{...place,kind:"work"}],17).fixtures.size).toBe(1);
+  expect(staffRooms([{...clerk,stationary:true,home:place.id,day:[]}],[place],17).fixtures.size).toBe(0);
+  expect(staffRooms(agents,[{...place,setup:{...place.setup,space:"open"}}],17).fixtures.size).toBe(0);
+  expect(shift(239).fixtures.size).toBe(0);
+  expect(shift(240).fixtures.get(place.id)?.xy).toEqual([0,12]);
+});
+test("walking, a closed door and incomplete use cannot relieve a need",async()=>{
+  const {world:w,enter,step,at,use,begin,spots}=shop();
+  const me=w.of("nico");
+  me.spot="checkout";
+  expect(w.targets("nico").fields["go.to"]).toContain(STAFF_ROOM);
+  expect(w.targets("lucia").fields["go.to"]).not.toContain(STAFF_ROOM);
+  await enter("nico");
+  step(1);
+  expect(at("nico")).not.toBe(STAFF_ROOM);
+  expect(use("nico","toilet","use toilet")).toContain("out of reach");
+  step(20);
+  expect(at("nico")).toBe(STAFF_ROOM);
+  expect(w.inSight("lucia","nico")).toBe(false);
+  expect(w.targets("nico").fields["go.to"]).toEqual(["checkout"]);
+  expect(use("nico","toilet","use toilet")).toContain("120s");
+  step(100);
+  expect(me.finished?.has("use toilet")).toBeFalsy();
+  await begin("nico","go",{to:"checkout"});
+  expect(at("nico")).toBe(STAFF_ROOM);
+  step(20);
+  expect(me.finished?.has("use toilet")).toBe(true);
+  use("nico","sink","wash hands");
+  step(30);
+  use("nico","tap","drink water");
+  step(22);
+  expect(me.finished?.has("drink water")).toBe(true);
+  await begin("nico","go",{to:"checkout"});
+  step(1);
+  expect(at("nico")).not.toBe("checkout");
+  step(20);
+  expect(at("nico")).toBe("checkout");
+  expect(spots).toEqual(expect.arrayContaining(["nico@dia-market:staff bathroom","nico@dia-market:checkout"]));
+});
+test("a visitor learns from clear directions, then discovers a shut door only on arrival",async()=>{
+  const {world:w,place,enter,step,at}=shop();
+  const guest=w.of("lucia");
+  guest.spot="checkout";
+  const l={line:"1",speaker:w.nameOf("nico"),who:w.nameOf("nico"),called:true,place:place.id,minute:520,read:false,
+    text:DIRECTIONS,untilSec:w.seconds()};
+  guest.heard.push({...l,band:"partial"});
+  expect(w.targets("lucia").fields["go.to"]).not.toContain(STAFF_ROOM);
+  guest.heard.push({...l,line:"2",band:"clear"});
+  await enter("nico");
+  step(20);
+  expect(w.targets("lucia").fields["go.to"]).toContain(STAFF_ROOM);
+  await enter("lucia");
+  expect(at("lucia")).not.toBe("back hallway");
+  step(20);
+  expect(at("lucia")).toBe("back hallway");
+  expect(w.targets("lucia").fields["use.thing"]).toEqual([]);
+  expect(guest.finished).toBeUndefined();
+  expect(at("nico")).toBe(STAFF_ROOM);
+});
+test("a worker chooses the trip and a customer can ask without knowing the room",()=>{
+  const {world:w,view,agents,step}=shop();
+  const [lucia,nico]=agents;
+  const clerk=personalMemory(nico!,"staff",true),other=personalMemory(lucia!,"guest",true);
+  clerk.observe(w,view,undefined);other.observe(w,view,undefined);
+  step(5*3600);
+  w.of("nico").spot=w.of("lucia").spot="checkout";
+  const f=clerk.observe(w,view,undefined);
+  expect(personalChoice(f,1,{mode:"plain",expression:"personal"}).chosen.option.params.to).toBe(STAFF_ROOM);
+  const g=other.observe(w,view,undefined);
+  expect(g.legal.some(o=>o.params.to===STAFF_ROOM)).toBe(false);
+  const ask=g.legal.find(o=>o.speech?.topic==="washroom")?.speech;
+  expect(wordings(ask!)).toEqual(["Is there a bathroom I can use?"]);
+});

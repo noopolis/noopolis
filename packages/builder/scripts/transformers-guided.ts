@@ -7,7 +7,7 @@ export type TextMessage = { role: "system" | "user" | "assistant"; content: stri
 interface Ids { dims: number[]; tolist: () => bigint[][] }
 interface Tokenizer {
   (text: string, options: { add_special_tokens: boolean }): { input_ids: Ids };
-  apply_chat_template: (messages: TextMessage[], options: { tokenize: false; add_generation_prompt: true }) => unknown;
+  apply_chat_template: (messages: TextMessage[], options: { tokenize: false; add_generation_prompt: true; enable_thinking?: boolean }) => unknown;
   decode: (ids: readonly (number | bigint)[], options?: { skip_special_tokens?: boolean }) => string;
 }
 interface Model {
@@ -34,7 +34,7 @@ function vocabOf(pipe: GuidedPipe, size: number): string[] {
 
 /** A generator over one chat prompt that continues the assistant's reply after a given prefix. */
 export function guidedGenerator(pipe: GuidedPipe, messages: TextMessage[]): TextGenerator {
-  const prompt = String(pipe.tokenizer.apply_chat_template(messages, { tokenize: false, add_generation_prompt: true }));
+  const prompt = String(pipe.tokenizer.apply_chat_template(messages, { tokenize: false, add_generation_prompt: true, enable_thinking: false }));
   const eos = [pipe.model.generation_config?.eos_token_id ?? []].flat();
   const text = (ids: readonly bigint[]): string => (ids.length ? pipe.tokenizer.decode(ids, { skip_special_tokens: true }) : "");
   const run = async (prefix: string, maxTokens: number, rule: Rule, penalty: number): Promise<string> => {

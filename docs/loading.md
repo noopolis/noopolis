@@ -59,6 +59,7 @@ guards it for Amsterdam and Imperial Rome.
 | `manifest` (three.js, world engines) | 0.82 MB | a page that draws a world, or on intent (pointing at a project) |
 | `engine-payload` (Simfile, Spawnfile) | 0.42 MB | a live session, a world check, an export |
 | `check-payload` (exported checks) | 0.34 MB | an export |
+| `export-payload` (packed tool filter, composed world) | 0.18 MB | an export |
 
 The offline file inlines all of them in one deferred script placed after its shell.
 

@@ -64,10 +64,12 @@ function summary(entry: Loose, name: Namer): string {
     case "board": return who + " boards " + field(entry, "line");
     case "stop": return who + " rides " + field(entry, "line") + " · stop " + field(entry, "stop");
     case "arrive": return who + " arrives at " + name(field(entry, "place"));
-    case "hand": return who + " hands " + field(entry, "item") + " to " + name(field(entry, "to"));
+    case "hand": return who + " offers " + field(entry, "item") + " to " + name(field(entry, "to"));
     case "take": return who + " takes " + field(entry, "item") + (field(entry, "from") ? " from " + name(field(entry, "from")) : "");
     case "wait": return who + " waits for " + field(entry, "for");
     case "dress": return who + " · " + field(entry, "thing");
+    case "activity": return text || who + " · " + field(entry, "activity");
+    case "health": return text || who + " · " + field(entry, "event");
     default: return who + " · " + kind + (text ? " · " + text : "");
   }
 }

@@ -83,11 +83,12 @@ test("eventLines turns presence, message, dm, rule, road and rejection events in
       { kind: "rule.fired", actor: "press_arrival", target: "global", payload: {} },
       { kind: "navigation.closed", target: "road/canal", payload: {} },
     ],
-    actResults: [{ status: "rejected", reason: "closed" }],
+    actResults: [{ status: "rejected", reason: "closed" }, { act_id: "mind-mara-1", accepted: false, code: "already_travelling" },
+      { act_id: "mind-mara-2", accepted: true }],
   });
 
   const lines = eventLines(reply, project, baseInput);
-  assert.equal(lines.length, 12);
+  assert.equal(lines.length, 13);
 
   // Delivered message: only m.from is a mention; names inside free text stay plain text.
   const msg = lines[0]!;
@@ -155,6 +156,7 @@ test("eventLines turns presence, message, dm, rule, road and rejection events in
   // Road and act rejection lines remain plain text.
   assert.deepEqual(lines[10]!.parts, ["Canal Road closed"]);
   assert.deepEqual(lines[11]!.parts, ["Action refused · closed"]);
+  assert.deepEqual(lines[12]?.parts, ["Action refused · already_travelling"]);
 });
 
 test("a session's first tick sets everyone down at home without saying they arrived", () => {

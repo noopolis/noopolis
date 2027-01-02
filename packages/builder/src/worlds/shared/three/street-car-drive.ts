@@ -72,8 +72,7 @@ export class StreetDrivers {
     for (const [i, id] of names.entries()) {
       const targets = carRider(car.id, spots[i]!, car.right);
       if (!targets) continue;
-      const person = lookModel("person", id, "standing", false, undefined, looks?.profile?.(id));
-      const skin = person?.close[0]?.skin ?? person?.near[0]?.skin;
+      const skin = lookModel("person", id, "standing", false, undefined, looks?.profile?.(id))?.frame?.skin;
       if (!skin) continue;
       this.riders.push({ shape: empty, at: car.at, scale: car.scale, turn: item.turn, step: 0, ink: [0, 0, 0], deformation: null,
         character: { id, character: looks?.character?.(id) ?? "custom/man", rest: skin.rest, measures: skin.measures,

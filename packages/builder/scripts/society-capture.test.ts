@@ -19,15 +19,37 @@ const lines = (file: RunFile | undefined): unknown[] => (file?.text ?? "").split
 const inMemory = (mind: SocietyModule): SocietyModule => ({ ...mind, openBrowserMemory: (options) => mind.openBrowserMemory({ ...options, ledger: "memory" }) });
 
 describe("society capture", () => {
+  it("distinguishes a spoken line, a deliberate pause and a turn without action from the model's private reply", async () => {
+    const mind = inMemory(societyModule(await loadMindModule() as unknown as Record<string, unknown>));
+    const events: SocietyEvent[] = [];
+    const nora = { ...agent("nora", "Nora Lin"), brief: 'Script: say {"text":"Tea?"} | wait {}' };
+    const run = await startSociety(mind, { agents: [nora], places, models: { nora: test },
+      narrator: null, local: null, seed: "evening", beatMs: 0, post: event => events.push(event) });
+    try {
+      let turns = 0;
+      for (let tick = 0; tick < 60 && turns < 3; tick++) {
+        const elapsed = Math.floor(tick / 2);
+        run.observe({ time: "09:" + String(elapsed).padStart(2, "0"), minute: 540 + elapsed, day: 0, tick, simTimeSec: 32400 + tick * 30,
+          agents: [{ id: "nora", place: "home-1", moving: false }] });
+        if (tick) run.step();
+        await run.idle();
+        turns = events.filter(event => event.kind === "state" && event.note === "thought").length;
+      }
+      expect(events.filter(event => event.kind === "say")).toMatchObject([{ text: "Tea?" }]);
+      expect(events.filter(event => event.kind === "act")).toMatchObject([{ text: "waits" }]);
+      expect((await run.history("nora")).decisions.map(d => d.chose)).toEqual(["no action", "waits", "speaks"]);
+    } finally { run.stop(); }
+  }, 30000);
+
   it("exports each model agent's Daimon records and Mneme ledger at a local run's paths", async () => {
     const mind = inMemory(societyModule(await loadMindModule() as unknown as Record<string, unknown>));
     const events: SocietyEvent[] = [];
     let wakes = 0;
-    let acted = (): void => undefined;
-    const done = new Promise<void>((resolve) => { acted = resolve; });
+    let finished = (): void => undefined;
+    const done = new Promise<void>((resolve) => { finished = resolve; });
     const post = (event: SocietyEvent): void => {
       events.push(event);
-      if (event.kind === "act" && (wakes += 1) === 4) acted();
+      if (event.kind === "state" && event.note === "thought" && (wakes += 1) === 4) finished();
     };
     const started = await startSociety(mind, { agents: [agent("nora", "Nora Lin"), agent("ari", "Ari Moss")], places, models: { nora: test, ari: test }, narrator: null, local: null, seed: "evening", beatMs: 5, post });
     started.observe({ time: "07:30", minute: 450, agents: [{ id: "nora", place: "home-1", moving: false }, { id: "ari", place: "home-1", moving: false }] });
@@ -57,6 +79,7 @@ describe("society capture", () => {
     const world = lines(files.find((file) => file.path === "organization/raw/noopolis/world.jsonl"));
     expect(world).toContainEqual(expect.objectContaining({ kind: "verb", verb: "say", agent: "nora" }));
     expect(world).toContainEqual(expect.objectContaining({ kind: "heard", agent: "ari", band: "clear" }));
+    expect(events).toContainEqual(expect.objectContaining({ kind: "heard", agent: "ari", band: "clear", text: expect.stringContaining("meet me") }));
     for (const event of lines(files.find((file) => file.path === "organization/raw/daimon/nora/causal.jsonl"))) expect(event).toMatchObject({ version: "noopolis.causal-event.v1", principal_id: "agent:nora" });
     expect(lines(files.find((file) => file.path === "organization/raw/mneme/nora/events.jsonl")).length).toBeGreaterThan(0);
     expect(JSON.stringify(files)).not.toContain("sk-");

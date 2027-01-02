@@ -227,6 +227,8 @@ export interface HearingInput extends Pick<Society, "people" | "teams"> {
 
 // live-session.json as the builder writes it.
 export interface SessionSettings {
+  /** A generated pedestrian world with mind-directed group walks and mid-route changes. */
+  steeredWalking?: true;
   hearing?: HearingInput;
   transmissions?: import("./live-transmission-schedule.ts").CompiledTransmission[];
   sceneDesign?: string;

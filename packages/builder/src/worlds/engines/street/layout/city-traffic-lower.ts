@@ -1,7 +1,7 @@
 // Lowers a real city's road network, OSM signals, pedestrian crossings, parking places (rest_capacity),
 // delivery depots, taxi ranks, Simfile 0.2 movement_profiles (walk, car, van, taxi, tram, bike) and the cycle network onto the world.
 import {
-  CITY_UNIT, openThrough, placeWindows, worldUnitsPerMeter, type BehaviorSettings, type SimCohort, type SimMovementProfile, type SimOpening, type Society,
+  CITY_UNIT, openThrough, ownChoice, placeWindows, worldUnitsPerMeter, type BehaviorSettings, type SimCohort, type SimMovementProfile, type SimOpening, type Society,
 } from "@noopolis/model";
 import { cityMapFor } from "./city-map-crop.ts";
 import { ROAD_Y } from "./city-map-levels.ts";
@@ -123,7 +123,7 @@ export function installCityRoadTraffic(
   if (!nav?.nodes?.length || !nav.links?.length) return false;
 
   const map = cityMapFor(city.id, project.mapArea);
-  const existingWalkNodes = walkReach(nav.nodes, nav.links, ferryPiers(world.services), { entries: false });
+  const existingWalkNodes = walkReach(nav.nodes, nav.links, ferryPiers(world.services), { entries: false, indoors: legacy || !ownChoice(project) });
   if (!existingWalkNodes.length) return false;
 
   bindMissingPlaces(world, session, streets, nav.nodes, existingWalkNodes);

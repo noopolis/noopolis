@@ -130,3 +130,21 @@ test("Palacio Raggio has four separate homes and two households live in neighbou
     assert.ok("inside" in visitor && visitor.inside?.id === "dia-market", id);
   }
 });
+
+test("a family bedroom on one floor preserves the other flat's lounge, balcony and doorway", async () => {
+  const project = validateSociety(registryDocument("society/scene-covid-couple"));
+  await loadStreetData(project);
+  const city = streetContext(project)()!.city;
+  const family = city.places.get("home-vega")!, couple = city.places.get("home-mara-julian")!;
+  assert.equal(family.building, couple.building);
+  const beds = family.building.plan.floors[family.floor]!.filter(r => r.type === "bedroom");
+  assert.deepEqual(beds.map(room => room.people.map(p => p.id).sort()).sort(), [["alma"], ["diego", "lucia"]]);
+  const kitchen = floorInWorld(family.building, family.floor).passages
+    .find(p => family.building.plan.floors[family.floor]![p.room!]?.type === "kitchen");
+  assert.ok((kitchen?.homePlaces?.filter(p => p.rest?.kind === "table").length ?? 0) >= family.members.length);
+  const upstairs = floorInWorld(couple.building, couple.floor);
+  const living = upstairs.passages.find(p => couple.building.plan.floors[couple.floor]![p.room!]?.type === "living");
+  assert.equal(living?.balconies?.length, 2);
+  assert.equal(living?.homePlaces?.filter(p => p.rest?.kind === "sofa").length, 2);
+  assert.ok(living && living.door[0] > living.bounds[0] && living.door[0] < living.bounds[1]);
+});

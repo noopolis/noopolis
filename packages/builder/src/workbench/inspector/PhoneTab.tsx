@@ -23,7 +23,7 @@ export function PhoneTab({ society, person }: { society: Society; person: Person
   React.useEffect(() => { setRoom(null); setSection("screen"); }, [person.id]);
   const head = (
     <>
-      <div className="phone-now" data-hold={now.screen.hold} data-replaying={now.replaying || undefined}>
+      <div className="phone-now" data-hold={now.inboxOnly ? "unknown" : now.screen.hold} data-replaying={now.replaying || undefined}>
         <MoltnetMark />
         <span className="t-clip">{phoneLine(now)}</span>
         <Chip tone={now.replaying ? "gold" : "neutral"}>{now.replaying ? "Replay " : ""}{clock(now.minute)}</Chip>
@@ -38,7 +38,7 @@ export function PhoneTab({ society, person }: { society: Society; person: Person
         {section === "screen" && (
           <>
             <PhoneMirror society={society} person={person} now={now} />
-            {now.screen.room && now.screen.view !== "call" && (
+            {!now.inboxOnly && now.screen.room && now.screen.view !== "call" && (
               <button type="button" className="moltnet-open" onClick={() => { setRoom(now.screen.room ?? null); setSection("chats"); }}>Open this chat</button>
             )}
             {!now.live && <Note>Press Play in the world dock to watch the phone live. Until then it shows the start of the day.</Note>}

@@ -25,6 +25,9 @@ People are mechanical bodies and adults unless you say otherwise. Values you wri
 - `homeDay.moments[].act`: `applaud` (clap at the window), `window` (look out).
 - `liveSession.startMinute`: 0 to 1439. `liveSession.date`: `YYYY-MM-DD`; 2020-03-25 is the first evening of the 2020 applause in Buenos Aires.
 
+In a scene with a lived morning, the amounts you set apply at the start of the day.
+At the scene start, the simulation uses what remains after the morning.
+
 ## Almagro homes with a real address
 
 `home-mara-julian` is a third-floor flat on Avenida Rivadavia. Other ids take a free building, and `noopolis validate` warns with `no_city_anchor`.

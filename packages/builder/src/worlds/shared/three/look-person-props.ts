@@ -28,17 +28,39 @@ function kitInHand(m: MeshSink, prop: Prop, [x = 0, y = 0, z = 0]: Point, screen
 }
 
 /** The bone a prop rides on. */
-const inHand = new Set<Prop>(["phone", "fork", "spoon", "cup", "book", "controller", "meme", "dish"]);
-export const propBone = (prop: Prop): number => inHand.has(prop) ? bone.hand[1]! : bone.prop;
+const inHand = new Set<Prop>(["phone", "fork", "spoon", "cup", "book", "controller", "meme", "dish", "flask", "thing"]);
+export const propBone = (prop: Prop): number => prop === "thing-left" ? bone.hand[0]! : inHand.has(prop) ? bone.hand[1]! : bone.prop;
 
 /** Shared anchor offsets (in body model units) for standing stove cooking props so pose, rendering and tests stay aligned. */
 export const STOVE_SPOON_TIP = [-.050, -.165, -.045] as const;
 export const STOVE_POT_FOOD = [0, .098, 0] as const;
 export const STOVE_POT_HANDLE = [-.18, .085, -.05] as const;
 
+type Hold = (ahead: number, up: number, across: number) => Point;
+/** An open cup standing on its foot at `at` in the hand's own frame. */
+export function tube(m: MeshSink, hold: Hold, [a = 0, u = 0, c = 0]: Point, radius: number, height: number, color: string, drink: string): void {
+  const sides = 12, ring = (i: number, up: number, r = radius): Point =>
+    hold(a + r * Math.cos(2 * Math.PI * i / sides), u + up, c + r * Math.sin(2 * Math.PI * i / sides));
+  for (let i = 0; i < sides; i++) m.face([ring(i, 0), ring(i, height), ring(i + 1, height), ring(i + 1, 0)], color);
+  m.face(Array.from({ length: sides }, (_, i) => ring(sides - i, height * .88, radius * .96)), drink);
+  m.face(Array.from({ length: sides }, (_, i) => ring(i, 0)), color);
+}
+/** A box about `at` in the hand's own frame, `half` its half sizes. */
+function slab(m: MeshSink, hold: Hold, at: Point, half: Point, color: string): void {
+  for (const k of [0, 1, 2]) for (const side of [-1, 1]) {
+    const corner = (p: number, q: number): Point => {
+      const v = [0, 0, 0]; v[k] = side; v[(k + 1) % 3] = p * side; v[(k + 2) % 3] = q;
+      return hold(...v.map((d, i) => at[i]! + d * half[i]!) as [number, number, number]);
+    };
+    m.face([corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], color);
+  }
+}
+
 /** Draws a prop where its bone lies at rest; a phone shows `screen` when given. */
-export function drawProp(m: MeshSink, prop: Prop, rest: RestSkeleton, screen?: Picture): void {
+export function drawProp(m: MeshSink, prop: Prop, rest: Pick<RestSkeleton, "kind" | "joints">, screen?: Picture): void {
   const [x, y, z] = rest.joints[bone.hand[1]!]!, seated = rest.kind === "seated";
+  // From the wrist: along the fingers, up to the thumb and across; a standing body's hand hangs at rest, a sitter's points ahead.
+  const hold = (ahead: number, up: number, across: number): Point => seated ? [x + ahead, y + up, z + across] : [x + up, y - ahead, z + across];
   if (kitProp(prop) && kitInHand(m, prop, [x, y, z], screen)) return;
   switch (prop) {
     case "phone":
@@ -60,7 +82,13 @@ export function drawProp(m: MeshSink, prop: Prop, rest: RestSkeleton, screen?: P
       }
       break;
     case "cup":
-      m.box(x + .05, y - .07, z - .02, .055, .075, .055, "#e8e1d4");
+      // Upright along the palm, the fingers round its far side and the thumb at the rim.
+      tube(m, hold, [.056, -.042, -.033], .021, .056, "#e8e1d4", "#5a3a26");
+      break;
+    case "flask":
+      // A steel flask held under its neck, as high at the lips as the cup.
+      tube(m, hold, [.056, -.135, -.033], .025, .13, "#7f8b92", "#3c4347");
+      tube(m, hold, [.056, -.005, -.033], .017, .019, "#3c4347", "#5a3a26");
       break;
     case "laptop":
       m.box(0, 0, 0, .21, .012, .3, "#8c9399");
@@ -98,6 +126,14 @@ export function drawProp(m: MeshSink, prop: Prop, rest: RestSkeleton, screen?: P
     case "dish":
       m.oval(x + .06, y - .03, z - .03, .07, .07, "#f1ede4", 12);
       break;
+    case "thing":
+    case "thing-left": {
+      // Whatever changes hands, as a small packet against the palm: the world names it, the body only holds it.
+      const right = prop === "thing", [lx, ly, lz] = rest.joints[bone.hand[0]!]!;
+      const palm: Hold = right ? hold : (ahead, up, across) => seated ? [lx + ahead, ly + up, lz + across] : [lx + up, ly - ahead, lz + across];
+      for (const [half, color] of [[[.034, .022, .014], "#b08d63"], [[.006, .0225, .0145], "#7f6344"]] as const) slab(m, palm, [.06, -.004, right ? -.026 : .026], [...half], color);
+      break;
+    }
     case "mixer":
       // An old stand mixer on the table, its head tipped up for the repair: base, column, head and bowl.
       m.box(0, 0, 0, .18, .03, .11, "#e3d5b8");

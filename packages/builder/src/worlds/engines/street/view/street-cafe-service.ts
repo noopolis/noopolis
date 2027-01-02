@@ -4,7 +4,7 @@
 // first seen at the cafe, so it starts over on a seek. Looks only: the session's sales are the mind run's.
 import { isStationary, postOf, type Society } from "@noopolis/model";
 import {
-  MODEL_PER_METRE, cafeService, serviceAt, taskTune, type Anchor, type CafeService, type Placed, type Point3, type ServiceGuest,
+  MODEL_PER_METRE, cafeService, isMindControlled, serviceAt, taskTune, type Anchor, type CafeService, type Placed, type Point3, type ServiceGuest,
 } from "../../../shared/layout/index.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import { WALK_MPS } from "../layout/street-walk-pace.ts";
@@ -43,8 +43,13 @@ export function createCafeServices(project: Society): CafeServices {
       last = seconds;
       const props: StreetPose[] = [];
       for (const cafe of cafes) {
+        // This service is a scripted exchange. It cannot choose a shift or an order for a mind.
+        if (isMindControlled(cafe.maker) || isMindControlled(cafe.runner)) {
+          cafe.visits.clear();
+          continue;
+        }
         if (fresh) cafe.visits.clear();
-        const here = new Set(agents.filter((a) => a.place === cafe.place && !a.moving && !a.offstage).map((a) => a.id));
+        const here = new Set(agents.filter((a) => a.place === cafe.place && !a.moving && !a.offstage && !isMindControlled(a.id)).map((a) => a.id));
         for (const id of here) {
           const visit = cafe.visits.get(id);
           if (id === cafe.maker || id === cafe.runner || (visit && visit.until === undefined)) continue;
@@ -53,6 +58,7 @@ export function createCafeServices(project: Society): CafeServices {
           if (seat) cafe.visits.set(id, { since: fresh ? seconds - 40 : seconds, seat });
         }
         for (const [id, visit] of cafe.visits) {
+          if (isMindControlled(id)) { cafe.visits.delete(id); continue; }
           if (!here.has(id) && visit.until === undefined) visit.until = seconds;
           if (visit.until !== undefined && seconds - visit.until > SALE_SHOWS_AFTER) cafe.visits.delete(id);
         }

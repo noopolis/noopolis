@@ -1,22 +1,65 @@
 // One line as said aloud: a model reply cut to what a person would say, shared by room talk and the inner council.
-const LONGEST = 160;
-/** At most LONGEST characters, ending on a whole sentence when one fits, else on a whole word. */
-const shortened = (line: string): string => {
-  if (line.length <= LONGEST) return line;
-  const head = line.slice(0, LONGEST);
+/** Character cap for compact 0.6B browser-model replies. */
+export const LONGEST = 160;
+/** Character cap for frontier/endpoint teacher-model multi-sentence replies (2–4 natural sentences). */
+export const LONGEST_TEACHER = 560;
+
+export interface SpokenLineOptions {
+  /** Custom character ceiling (defaults to LONGEST_TEACHER when `rich` is true, else LONGEST). */
+  maxLength?: number;
+  /** When true, preserves multi-sentence replies across line breaks while still stripping thinking tags and stage directions. */
+  rich?: boolean;
+}
+
+/** At most `maxLength` characters, ending on a whole sentence when one fits, else on a whole word. */
+const shortened = (line: string, maxLength = LONGEST): string => {
+  if (line.length <= maxLength) return line;
+  const head = line.slice(0, maxLength);
+  if (/[.!?]$/.test(head) && (!line[maxLength] || /\s/.test(line[maxLength]))) return head;
   const sentence = Math.max(head.lastIndexOf(". "), head.lastIndexOf("! "), head.lastIndexOf("? "));
   return sentence > 40 ? head.slice(0, sentence + 1) : head.slice(0, head.lastIndexOf(" ")).replace(/[,;:]$/, "") + "...";
 };
 
-/** One line as said aloud: its first line, without a "Name:" lead or quotes, shortened to a whole sentence or word. */
-export function spokenLine(text: string, name: string): string {
-  const line = text.split("\n").map((part) => part.trim()).find(Boolean) ?? "";
+/** Drops `<think>...</think>` scratchpads (closed or truncated at max tokens). */
+export const stripThinking = (text: string): string =>
+  text.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, "").trim();
+
+const PARTS = /^(?:persona|ego|shadow|self|anima|animus)\s*:\s*/i;
+const META_FOOTER = /^(?:notes?|follow|reasoning|explanation|analysis|---)\b/i;
+
+/** One line (or multi-sentence teacher utterance) as said aloud: without thinking tags, emojis, markdown, stage directions or a "Name:" lead. */
+export function spokenLine(text: string, name: string, options?: SpokenLineOptions): string {
+  const cleaned = stripThinking(text);
+  const rich = options?.rich === true;
+  const maxLength = options?.maxLength ?? (rich ? LONGEST_TEACHER : LONGEST);
+  let line: string;
+  if (rich) {
+    const kept: string[] = [];
+    for (const part of cleaned.split("\n").map((segment) => segment.trim()).filter(Boolean)) {
+      if (kept.length > 0 && META_FOOTER.test(part)) break;
+      kept.push(part);
+    }
+    line = kept.join(" ");
+  } else {
+    line = cleaned.split("\n").map((part) => part.trim()).find(Boolean) ?? "";
+  }
   const own = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const spoken = line.replace(new RegExp("^\\**" + own + "\\**\\s*:\\s*", "i"), "")
-    .replace(/^["“']+|["”']+$/g, "").trim()
+  const spoken = line
+    // Strip single-asterisk narrator stage directions (`*sighs*`, `*(wiping counter)*`) while keeping `**bold**` words.
+    .replace(/(^|[^*])\*([^*\n]{2,80})\*(?!\*)/g, "$1 ")
+    .replace(/[*_`]+/g, "")
+    .replace(/\p{Extended_Pictographic}|\uFE0F/gu, "")
+    .replace(/\[[^\]]{2,50}\]/g, " ")
+    .replace(/^\s*\([^)]{2,60}\)\s*/g, "")
+    .replace(/\s*\([^)]{2,60}\)\s*$/g, "")
+    .replace(new RegExp("^" + own + "\\s*:\\s*", "i"), "")
+    .replace(PARTS, "")
+    .replace(/^["“']+|["”']+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
     // A speaker never calls itself by name: "Mara, did you..." said by Mara is "Did you...".
     .replace(new RegExp("^" + own + "\\s*,\\s*(\\S)", "i"), (_all: string, first: string) => first.toUpperCase());
-  return shortened(spoken);
+  return shortened(spoken, maxLength);
 }
 
 interface Spoken { line: string; place: string; text: string }

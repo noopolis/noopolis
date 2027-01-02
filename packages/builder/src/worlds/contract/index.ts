@@ -7,7 +7,8 @@ export { dressingOf, plainDressing, transportKindOf, transportName, word } from 
 export { runWorldContractTests, type WorldContractFixture, type WorldContractReport } from "../core/index.ts";
 export { buildingLayout } from "../shared/layout/index.ts";
 export { buildingLocator, indoorWalkLength, streetLocator } from "../shared/layout/index.ts";
-export { cityLayout, cityPlaces, householdRole, householdSleep } from "../shared/layout/index.ts";
+export { asideOf, isMindControlled, isMindTyping, noteMindTyping, onMindTyping, noteMindControlled, mindGesture, dishesAt, noteDishLeft, noteDishesCleared, noteThings, thingsAt, noteMindGesture, noteMindHomeAction, mindHomeAction, noteMindSimTime, type MindHomeAction } from "../shared/layout/index.ts";
+export { cityLayout, cityPlaces, clearMindHomeSpots, settleMindHomes, householdActivity, householdRole, householdSleep, mindHomeRoom, mindHomeTransition, mindSleepOverride, mindVenueSpot, noteMindHomeSpot, noteMindSleep } from "../shared/layout/index.ts";
 export { PEDESTRIAN_SHAPE_OFFSET } from "../shared/layout/index.ts";
 export { indoorTripFraction, streetClearancePath } from "../shared/layout/index.ts";
 export { anchorLiftTiming, tripIndoorFractions } from "../shared/layout/index.ts";
@@ -18,7 +19,7 @@ export { installStreetNavigation } from "../engines/street/layout/index.ts";
 export { installStreetService } from "../engines/street/layout/index.ts";
 export { installTransitServices } from "../engines/street/layout/index.ts";
 export { vehicleDescription, vehicleDisplay, vehicleNames } from "../engines/street/layout/index.ts";
-export { citySummaryInfo, type CitySummaryInfo, type CityTransitLine } from "../engines/street/layout/index.ts";
+export { calendarPlace, citySummaryInfo, type CitySummaryInfo, type CityTransitLine } from "../engines/street/layout/index.ts";
 export { RESIDENT_SCALE } from "../engines/street/layout/index.ts";
 export { bakeOpeningCityDetails, cityMapScene, cityOpeningGeometry, joinOpeningDetails, openingDetailViewport } from "../engines/street/layout/index.ts";
 export { resolveCityTransit, type ResolvedTransitNetwork } from "../engines/street/layout/index.ts";

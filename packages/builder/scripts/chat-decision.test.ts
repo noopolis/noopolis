@@ -48,3 +48,20 @@ describe("decisions for small models", () => {
     expect(decisionBudget([], 60)).toBe(92);
   });
 });
+
+it("constrains only free, required speech and leaves empty provider replies observable", () => {
+  const say = { name: "say", description: "speak", fields: [{ name: "text" }, { name: "to", optional: true }] };
+  const menu = [say, { ...say, fields: [{ name: "text", optional: true }] },
+    { ...say, fields: [{ name: "text", options: ["hello"] }] }, REPLY, { name: "wait", description: "pause", fields: [] }];
+  const variant = (properties: object) => ({ properties: { arguments: { properties } } });
+  const string = { type: "string" };
+  expect(decisionSchema(menu)).toMatchObject({ anyOf: [
+    variant({ text: { ...string, minLength: 1 }, to: string }), variant({ text: string }),
+    variant({ text: { ...string, enum: ["hello"] } }), variant({ text: string }), variant({}),
+  ] });
+  expect(JSON.stringify(decisionSchema(menu)).match(/minLength/g)).toHaveLength(1);
+  for (const text of ["", " ", "¿"]) {
+    const choice = { name: "say", arguments: { text } };
+    expect(readDecision(JSON.stringify(choice), [say], true)).toEqual(choice);
+  }
+});

@@ -9,8 +9,8 @@ export interface ArmRequest { type: "arm"; job: ArmJob; plan: BranchPlan }
 globalThis.addEventListener("message", (event: MessageEvent<ArmRequest>) => {
   const { job, plan } = event.data;
   void (async () => {
-    await loadEngine();
-    const engine = await importEngine<BranchEngine>();
+    await loadEngine(job.input.settings);
+    const engine = await importEngine<BranchEngine>(job.input.settings);
     const money = job.sales === undefined || !job.money ? undefined : armSales(job.sales as ArmSalesSpec, plan.at, plan.at + plan.window, job.money, job.credits);
     const trace = runArm(engine, job.input, plan, job.staff, job.roads, (tick) => globalThis.postMessage({ type: "progress", tick }), money && ((step) => money.observe(step)));
     globalThis.postMessage({ type: "trace", trace: money ? { ...trace, sales: money.result() } : trace });

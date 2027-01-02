@@ -15,12 +15,44 @@ const cafe: AttachedBundle[] = [
 describe("bundles", () => {
   it("lists the starters, the wardrobe and the banking bundles, and offers only those a browser run carries out", () => {
     for (const bundle of starterBundles.values()) expect(bundleSchema.parse(bundle)).toEqual(bundle);
-    expect([...starterBundles.keys()]).toEqual(["open-space", "room-with-rules", "counter-service", "seating", "transit-stop", "boardable-vehicle", "network-access", "machine",
+    expect([...starterBundles.keys()]).toEqual(["open-space", "room-with-rules", "household-items", "counter-service", "work-stock", "seating", "transit-stop", "boardable-vehicle", "network-access", "machine",
       "wardrobe", "cash-machine", "payroll", "phone-banking"]);
     expect(offeredBundles("place").map((b) => b.id)).toContain("transit-stop");
     expect(offeredBundles("place").map((b) => b.id)).not.toContain("boardable-vehicle");
     expect(offeredBundles("place").map((b) => b.id)).not.toContain("wardrobe");
     expect(offeredBundles("item").map((b) => b.id)).toEqual(["network-access"]);
+  });
+
+  it("reads supplies and jobs at a work desk, and the people who work there are its staff", () => {
+    const room = { bundle: "room-with-rules", params: { spots: ["window"] } };
+    const params = { at: "bench", stock: ["soap 4", "cloth"], jobs: ["pack a kit: soap 2, cloth = kit, room for 3, 2m"] };
+    const setup = placeSetup([room, { bundle: "work-stock", params }], { members: ["ana"] });
+    expect(setup.spots.map((spot) => spot.name)).toEqual(["window", "bench"]);
+    expect(setup.staff).toEqual(["ana"]);
+    expect(setup.work).toEqual({ at: "bench", stock: [{ label: "soap", count: 4 }, { label: "cloth", count: 1 }],
+      jobs: [{ action: "pack a kit", uses: [{ label: "soap", count: 2 }, { label: "cloth", count: 1 }], gives: { label: "kit", count: 1 }, room: 3, seconds: 120 }] });
+    const wrong = { bundle: "work-stock", params: { ...params, jobs: ["pack a kit"] } };
+    expect(placeSetup([room, wrong]).work?.jobs).toEqual([]);
+    expect(checkBundles([room, wrong], "place")).toEqual([{ bundle: "work-stock", message: "Work stock cannot read the job “pack a kit”. Write: pack a kit: mask 2, soap 1 = kit 1, room for 3, 2m." }]);
+    expect(checkBundles([room, { bundle: "work-stock", params }], "place")).toEqual([]);
+  });
+
+  it("keeps notices separate from the finite supply at the door", () => {
+    expect(placeSetup(cafe).entryItems).toBeUndefined();
+    const setup = placeSetup([{ bundle: "room-with-rules", params: { entryItems: [" key ", "key", " "], signs: ["Tote here"] } }]);
+    expect(setup.entryItems).toEqual(["key", "key"]);
+    expect(setup.signs).toEqual([{ text: "Tote here", big: false }]);
+  });
+
+  it("resolves a finite inventory at multiple surfaces without interpreting signs as objects", () => {
+    const room = { bundle: "room-with-rules", params: { signs: ["A drawing of a key"], entryItems: ["bag"] } };
+    const supplies = { bundle: "household-items", params: { desk: ["key", "key", " "], fridge: [" pencils "], sewingtable: ["cotton mask"] } };
+    expect(checkBundles([supplies], "place")).toContainEqual({ bundle: "household-items", message: "Household items needs Room with rules on the same place." });
+    expect(checkBundles([room, supplies], "place")).toEqual([]);
+    expect(placeSetup([room]).placedItems).toBeUndefined();
+    expect(placeSetup([room, supplies])).toMatchObject({ entryItems: ["bag"], placedItems: [
+      { at: "fridge", label: "pencils" }, { at: "desk", label: "key" }, { at: "desk", label: "key" }, { at: "sewing table", label: "cotton mask" },
+    ] });
   });
 
   it("resolves a cafe: rules in bundle order, spots, a menu sign, a staff machine per menu row", () => {
@@ -71,6 +103,11 @@ describe("bundles", () => {
 describe("items", () => {
   it("reads item references, moves counts and stacks money", () => {
     expect(readItemRef("cash 4")).toEqual({ label: "cash", count: 4 });
+    expect(readItemRef("000 flour")).toEqual({ label: "000 flour", count: 1 });
+    expect(readItemRef("flour 0000")).toEqual({ label: "flour 0000", count: 1 });
+    expect(readItemRef("2 000 flour")).toEqual({ label: "000 flour", count: 2 });
+    expect(readItemRef("000 flour x2")).toEqual({ label: "000 flour", count: 2 });
+    expect(readItemRef("0 flour")).toEqual({ label: "flour", count: 0 });
     expect(readItemRef("Flat White")).toEqual({ label: "flat white", count: 1 });
     const wallet = [{ id: "c", kind: "money" as const, label: "cash", count: 12 }];
     const { items, taken } = removeItem(wallet, "cash", 4);

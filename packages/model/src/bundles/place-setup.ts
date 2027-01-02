@@ -23,6 +23,10 @@ export interface ActionSetup {
 }
 export interface ThingSetup { id: string; label: string; at?: string; actions: ActionSetup[] }
 
+/** One job: `uses` is taken from the spot, `gives` is left there while there is `room` for it. */
+export interface JobSetup { action: string; uses: NeedSpec[]; gives: NeedSpec; room: number; seconds: number }
+export interface WorkSetup { at: string; stock: NeedSpec[]; jobs: JobSetup[] }
+
 export interface PlaceSetup {
   space: Space;
   /** How quiet the space is: 1 calm, down to 0.3. */
@@ -30,6 +34,8 @@ export interface PlaceSetup {
   rules: string;
   spots: SpotSetup[];
   signs: SignSetup[];
+  entryItems?: string[];
+  placedItems?: { at: string; label: string }[];
   things: ThingSetup[];
   networks: NetworkRecipe[];
   staff: string[];
@@ -37,6 +43,7 @@ export interface PlaceSetup {
   /** The city's lines board and let riders off for this place. */
   stop: boolean;
   capacity?: number;
+  work?: WorkSetup;
   /** What the till (the owner's account) opens with, and the wage it pays each staff member daily at `hour`. */
   till?: number;
   wages?: { sum: number; hour: number };
@@ -108,6 +115,15 @@ export function readNeeds(text: string): NeedSpec[] {
     const match = /^(.*?)\s+(\d+)$/.exec(part);
     return match?.[1] ? { label: match[1].trim(), count: Number(match[2]) } : { label: part, count: 1 };
   });
+}
+
+const JOB = /^(.+?):\s*(.+?)\s*=\s*(.+?)\s*,\s*room for (\d+)\s*,\s*(\d+)m$/;
+/** "pack a kit: mask 2, paracetamol 1 = kit 1, room for 3, 2m": supplies, result, how many fit, and the time it takes. */
+export function readJob(text: string): JobSetup | undefined {
+  const [, action, uses, gives, room, minutes] = JOB.exec(text.trim()) ?? [];
+  const made = gives ? readNeeds(gives) : [], [one] = made;
+  if (!action || !uses || !one || made.length > 1 || !Number(minutes)) return undefined;
+  return { action: action.trim(), uses: readNeeds(uses), gives: one, room: Number(room), seconds: Number(minutes) * 60 };
 }
 
 const isItemKind = (value: unknown): value is ItemKind => typeof value === "string" && (ITEM_KINDS as readonly string[]).includes(value);
@@ -200,6 +216,11 @@ export function placeSetup(attached: readonly AttachedBundle[], options: SetupOp
       const names = count === undefined ? [spot.name] : Array.from({ length: Math.max(0, Math.floor(count)) }, (_, i) => spot.name + " " + (i + 1));
       for (const name of names) setup.spots.push({ name, outside: spot.outside === true });
     }
+    const items = bundle.entryItems && wholeList(bundle.entryItems, params);
+    if (items?.length) setup.entryItems = [...setup.entryItems ?? [], ...items];
+    for (const { at, items } of bundle.placedItems ?? []) {
+      for (const label of wholeList(items, params) ?? []) (setup.placedItems ??= []).push({ at, label });
+    }
     for (const sign of bundle.signs ?? []) {
       if (typeof sign === "string") for (const text of wholeList(sign, params) ?? [fill(sign, params)]) { if (text) setup.signs.push({ text, big: false }); }
       else { const text = fill(sign.text, params); if (text) setup.signs.push({ text, big: sign.big === true, ...(sign.at && { at: sign.at }) }); }
@@ -224,6 +245,11 @@ export function placeSetup(attached: readonly AttachedBundle[], options: SetupOp
     if (bundle.roles) setup.roles = bundle.roles;
     if (bundle.staff) { staffed = true; const value = params[bundle.staff.slice(1, -1)]; if (isList(value)) setup.staff.push(...value); }
     if (bundle.stop) setup.stop = true;
+    if (bundle.work) {
+      staffed = true;
+      setup.work = { at: fill(bundle.work.at, params), stock: (wholeList(bundle.work.stock, params) ?? []).flatMap(readNeeds),
+        jobs: (wholeList(bundle.work.jobs, params) ?? []).flatMap(text => readJob(text) ?? []) };
+    }
     const capacity = numberOf(bundle.capacity, params);
     if (capacity !== undefined) setup.capacity = capacity;
   }
@@ -236,3 +262,22 @@ export function placeSetup(attached: readonly AttachedBundle[], options: SetupOp
 
 /** The bundles a place carries when its author attached none: open space outdoors, a plain room indoors. */
 export const defaultBundles = (outdoor: boolean): AttachedBundle[] => [{ bundle: outdoor ? "open-space" : "room-with-rules" }];
+
+/** A single "studio" or "open room" spot declares a shared living space. Its bed, seating and counter
+ * are separate positions within earshot. An enclosed bathroom and the outside remain separate. */
+export function openPlanHome(setup: Pick<PlaceSetup, "spots">): boolean {
+  const inside = setup.spots.filter(s => !s.outside);
+  return inside.length === 1 && /^(?:open room|studio)$/i.test(inside[0]?.name.trim() ?? "");
+}
+
+export function homeRoomForArea(area: string | undefined, openPlan: boolean) {
+  return openPlan && (area === "living room" || area === "kitchen" || area === "bedroom") ? "open room" : area;
+}
+
+/** Physical areas represented in both household stock and actor positions. */
+export function householdSurfaceArea(spot: string) {
+  if (["fridge", "table", "counter", "kitchen table", "dining table"].includes(spot)) return "kitchen";
+  if (["desk", "sofa", "sewing table", "doorway", "open room", "studio"].includes(spot)) return "living room";
+  if (spot === "bed") return "bedroom";
+  return undefined;
+}

@@ -1,14 +1,14 @@
 import { simulationSource, type SimWorld, type Society } from "@noopolis/model";
 import { parse } from "yaml";
 import { realHome, type NormalizedLiveFrame } from "../../../core/index.ts";
-import { linenAt, linenFrame, linenPlan, LINEN_MINUTES, robotSeatHeight, type HouseRoutineSpot, type LinenPlan, type PlacedBed,
+import { dishesAt, dishSpots, thingsAt, thingSpots, isMindControlled, mindHomeAction, linenAt, linenFrame, linenPlan, LINEN_MINUTES, robotSeatHeight, type HouseRoutineSpot, type LinenPlan, type PlacedBed,
   type SceneCamera, type Sleeper, type streetLocator } from "../../../shared/layout/index.ts";
 import { coupleFlat, modernHome, nearHome, preloadHome } from "./street-home-range.ts";
 import { seatShift, type SeatProgress } from "./street-seat-shift.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 
-type Schedule = Pick<ReturnType<typeof streetLocator>, "houseSpot" | "housePhase" | "bed">;
+type Schedule = Pick<ReturnType<typeof streetLocator>, "houseSpot" | "housePhase" | "bed" | "seatIn">;
 
 // The first awake minute from the actual household schedule, including people who go out to work.
 function wake(schedule: Schedule, home: string, id: string): number {
@@ -31,6 +31,15 @@ export function sleepPartners(project: Pick<Society, "people" | "relations">): R
     partners.set(to, from);
   }
   return partners;
+}
+
+// Whoever decides alone eats for as long as their own act lasts, at any hour.
+function ownMeal(id: string, home: string, minute: number): { elapsed: number; duration: number } | undefined {
+  const act = mindHomeAction(id, home);
+  if (act?.prop !== "table" || act.action !== "eat" || act.startedSec === undefined || act.untilSec === undefined) return;
+  const duration = act.untilSec - act.startedSec, since = ((minute * 60 - act.startedSec) % 86400 + 86400) % 86400;
+  // The picture can trail the news by a moment.
+  return { elapsed: since > 43200 ? 0 : Math.min(since, duration), duration };
 }
 
 export function streetLinen(project: Society, schedule: Schedule) {
@@ -88,13 +97,15 @@ export function streetLinen(project: Society, schedule: Schedule) {
     const residents = realHome(project, cut.id);
     near = nearHome(cut, camera, lockdown || residents, near);
     const preload = near || preloadHome(cut, camera, lockdown || residents);
-    const present = (bed: PlacedBed) => !interior || interior.some(p => p.id === bed.id);
+    // A view can suggest a chore only to a scheduled resident. A mind already has its own activity.
+    const available = (bed: PlacedBed) => !isMindControlled(bed.id) && (!interior || interior.some(p => p.id === bed.id));
     const states = plans.map(plan => {
       const state = linenAt(plan, minute);
-      if (plan.habit === "leave") return state;
+      if (plan.habit === "leave" || state.stage === "sleep") return state;
+      if (plan.berths.every(bed => isMindControlled(bed.id))) return linenAt({ ...plan, habit: "leave" }, minute);
       // The usual keeper may have left for work. Only a resident of this
       // bed still in the room can move its sheet.
-      const keeper = present(plan.keeper) ? plan.keeper : plan.berths.find(present);
+      const keeper = available(plan.keeper) ? plan.keeper : plan.berths.find(available);
       if (near && keeper) hands.set(keeper.id, plan);
       if (state.stage !== "making" && state.stage !== "stripping" && state.stage !== "fresh") return state;
       if (!keeper) return linenAt(plan, (state.stage === "fresh" ? plan.replace : plan.start) - .1);
@@ -102,10 +113,19 @@ export function streetLinen(project: Society, schedule: Schedule) {
       return state;
     });
     cut.flat = { beds: states, fixtures, near, preload, lockdown, ...(residents && { residents: true }), floor: cut.inside, eye: camera.perspective?.eye };
+    const dishes = [...new Set(homes.values())].flatMap(home => dishSpots(dishesAt(home), (id, room) => schedule.seatIn(home, id, room), fixtures, near && lockdown));
+    if (dishes.length) cut.flat.dishes = dishes;
+    const things = [...new Set(homes.values())].flatMap(home => thingSpots(thingsAt(home), room => schedule.seatIn(home, "", room), fixtures));
+    if (things.length) cut.flat.things = things;
     if (near && lockdown) {
       const now = minute + (frame.daylight ? 0 : (frame.renderTick - frame.tick) * (frame.tickSeconds ?? 60) / 60);
       const meals = new Map<string, { elapsed: number; duration: number }>();
       for (const [id, home] of homes) {
+        if (isMindControlled(id)) {
+          const meal = ownMeal(id, home, now);
+          if (meal) meals.set(id, meal);
+          continue;
+        }
         let span = spans.get(id);
         if (!span || now < span.start || now >= span.end) {
           const eating = (m: number) => schedule.housePhase(home, (m + 1440) % 1440, id) === "eat";
@@ -129,7 +149,7 @@ export function streetLinen(project: Society, schedule: Schedule) {
 
   const chore = (id: string, minute?: number): LinenPlan | undefined => {
     const plan = hands.get(id);
-    if (!plan || minute === undefined) return;
+    if (!plan || minute === undefined || isMindControlled(id)) return;
     // Remain by the bed for the last pat, before starting the next walk.
     const end = (plan.habit === "wash" && minute >= plan.replace ? plan.replace : plan.start) + LINEN_MINUTES;
     if (minute >= end && minute < end + .1) return plan;
@@ -175,7 +195,7 @@ export function streetLinen(project: Society, schedule: Schedule) {
     place(pose: StreetPose, frame?: NormalizedLiveFrame | null): StreetPose {
       const minute = frame?.daylight?.minute ?? frame?.localMinute;
       const home = homes.get(pose.id);
-      if (!home || minute === undefined) return pose;
+      if (!home || minute === undefined || isMindControlled(pose.id)) return pose;
       if (frame && pose.sit?.reading && !pose.sit.rising) {
         const tick = frame.tickSeconds ?? 60, rate = 60 * (frame.playbackSecondsPerTick ?? tick) / tick;
         const now = minute + (frame.daylight ? 0 : (frame.renderTick - frame.tick) * tick / 60);
@@ -197,7 +217,7 @@ export function streetLinen(project: Society, schedule: Schedule) {
       if (!spot) return lockdown ? seatShift(pose, m => houseSpot(home, pose.id, m), frame, seats) : pose;
       const placed: StreetPose = { ...pose, ...spot, moving: false, seated: false };
       if (spot.rest?.act === "linen") delete placed["activity"];
-    delete placed.sit;
+      delete placed.sit;
       delete placed.bed;
       return placed;
     },

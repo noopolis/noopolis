@@ -28,7 +28,7 @@ export interface PedestrianWorld extends WalkWorld {
   navigation?: PedestrianNavigation;
   places?: Record<string, { at?: number | undefined }>;
   presence?: Record<string, string>;
-  actors?: Record<string, { goals?: readonly { at?: string | undefined }[] | undefined }>;
+  actors?: Record<string, { policy?: string | undefined; goals?: readonly { at?: string | undefined }[] | undefined }>;
   cohorts?: Record<string, unknown>;
 }
 export interface PedestrianStreets {
@@ -102,9 +102,10 @@ function publicBaseOf(original: BindRecord[keyof BindRecord]): Binding | undefin
 }
 
 export function installPedestrianNavigation(project: Society, world: PedestrianWorld, session: WalkSession,
-  getStreets: () => PedestrianStreets | null | undefined): boolean {
+  getStreets: () => PedestrianStreets | null | undefined, legacy = false): boolean {
   const actors = participants(world);
   const goalActors = Object.entries(world.actors ?? {});
+  const steered = !legacy && goalActors.some(([, actor]) => actor.policy === "agent");
   if (!actors.size && !goalActors.length) return false;
   const streets = getStreets(), kind = sceneLayout(project);
   let locate: PedestrianLocate | undefined = streets?.locate;
@@ -139,6 +140,10 @@ export function installPedestrianNavigation(project: Society, world: PedestrianW
     const streetNode = world.places?.[key]?.at;
     if (point && (point.inside || point.parkPath) && Array.isArray(point.at)) {
       const legs = indoorEdges(undefined, point);
+      // Reserve each stair segment in both directions so a follower need not wait for the entire shaft.
+      if (steered) for (const leg of legs) if (leg.single?.startsWith("walk/stairs/")) {
+        leg.single += "/" + [graph.index(leg.from, leg.fromScale), graph.index(leg.to, leg.toScale)].sort().join("-");
+      }
       if (legs.length) {
         const doorNode = graph.index(legs[0]!.from, legs[0]!.fromScale);
         if (typeof streetNode === "number" && streetNode !== doorNode) {
@@ -279,6 +284,7 @@ export function installPedestrianNavigation(project: Society, world: PedestrianW
     const startPlace = world.presence?.[actorId];
     if (startPlace) placeIds.add(startPlace);
     for (const goal of actor.goals ?? []) if (goal.at) placeIds.add(goal.at);
+    if (steered && actor.policy === "agent") for (const key of Object.keys(world.places ?? {})) placeIds.add(key);
     for (const placeId of placeIds) {
       const node = connectIndoorSpot(placeId, actorId);
       if (node !== undefined) (resting[actorId] ??= Object.create(null))[placeId] = node;

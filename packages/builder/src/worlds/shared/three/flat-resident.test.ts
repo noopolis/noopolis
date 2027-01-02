@@ -140,6 +140,12 @@ test("each held activity has its own solid object", () => {
   material.dispose();
 });
 
+test("only who eats at the table has a fork", () => {
+  assert.equal(handProp({ kind: "table" }), "fork");
+  assert.equal(handProp({ kind: "table", act: "eat" }), "fork");
+  assert.equal(handProp({ kind: "table", act: "sit" }), undefined);
+});
+
 test("a keeper without a custom character bends all body parts together for the sheet", () => {
   const plan = { keeper: bed, berths: [bed], start: 452, replace: 562, habit: "make" as const };
   const flat: OpenFlat = { beds: [linenAt(plan, 454)], fixtures: [], near: true, lockdown: false };

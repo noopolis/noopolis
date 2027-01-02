@@ -2,6 +2,7 @@
 // bundle known and fit for where it is attached. Actions only come from bundles by construction: `use` reads them
 // from the resolved setup and nowhere else.
 import type { AttachedBundle } from "./bundle-schema.ts";
+import { bundleParams, readJob } from "./place-setup.ts";
 import { bundleById } from "./starter-bundles.ts";
 
 export interface BundleProblem { bundle?: string; message: string }
@@ -16,6 +17,12 @@ export function checkBundles(attached: readonly AttachedBundle[], on: "place" | 
     if (!bundle.on.includes(on)) problems.push({ bundle: id, message: bundle.name + " does not go on " + (on === "place" ? "a place" : "an item") + "." });
     for (const need of bundle.needs ?? []) {
       if (!ids.includes(need)) problems.push({ bundle: id, message: bundle.name + " needs " + (bundleById(need)?.name ?? need) + " on the same place." });
+    }
+  }
+  for (const entry of attached) {
+    const bundle = bundleById(entry.bundle), jobs = bundle?.work && bundleParams(bundle, entry)[bundle.work.jobs.slice(1, -1)];
+    for (const job of Array.isArray(jobs) ? jobs : []) if (typeof job === "string" && job.trim() && !readJob(job)) {
+      problems.push({ bundle: entry.bundle, message: bundle?.name + " cannot read the job “" + job.trim() + "”. Write: pack a kit: mask 2, soap 1 = kit 1, room for 3, 2m." });
     }
   }
   for (const [i, id] of ids.entries()) if (ids.indexOf(id) !== i) problems.push({ bundle: id, message: (bundleById(id)?.name ?? id) + " is attached twice." });

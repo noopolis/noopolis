@@ -1,4 +1,4 @@
-import { writeDesign, civicDecisions, installCivicVariables, sceneKind, withDailyPlans, parseProjectWorld, projectBehavior, readPublicTransport, tripSites, simfileAgentIds, simulationSource, tickMinutes, cityEnvironment, daylightState, forecastState, hasCityClock, withMeetings,
+import { writeDesign, civicDecisions, ownChoice, installCivicVariables, sceneKind, withDailyPlans, parseProjectWorld, projectBehavior, readPublicTransport, tripSites, simfileAgentIds, simulationSource, tickMinutes, cityEnvironment, daylightState, forecastState, hasCityClock, withMeetings,
   installRoadChanges, navigationCorridorClasses, prefixSidecarFiles, resolvedCorridorTable, roadSections, streetWorldPackage, tripPlace, upgradeSimfileSource } from "@noopolis/model";
 import type { ProjectFiles, PublicTransport, Society } from "@noopolis/model";
 import { parse } from "yaml";
@@ -15,6 +15,7 @@ import { installPopulationCohorts } from "./live-population.ts";
 import { crowdTicks, openCrowdDay } from "./opening-day.ts";
 import { addRoutines, decisionChoices, restoreParking } from "./live-routines.ts";
 import { installSteeredAgents, steeredStarts, withoutSteeredTrips } from "./live-steered.ts";
+import { installSteeredRides } from "./steered-rides.ts";
 import { civicDay, withCivicRoutines } from "./live-civic.ts";
 import type { LiveDecision, LiveWorld } from "./live-routines.ts";
 import { liveStreets } from "./live-streets.ts";
@@ -200,10 +201,16 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
     legacyOpening,
   );
   const hasResidentGoals = realTransit && !worldOnly && installResidentGoals(project, world, session, getStreets,
-    project === met ? undefined : new Map(met.people.map((person) => [person.id, person.trips])));
-  const hasPedestrian = !authored && !worldOnly && installPedestrianNavigation(project, world, session, () => getStreets() ?? null);
+    project === met ? undefined : new Map(met.people.map((person) => [person.id, person.trips])), legacyOpening);
   // A steered resident walks the network to wherever its mind sends it, so every place stands on a walk node.
-  if (steered) bindAllPlaceWalkNodes(world, session, getStreets());
+  // Only people who decide for themselves share the exits of a building. Other runs, and the oldest saves, lay the
+  // walks inside the buildings first.
+  const shared = ownChoice(declared) && !legacyOpening;
+  if (steered && shared) bindAllPlaceWalkNodes(world, session, getStreets());
+  const hasPedestrian = !authored && !worldOnly && installPedestrianNavigation(project, world, session, () => getStreets() ?? null, !shared);
+  if (steered && !shared) bindAllPlaceWalkNodes(world, session, getStreets(), true);
+  // The lines reach their day's places from the spots where they stand there. Other runs have no such rides.
+  if (steered && hasRealTransit && shared) installSteeredRides(planned, world, session, getStreets()?.city.residentScale ?? 1);
   const gatewayAliases = authored || !crowd ? undefined : installPopulationCohorts(project, world, session, getStreets, legacyOpening);
   const crowdIds = gatewayAliases && Object.keys(world.cohorts ?? {});
   const hasRoadTraffic = !authored && !worldOnly && installCityTraffic(
@@ -238,6 +245,11 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
       const classes = navigationCorridorClasses(world.navigation);
       if (classes.length) session.corridors = resolvedCorridorTable(classes, behavior);
     }
+    // Only people who decide for themselves use the walking build, and only in generated pedestrian worlds. Crowds,
+    // traffic and external inputs rely on the city engine. Decide once at compile time so the worker, export and
+    // headless run agree.
+    if (steered && shared && hasPedestrian && !realTransit && !hasRoadTraffic && !world.cohorts && !session.flowDetail
+      && !world.navigation?.flow_groups && !("external_inputs" in world)) session.steeredWalking = true;
     const roadsChanged = installRoadChanges(world, session, settings.roadChanges);
     const rebuildSource = path !== "Simfile" || worldOnly || civicChanged || installedStreetService || hasClearance || hasService || hasNavigation || hasPedestrian || hasRealTransit || hasResidentGoals || gatewayAliases || hasRoadTraffic || roadsChanged;
     const packaged = rebuildSource ? streetWorldPackage(world) : undefined;

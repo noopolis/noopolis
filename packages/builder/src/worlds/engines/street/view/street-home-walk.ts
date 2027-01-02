@@ -1,6 +1,6 @@
 // Named residents can change rooms while the session still records them at the same address.
 import { smooth } from "../../../core/index.ts";
-import { bedMotion, bedside, carried, chairAt, chairHeight, chairSitPose, CHAIR_STRETCH, MODEL_PER_METRE, robotPillowOffset, robotSeatedBack, robotSeatHeight, settledStep,
+import { mindHomesSettled, isMindControlled, isMindTyping, mindHomeAction, bedMotion, bedside, carried, chairAt, chairHeight, chairSitPose, CHAIR_STRETCH, MODEL_PER_METRE, robotPillowOffset, robotSeatedBack, robotSeatHeight, settledStep,
   settledWalk, sitsOnLegs, walkGaitScale, type BedCover, type SettledWalk, type SitMotion } from "../../../shared/layout/index.ts";
 import type { Anchor, HomeActivity, HouseRoutineSpot, IndoorFoot, Placed, WalkPoint } from "../../../shared/layout/index.ts";
 import type { StreetAgent, StreetLocate, StreetPose } from "../three/street-movement.ts";
@@ -53,7 +53,14 @@ interface Walk {
   fromBed?: number;
 }
 
+// A resident can leave the stove for the fridge without changing rooms.
+// Retain the action object until a new action, expiration or handover.
+// No place filter here. Looking at an older stop must not evict a newer task.
+const activityAt = (id: string) => isMindControlled(id) ? mindHomeAction(id, undefined) ?? null : undefined;
+
 interface Stop {
+  action: ReturnType<typeof activityAt>;
+  typing: boolean;
   place: string | undefined;
   phase: HomeActivity;
   pose: StreetPose;
@@ -66,8 +73,9 @@ interface Stop {
   // A seat measured to its floor: sitting down onto it after the walk, and standing up before walking away.
   seat?: SitMotion;
   rise?: { pose: StreetPose; seat: SitMotion; delay: number; duration: number };
-  // An office trip runs in simulation seconds so 60x playback finishes inside the same-building trip.
-  office?: boolean;
+  // Runs in simulation seconds: an office trip, which 60x playback finishes inside the same-building trip, and whoever
+  // decides alone, whose body must keep up with the next choice.
+  simulated?: boolean;
 }
 
 // How long sitting down and standing up take, in the clock's seconds, and where one stands beside the seat before
@@ -94,6 +102,7 @@ export class HomeWalks {
   private stops = new Map<string, Stop>();
   private arrivals = new Map<string, Placed>();
   private lastTick: number | undefined;
+  private settled = mindHomesSettled();
   private delta = 0;
   private secondsPerTick = 1;
   private simSecondsPerTick = 1;
@@ -102,9 +111,11 @@ export class HomeWalks {
   frame(tick: number | undefined, secondsPerTick: number, minute = 0, simSecondsPerTick = secondsPerTick, seeking = false): void {
     this.minute = minute;
     const delta = tick !== undefined && this.lastTick !== undefined ? tick - this.lastTick : 0;
+    const settled = mindHomesSettled();
     // At fast playback one picture can span several ticks. Use the same quarter second as seatShift.
     const jump = delta > 1.001 && (seeking || delta * secondsPerTick > .25);
-    if (tick === undefined || delta < 0 || jump) { this.stops.clear(); this.arrivals.clear(); }
+    if (tick === undefined || delta < 0 || jump || settled !== this.settled) { this.stops.clear(); this.arrivals.clear(); }
+    this.settled = settled;
     this.delta = Math.max(0, delta);
     this.secondsPerTick = secondsPerTick;
     this.simSecondsPerTick = Math.max(secondsPerTick, simSecondsPerTick);
@@ -132,7 +143,8 @@ export class HomeWalks {
     const stop = this.stops.get(id);
     if (!stop) return undefined;
     // Sitting down or standing up turns back as soon as the request changes (arrive); a walk or a bed finishes first.
-    const asked = stop.place === place && stop.phase === phase, turning = stop.rise || !stop.walk && stop.seat && stop.seat.settled < 1;
+    const asked = stop.place === place && stop.phase === phase && stop.action === activityAt(id) && stop.typing === isMindTyping(id);
+    const turning = stop.rise || !stop.walk && stop.seat && stop.seat.settled < 1;
     return asked || !turning && (stop.walk || stop.transition || stop.rise) ? this.sample(stop) : undefined;
   }
 
@@ -150,8 +162,8 @@ export class HomeWalks {
       this.delta = savedDelta;
     }
     const previous = this.stops.get(base.id);
-    const office = !anchor.offstage && !anchor.household;
-    const rate = office ? this.simSecondsPerTick : this.secondsPerTick, frameSeconds = this.delta * rate;
+    const simulated = !anchor.offstage && !anchor.household || isMindControlled(base.id);
+    const rate = simulated ? this.simSecondsPerTick : this.secondsPerTick, frameSeconds = this.delta * rate;
     const elapsed = since && this.lastTick !== undefined ? Math.max(0, this.lastTick - since.tick) * rate : frameSeconds;
     if (previous && since && frameSeconds > elapsed) this.step(previous, frameSeconds - elapsed);
     const home = !anchor.offstage && anchor.inside ? anchor : undefined;
@@ -159,7 +171,7 @@ export class HomeWalks {
       seated: false, posture: spot.posture, rest: spot.rest,
       ...(spot.balconyDoor && { balconyPassage: { door: spot.balconyDoor, open: 1 } }) } : base;
     const point = home && this.walkPoint(home, spot, this.robot(base.id) ? 1 : 0);
-    const stop: Stop = { place, phase, pose: spot?.chair ? this.onChair(pose, spot, base.id) : pose, point, ...(office && { office: true }) };
+    const stop: Stop = { place, phase, action: activityAt(base.id), typing: isMindTyping(base.id), pose: spot?.chair ? this.onChair(pose, spot, base.id) : pose, point, ...(simulated && { simulated }) };
     if (spot?.balconyDoor) stop.balconyDoor = spot.balconyDoor;
     if (spot?.cover) {
       stop.cover = spot.cover;
@@ -199,7 +211,7 @@ export class HomeWalks {
       const chairFloor = spot.chair?.at[1] ?? spot.floorY;
       const stand: [number, number, number] = [point.at[0], chairFloor, point.at[2]];
       stop.seat = { stand, ...(spot.dining && { dining: true }),
-        ...(spot.dining && spot.rest?.kind === "table" && !spot.rest.act && { meal: true }),
+        ...(spot.dining && spot.rest?.kind === "table" && (!spot.rest.act || spot.rest.act === "eat") && { meal: true }),
         ...(spot.dining && spot.rest?.act === "scroll" && { reading: { elapsed: 0, remaining: Infinity } }), facing: end ?? sitting?.facing ?? spot.heading, settled: stop.walk ? 0 : settled ?? 1,
         ...spot.chair && { chair: { ...spot.chair, height: Number(stop.pose.at?.[1]) + robotSeatHeight * spot.scale - chairFloor } } };
     }
@@ -275,7 +287,7 @@ export class HomeWalks {
     return { ...pose, at: [spot.at[0] + forward * c, seat - robotSeatHeight * spot.scale, spot.at[2] + forward * s], ...rest && { rest } };
   }
 
-  private sample(stop: Stop, seconds = this.delta * (stop.office ? this.simSecondsPerTick : this.secondsPerTick)): StreetPose {
+  private sample(stop: Stop, seconds = this.delta * (stop.simulated ? this.simSecondsPerTick : this.secondsPerTick)): StreetPose {
     const pose = this.step(stop, seconds);
     return pose.sit?.chair ? chairSitPose(pose) : pose;
   }

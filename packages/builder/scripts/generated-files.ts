@@ -10,6 +10,7 @@ import type { Plugin } from "vite";
 import { kindFolders } from "@noopolis/model";
 import { readRegistryEntries, registryIndex } from "@noopolis/model/folder";
 import { buildProjectChecks, checkPayloadFile, checkPayloadSources } from "./build-project-checks.ts";
+import { worldFile, worldSources, writeWorldCode } from "./society-world-code.ts";
 import { writePayload } from "./write-payload.ts";
 
 export const registryRoot = path.dirname(createRequire(import.meta.url).resolve("@noopolis/registry/package.json"));
@@ -53,14 +54,16 @@ export async function ensureFresh(target: string, sources: readonly string[], bu
 /** Where the generated files live and what they are built from; tests point them at copies. */
 export interface GeneratedTargets {
   registry: string;
+  world?: boolean;
   payload: { file: string; sources: readonly string[]; build: () => Promise<void> };
 }
 export const generatedTargets = (): GeneratedTargets =>
-  ({ registry: registryRoot, payload: { file: checkPayloadFile, sources: checkPayloadSources(), build: buildProjectChecks } });
+  ({ world:true, registry: registryRoot, payload: { file: checkPayloadFile, sources: checkPayloadSources(), build: buildProjectChecks } });
 
 /** Brings every generated file up to date and names the ones it wrote. */
 export async function ensureGenerated(targets = generatedTargets()): Promise<string[]> {
   const { registry, payload } = targets, written: string[] = [];
+  if (targets.world && await writeWorldCode()) written.push(worldFile);
   if (await ensureRegistryIndex(registry)) written.push(path.join(registry, "registry.json"));
   if (await ensureFresh(payload.file, payload.sources, payload.build)) written.push(payload.file);
   return written;
@@ -68,7 +71,7 @@ export async function ensureGenerated(targets = generatedTargets()): Promise<str
 
 /** Generates the files when the dev server or a build starts, and in dev again whenever one of their sources changes. */
 export function generatedFiles(targets = generatedTargets()): Plugin {
-  const sources = [...Object.values(kindFolders).map((folder) => path.join(targets.registry, folder)), ...targets.payload.sources];
+  const sources = [...Object.values(kindFolders).map((folder) => path.join(targets.registry, folder)), ...targets.payload.sources, ...(targets.world ? worldSources : [])];
   return {
     name: "noopolis-generated-files",
     async buildStart() {
@@ -77,6 +80,7 @@ export function generatedFiles(targets = generatedTargets()): Plugin {
     configureServer(server) {
       server.watcher.add(sources);
       server.watcher.on("all", (_event, file) => {
+        if (file.startsWith(worldFile)) return;
         if (sources.some((source) => file === source || file.startsWith(source + path.sep)))
           ensureGenerated(targets).catch((error: unknown) => server.config.logger.error(String(error)));
       });

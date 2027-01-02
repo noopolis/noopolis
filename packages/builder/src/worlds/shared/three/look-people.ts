@@ -22,7 +22,8 @@ import { drawCloseBody } from "./look-person-torso.ts";
 import { drawCloseFace } from "./look-person-face.ts";
 import type { FaceExpression, ProfileLook } from "../../core/index.ts";
 import type { Point } from "../layout/index.ts";
-import { authoredPerson, peopleFile, type AuthoredPerson } from "./look-authored-person.ts";
+import { authoredPerson, type AuthoredPerson } from "./look-authored-person.ts";
+import { authoredFrame, peopleFile, type PersonFrame } from "./look-authored-skin.ts";
 import { periodCloth } from "./look-person-period-cloth.ts";
 import type { Carry } from "./people-motion.ts";
 import { finishPerson } from "./person-surface.ts";
@@ -30,6 +31,8 @@ import { finishPerson } from "./person-surface.ts";
 export type { PersonPose };
 
 export interface PersonModel {
+  // The closest body's skeleton and what it carries, known without building a mesh.
+  readonly frame: PersonFrame;
   readonly carry: Carry | undefined;
   // The plain parts, drawn from afar and by the crowd; the first is the body.
   mid: readonly CityMesh[];
@@ -84,6 +87,7 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     }
     return skins[head ? 1 : 0];
   };
+  let frame: PersonFrame | undefined;
   const prop = (kind: Prop, screen?: PhoneScreen): CityMesh => {
     const built = detailOf();
     const { rest, measures } = (built.artClose ?? built.artNear)?.skin ?? skin(false);
@@ -189,6 +193,7 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
   };
   return {
     mid: parts("mid"), shirt: p.shirt, palette: p.palette, scale, prop,
+    get frame() { return (frame ??= authoredFrame(p, pose, scale, umbrella)) ?? { skin: skin(false) }; },
     get carry() { const d = detailOf(); return (d.artClose ?? d.artNear)?.carry; },
     get near() { const d = detailOf(); return (d.artNear ??= authored(false))?.parts ?? (d.near ??= parts("near")); },
     get close() { const d = detailOf(); return (d.artClose ??= authored(true))?.parts ?? (d.close ??= parts("close")); },

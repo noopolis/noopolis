@@ -35,8 +35,7 @@ describe("a cafe scene on the scripted model", () => {
     const mind = inMemory(societyModule(await loadMindModule() as unknown as Record<string, unknown>));
     const acts: string[] = [];
     const going = new Set<string>();
-    let finish = (): void => undefined;
-    const done = new Promise<void>((resolve) => { finish = resolve; });
+    let done = false;
     const said: { agent: string; beat: number; text: string }[] = [];
     const post = (event: SocietyEvent): void => {
       if (event.kind === "say") said.push({ agent: event.agent, beat: event.beat, text: event.text });
@@ -44,21 +43,20 @@ describe("a cafe scene on the scripted model", () => {
       if (event.kind !== "act") return;
       acts.push(event.agent + " " + event.text);
       if ("go" in event && event.go) going.add(event.agent);
-      if (event.text.includes("drinks the flat white")) finish();
+      if (event.text.includes("drinks the flat white")) done = true;
     };
     const regular = { id: "jo", name: "Jo", role: "Regular" };
-    const started = await startSociety(mind, { agents, places, residents: [...agents, regular], models: { max: test, dev: test, gus: test }, narrator: null, local: null, seed: "cafe", beatMs: 5, post });
-    let minute = 960;
-    const observe = (): void => {
+    const started = await startSociety(mind, { agents, places, residents: [...agents, regular], models: { max: test, dev: test, gus: test }, narrator: null, local: null, seed: "cafe", beatMs: 0, post });
+    // Step the simulation clock and the minds together. Advancing a clock on a wall-time
+    // timer while a model call is in flight changes the order of the scripts under load.
+    for (let tick = 0; tick < 720 && !done; tick++) {
+      const seconds = 960 * 60 + tick * 5, minute = Math.floor(seconds / 60);
       const at = (id: string) => going.has(id) ? (minute > 965 ? { place: "cafe", moving: false } : { to: "cafe", moving: true }) : { place: "home-1", moving: false };
-      const next: WorldObservation = { time: String(Math.floor(minute / 60)).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0"), minute, agents: [...agents.map((a) => ({ id: a.id, ...at(a.id) })), { id: regular.id, place: "cafe", moving: false }] };
+      const next: WorldObservation = { tick, simTimeSec: seconds, simSecondsPerTick: 5, time: String(Math.floor(minute / 60)).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0"), minute, agents: [...agents.map((a) => ({ id: a.id, ...at(a.id) })), { id: regular.id, place: "cafe", moving: false }] };
       started.observe(next);
-      minute += 1;
-    };
-    observe();
-    const clock = setInterval(observe, 20);
-    await Promise.race([done, new Promise((resolve) => setTimeout(resolve, 20000))]);
-    clearInterval(clock);
+      if (tick > 0) started.step();
+      await started.idle();
+    }
     started.stop();
     const text = acts.join("\n");
     for (const want of ["dev arrives at Brewed Awakening", "dev says at the counter: “@max one flat white please”", "dev holds out cash 4 to Max", "max takes cash 4 from Dev",
@@ -82,3 +80,24 @@ describe("a cafe scene on the scripted model", () => {
     expect(gusHeard.every((entry) => !(entry.text ?? "").includes("one flat white please"))).toBe(true);
   }, 30000);
 });
+
+it("records a failed turn if preparing the prompt throws, without putting exception details in the record", async () => {
+  const mind = inMemory(societyModule(await loadMindModule() as unknown as Record<string, unknown>));
+  const broken = { ...mind, formatWorldWake: () => { throw Error("internal fixture detail"); } };
+  const running = await startSociety(broken, { agents: agents.slice(0, 1), places, models: { max: test },
+    narrator: null, local: null, seed: "failure", beatMs: 0, post() {} });
+  try {
+    // A solo resident can take up to 224 seconds before the first spontaneous wake.
+    for (let tick = 0; tick < 46; tick++) {
+      const elapsed = tick * 5, minute = 960 + Math.floor(elapsed / 60);
+      running.observe({ tick, time: "16:0" + (minute - 960), minute, simTimeSec: 960 * 60 + elapsed, simSecondsPerTick: 5,
+        agents: [{ id: "max", place: "cafe", moving: false }] });
+      if (tick) running.step();
+      await running.idle();
+    }
+    const record = (await running.files()).find(file => file.path.endsWith("world.jsonl"))?.text ?? "";
+    expect(record).toContain('"outcome":"error"');
+    expect(record).not.toContain("internal fixture detail");
+    expect(record).not.toContain('"kind":"wake"');
+  } finally { running.stop(); }
+}, 30000);

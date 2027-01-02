@@ -1,6 +1,6 @@
 // Lowers baked real-city public transport lines into Simfile 0.2 services, bodies, station hub places
 // and directed ride routes so residents and population cohorts ride real lines through the route planner.
-import { CITY_UNIT, type Society } from "@noopolis/model";
+import { CITY_UNIT, ownChoice, type Society } from "@noopolis/model";
 import { cityMapFor } from "./city-map-crop.ts";
 import { PLATFORM_OVER_TRACK, RAIL_Y, ROAD_Y, TRACK_Y, WALK_Y } from "./city-map-levels.ts";
 import { waterLevel } from "./city-canal-level.ts";
@@ -198,7 +198,7 @@ export function installCityTransitLines(
   const navNodes = Array.isArray(world.navigation?.nodes) ? (world.navigation.nodes as number[][]) : undefined;
   const navLinks = world.navigation?.links;
   const ferries = network.lines.filter((line) => line.mode === "ferry").map((line) => line.stops.map((stop) => stop.at));
-  const walkComponent = navNodes?.length && navLinks?.length ? walkReach(navNodes, navLinks, ferries) : [];
+  const walkComponent = navNodes?.length && navLinks?.length ? walkReach(navNodes, navLinks, ferries, { streetsOnly: !oldStops && ownChoice(project) }) : [];
 
   world.places ??= {};
   world.services ??= {};

@@ -2,7 +2,7 @@
 // Daimon memory tools the profile uses. A starting memory is planted once: a later run leaves the memories edited or
 // forgotten since alone, and plants again only when the profile's starting memory changes.
 import { memoryEntries } from "@noopolis/model";
-import { addMemory, listMemories } from "./society-memory.ts";
+import { firstMemories, rememberLater, storedMemories, storeMemory } from "./society-memory.ts";
 import type { SocietyModule } from "./society-payload.ts";
 
 /** The starting memory planted last in each agent's bank, by agent id. */
@@ -20,9 +20,9 @@ export async function plantSeed(mind: SocietyModule, agentId: string, seed: stri
 
 async function plantMissing(mind: SocietyModule, agentId: string, seed: string, marks: SeedMarks): Promise<number> {
   if ((await marks.get(agentId)) === seed) return 0;
-  const known = new Set((await listMemories(mind, agentId)).map((memory) => memory.text.trim()));
+  const known = new Set((await storedMemories(mind, agentId)).map((memory) => memory.text.trim()));
   const fresh = memoryEntries(seed).filter((entry) => !known.has(entry));
-  for (const entry of fresh) await addMemory(mind, agentId, entry);
+  for (const entry of fresh) await storeMemory(mind, agentId, entry);
   await marks.set(agentId, seed);
   return fresh.length;
 }
@@ -56,4 +56,13 @@ export function browserMarks(): SeedMarks {
     },
     set: async (agentId, seed) => { await request((await store("readwrite")).put(seed, agentId)); },
   };
+}
+
+/** Plants the starting memory of everybody with a model now. Anybody else gets it when the bank is needed. */
+export async function seedPeople(mind: SocietyModule, options: { marks?: SeedMarks; seeds?: Record<string, string>; models: Readonly<Record<string, unknown>> }, state: (note: string) => void, scrub: (error: unknown) => string) {
+  const marks = options.marks ?? browserMarks();
+  for (const [agentId, seed] of Object.entries(options.seeds ?? {})) {
+    rememberLater(agentId, async () => { try { await plantSeed(mind, agentId, seed, marks); } catch (error) { state(scrub(error)); } });
+    if (options.models[agentId]) await firstMemories(agentId);
+  }
 }

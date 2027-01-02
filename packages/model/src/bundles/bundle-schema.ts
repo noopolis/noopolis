@@ -82,6 +82,9 @@ export const actionSchema = z.object({
 
 export const thingSchema = z.object({ label, at: z.string().optional(), actions: z.record(z.string(), actionSchema) });
 
+/** Household surfaces where an author can leave portable items. Doors use entryItems. */
+export const HOME_SURFACES = ["table", "fridge", "desk", "sofa", "bed", "sewing table"] as const;
+
 export const bundleSchema = z.object({
   id: z.string().regex(/^[a-z][a-z0-9-]*$/),
   name: label,
@@ -98,12 +101,17 @@ export const bundleSchema = z.object({
   rules: z.string().optional(),
   spots: z.array(spotSchema).optional(),
   signs: z.array(signSchema).optional(),
+  /** A list parameter naming portable items present at the entrance on day one. */
+  entryItems: z.string().optional(),
+  placedItems: z.array(z.object({ at: z.enum(HOME_SURFACES), items: label })).optional(),
   things: z.record(z.string(), thingSchema).optional(),
   networks: z.union([z.array(z.enum(NETWORK_RECIPES)), z.string()]).optional(),
   staff: z.string().optional(),
   roles: z.object({ staff: label, visitor: label }).optional(),
   /** A transit stop: the city's bus and train lines board and let riders off for this place. */
   stop: z.boolean().optional(),
+  /** Supplies at one spot and the jobs staff do with them, each a param ("{stock}"). */
+  work: z.object({ at: label, stock: label, jobs: label }).optional(),
   capacity: numberish.optional(),
   /** What this place's till (its owner's account) holds when a run starts. */
   till: numberish.optional(),
@@ -130,6 +138,8 @@ export const itemSchema = z.object({
   kind: z.enum(ITEM_KINDS),
   label,
   count: z.number().int().positive(),
+  /** A separate package, labelled with the person it was set aside for. */
+  delivery: z.object({ agent: label, name: label }).optional(),
   /** How goods are used up: "drink" or "eat". */
   use: z.string().optional(),
   bundles: z.array(attachedBundleSchema).optional(),

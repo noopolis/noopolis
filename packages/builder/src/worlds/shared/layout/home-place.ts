@@ -9,6 +9,8 @@ import { actShiftOf, homeActOf, type ActShift, type HomeAct } from "./home-acts.
  * RestPlace): the backrest's face behind and its top over the seat, the arm's inner face across and its top, a table's
  * or counter's top, an open window's sill ahead; and what the hands do there (home-acts.ts), where it is more than resting. */
 export interface RestTag {
+  // A reclining body can still speak and respond.
+  awake?: boolean;
   kind: RestKind; armrest?: -1 | 1 | undefined; act?: HomeAct | undefined;
   back?: number | undefined; backTop?: number | undefined; front?: number | undefined; arm?: number | undefined; armTop?: number | undefined;
   top?: number | undefined; sill?: number | undefined;
@@ -16,6 +18,8 @@ export interface RestTag {
   floor?: number | undefined;
   // Seated on a stone step: how far under the seat the tread for the feet lies.
   step?: number | undefined;
+  // On a chair: where the eyes go, as a turn to the left (no length).
+  look?: number | undefined;
   // Still on the way to `act` from what the hands did before, without getting up.
   shift?: ActShift | undefined;
 }
@@ -51,7 +55,7 @@ export function restTagOf(value: unknown): RestTag | undefined {
   if (!kind) return undefined;
   const act = homeActOf("act" in value ? value.act : undefined), shift = act && actShiftOf("shift" in value ? value.shift : undefined);
   const out: RestTag = { kind, ...((arm === 1 || arm === -1) && { armrest: arm }), ...(act && { act }), ...(shift && { shift }) };
-  for (const key of lengths) {
+  for (const key of [...lengths, "look"] as const) {
     const v: unknown = key in value ? Reflect.get(value, key) : undefined;
     if (typeof v === "number" && Number.isFinite(v)) out[key] = v;
   }

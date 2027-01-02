@@ -11,7 +11,9 @@ interface BrowserExport { import?: string; default?: string }
 interface PackageManifest { name: string; version: string; exports?: Record<string, string | BrowserExport> }
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const dirs = process.argv.slice(2);
+// Build the steered pedestrian runtime separately until the city package supports companion walks and redirects.
+const walking = process.argv[2] === "--walking";
+const dirs = process.argv.slice(walking ? 3 : 2);
 const [simfileDir, spawnfileDir] = dirs;
 if (!simfileDir || !spawnfileDir || dirs.length !== 2) throw Error("Pass the paths to the built Simfile and Spawnfile packages, in that order.");
 function browserPackage(name: string, folder: string) {
@@ -54,7 +56,9 @@ const result = await build({
 });
 const output = result.outputFiles[0];
 if (!output) throw Error("esbuild wrote no browser engine.");
-const source = Buffer.from(output.text);
+// The pinned walking engine still compacts its groups with one argument per surviving group. Keep its array and order
+// without exceeding the worker stack. Remove when that pin has the bounded copy of the city engine.
+const source = Buffer.from(walking ? output.text.replace(/this\.packets\.push\(\.\.\.(\w+)\)/g, "$1.forEach(packet=>this.packets.push(packet))") : output.text);
 const provenance = packages.map(({ name, version, commit }) => ({ name, version, commit }));
 const moduleFooter = "\nexport const { createSession, playSession, recordSession, sessionInput, recordedTick, referencedWorldFiles } = NoopolisPreview;\n";
 const workerSha256 = createHash("sha256").update(source).digest("hex");
@@ -69,5 +73,6 @@ for (const file of Object.keys(result.metafile.inputs)) {
 }
 const licenses = [...notices].sort().join("\n");
 const artifact = { provenance, sha256, workerSha256, moduleFooter, licenses, gzip: gzipSync(source, { level: 9 }).toString("base64") };
-await writePayload(new URL("../src/simulation/live/browser-engine-payload.json", import.meta.url), JSON.stringify(artifact) + "\n");
+const outputName = walking ? "browser-walking-payload.json" : "browser-engine-payload.json";
+await writePayload(new URL("../src/simulation/live/" + outputName, import.meta.url), JSON.stringify(artifact) + "\n");
 console.log("Built public browser engines", sha256, source.length, "bytes");

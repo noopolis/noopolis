@@ -2,9 +2,9 @@
 // of it, edit and capture events that pause or step playback, page visibility and the playback speed. A session
 // that takes over from the one playing catches up in live-handover.ts.
 import * as React from "react";
-import type { Society } from "@noopolis/model";
+import { ownChoice, type Society } from "@noopolis/model";
 import { compileSession, findCachedSessionBySource, loadEngine, openWorldWorker, recordedInput, restartSession, type CrowdStart } from "../../simulation/live/index.ts";
-import { OLD_STOPS_EVENT, sessionUsesOldStops, setOldStopsProject } from "../../worlds/contract/index.ts";
+import { hasCityTransitLines, OLD_STOPS_EVENT, sessionUsesOldStops, setOldStopsProject } from "../../worlds/contract/index.ts";
 import { afterLayers, mindRunFiles, offerRunDownload, trackLayer, useIncomingLink, withIncomingLink, worldsSettled } from "../shared/index.ts";
 import { captureMode } from "./capture-lighting.ts";
 import { hasSession, startSessionRecording, type PreparedInput } from "./live-log.ts";
@@ -135,6 +135,10 @@ export function usePreparedSession(world: Society, revision: number, clock: Reac
   return { prepared, compiling, restart, firstFrame, missed: () => setMisses((n) => n + 1) };
 }
 
+/** The build a session most likely runs, before its world has compiled: the compiled world has the last word. */
+const likelyBuild = (project: Society): { steeredWalking: true } | undefined =>
+  ownChoice(project) && !hasCityTransitLines(project) ? { steeredWalking: true } : undefined;
+
 // The engines download once the world's own chunk is in, and a worker starts reading them while the main
 // thread compiles the input; the session then opens on that worker. Once a session (`spare`, its key) plays with
 // nothing catching up, a worker warms for the next one to catch up on, so an edit starts no engine beside the clock.
@@ -143,14 +147,14 @@ export function useWarmWorker(project: Society, worker: React.RefObject<Worker |
   React.useEffect(() => {
     let open = true;
     if (!hasSession(project)) return;
-    void worldsSettled().then(loadEngine).then(() => {
-      if (open && !worker.current && !warm.current) warm.current = openWorldWorker();
+    void worldsSettled().then(() => loadEngine(likelyBuild(project))).then(() => {
+      if (open && !worker.current && !warm.current) warm.current = openWorldWorker(likelyBuild(project));
     }, () => {});
     return () => { open = false; warm.current?.terminate(); warm.current = null; };
   }, []);
   React.useEffect(() => {
     if (spare === null) return;
-    const later = setTimeout(() => { warm.current ??= openWorldWorker(); }, 2000);
+    const later = setTimeout(() => { warm.current ??= openWorldWorker(likelyBuild(project)); }, 2000);
     return () => clearTimeout(later);
   }, [spare]);
   return warm;
@@ -181,6 +185,13 @@ export function usePlaybackEvents(
       window.removeEventListener("noopolis:capture-step", onCaptureStep);
     };
   }, []);
+}
+
+/** Who decides is settled when a session starts: turning it on or off starts the session again. */
+export function useRestartOnOwnChoice(project: Society, restart: React.MutableRefObject<{ id: string; minute?: number; minds?: boolean } | null>): void {
+  const { id } = project, on = ownChoice(project), was = React.useRef({ id, on });
+  if (was.current.id === id && was.current.on !== on) restart.current = { id, minds: true };
+  was.current = { id, on };
 }
 
 export function usePageVisible(): boolean {

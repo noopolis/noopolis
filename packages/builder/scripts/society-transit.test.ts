@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { wakeText } from "@noopolis/model";
+import { createAutonomy } from "./society-autonomy.ts";
 import { loadMindModule } from "./mind-payload.ts";
 import type { AgentMindSpec, Whereabouts, WorldView } from "./society-bodies.ts";
 import { societyModule } from "./society-payload.ts";
@@ -19,7 +20,15 @@ function corner() {
   const places = [worldPlace({ id: "corner", name: "Corner", kind: "work", bundles: [{ bundle: "open-space" }, { bundle: "transit-stop" }] }),
     worldPlace({ id: "depot", name: "Depot", kind: "work", bundles: [{ bundle: "open-space" }, { bundle: "transit-stop" }] })];
   const acts: string[] = [], woken: string[] = [];
-  const world = createWorld({ seed: "ride", agents: [agent("dev", "Dev Rao"), agent("gus", "Gus Hale")], places, view, wake: (id, why) => woken.push(id + ": " + why) });
+  const agents = [agent("dev", "Dev Rao"), agent("gus", "Gus Hale")];
+  const link: { current?: ReturnType<typeof createAutonomy> } = {};
+  const world = createWorld({ seed: "ride", agents, places, view, wake: (id, why) => {
+    woken.push(id + ": " + why);
+    link.current?.wake(id, why);
+  } });
+  const autonomy = createAutonomy({ mind, world, view, agents, seed: "ride", startDate: "2020-03-25",
+    transport: { roomMessages: async () => ({ messages: [] }) }, track: p => p });
+  link.current = autonomy;
   const tools = (id: string) => verbTools({
     mind, world, transport: { roomMessages: async () => ({ messages: [] }), send: async () => undefined }, networks: [], phoneRoom: (a, b) => a + "--" + b,
     goPlace: () => {}, board: (who, line) => acts.push(who + " boards " + line), leave: (who, stop, to) => acts.push(who + " off at " + stop + (to ? " (" + to + ")" : "")),
@@ -27,13 +36,14 @@ function corner() {
   }, id);
   const call = async (id: string, verb: string, params: object = {}): Promise<string> =>
     (await tools(id).find((tool) => tool.name === verb)?.execute("call", params))?.content.map((part) => part.text ?? "").join("") ?? "";
-  const frame = (stop?: string): void => {
+  const frame = (stop?: string, vehicle = "bus-1"): void => {
     const before = new Map([...world.state.keys()].map((id) => [id, world.of(id).place]));
-    for (const id of ["dev", "gus"]) where[id] = { to: "corner", moving: true, riding: { line: LINE, vehicle: "bus-1", board: "s1", stage: "riding", ...(stop && { stop }) } };
+    for (const id of ["dev", "gus"]) where[id] = { to: "corner", moving: true, riding: { line: LINE, vehicle, board: "s1", stage: "riding", ...(stop && { stop }) } };
     world.settle(before);
   };
   world.settle(new Map());
-  return { world, call, frame, acts, woken };
+  const selected = (...busy: string[]) => autonomy.selectWakes(0, new Set(busy)).map(a => a.id);
+  return { world, call, frame, acts, woken, selected, view, autonomy };
 }
 
 describe("riding the city's bus", () => {
@@ -52,6 +62,8 @@ describe("riding the city's bus", () => {
     const { world, call, frame, acts, woken } = corner();
     frame();
     expect(world.placeOf("dev")?.name).toBe("Bus line");
+    expect(world.targets("dev").fields["go.to"]).toContain("Corner");
+    expect(world.targets("dev").fields["go.to"]).not.toContain("Corner with @gus");
     expect(await call("dev", "say", { text: "Busy today" })).toBe("Said aloud. Within earshot: Gus Hale.");
     expect(await call("dev", "go", { to: "Nowhere" })).toBe("You are on the Bus line. Name a place to get off for, or leave at a stop.");
     expect(await call("dev", "go", { to: "Corner" })).toBe("You ride on and get off at the stop for Corner.");
@@ -65,4 +77,92 @@ describe("riding the city's bus", () => {
     expect(woken).toContain("gus: at Stop 2");
     expect(wakeText(world.wakeInput("gus", { reach: [], posts: [], messages: 0 }))).toContain("Exits: Stop 2 (leave).");
   });
+});
+
+it("allows a rider to decide at the requested stop even though the ride is still moving", async () => {
+  const { call, frame, selected, view } = corner();
+  view.simTimeSec = 100;
+  frame("s1");
+  await call("gus", "wait", { for: "Stop 2" });
+  expect(selected()).toEqual([]);
+  frame();
+  view.simTimeSec = 115;
+  expect(selected()).toEqual([]);
+  frame("s2");
+  expect(selected()).toEqual(["gus"]);
+  view.simTimeSec = 116;
+  frame("s2");
+  expect(selected()).toEqual([]);
+});
+
+it("drops the missed stop when the vehicle leaves but keeps unrelated sensory cues", async () => {
+  for (const incoming of [true, false]) {
+    const { call, frame, selected, view, autonomy } = corner();
+    view.simTimeSec = 100;
+    frame();
+    await call("gus", "wait", { for: "Stop 2" });
+    if (incoming) autonomy.wake("gus", "a message");
+    frame("s2");
+    expect(selected("gus")).toEqual([]);
+    view.simTimeSec = 130;
+    frame();
+    expect(selected()).toEqual(incoming ? ["gus"] : []);
+  }
+});
+
+it("remembers a chosen stop when a rider replies to a direct call between stops", async () => {
+  const { world, call, frame, selected, view, autonomy, woken } = corner();
+  view.simTimeSec = 100;
+  frame("s1");
+  await call("gus", "wait", { for: "Stop 2" });
+  frame();
+  autonomy.wake("gus", "called?");
+  view.simTimeSec = 110;
+  expect(selected()).toEqual(["gus"]);
+  const prior = world.record.length;
+  await call("gus", "say", { to: "Dev", text: "Yes, I'm fine." });
+  const own = world.record.slice(prior).filter(e => e.agent === "gus");
+  expect(own.some(e => e.kind === "say")).toBe(true);
+  autonomy.recordTurn("gus", 0, own, world.of("gus").waitingFor);
+  view.simTimeSec = 135;
+  frame("s2");
+  // Dev also hears the reply and has a separate opportunity to respond.
+  expect(selected()).toContain("gus");
+  frame("s2");
+  expect(selected()).not.toContain("gus");
+  expect(woken.filter(e => e === "gus: at Stop 2")).toHaveLength(1);
+});
+
+it("keeps a stop through a quiet pause, clearing it on a new goal, transfer or rewind", async () => {
+  for (const change of ["pause", "new goal", "transfer", "rewind"]) {
+    const { world, frame, call, selected, view, woken } = corner();
+    view.simTimeSec = 100;
+    frame();
+    selected();
+    await call("gus", "wait", { for: "the Stop 2" });
+    if (change === "pause") await call("gus", "wait");
+    if (change === "new goal") await call("gus", "wait", { for: "11:30" });
+    if (change === "rewind") { view.simTimeSec = 30; selected(); }
+    frame("s2", change === "transfer" ? "bus-2" : "bus-1");
+    expect(woken.includes("gus: at Stop 2")).toBe(change === "pause");
+    expect(world.of("gus").stopWait).toBeUndefined();
+    if (change === "new goal") expect(world.of("gus").waitingFor).toBe("11:30");
+  }
+});
+
+it("expires a missed decision even if the bus comes back to that stop while the rider is still busy", async () => {
+  const { frame, call, selected, view, world } = corner();
+  view.simTimeSec = 100;
+  frame();
+  await call("gus", "wait", { for: "Stop 2" });
+  frame("s2");
+  frame();
+  view.simTimeSec = 170;
+  frame("s2");
+  expect(selected()).not.toContain("gus");
+  expect(world.record.filter(e => e.kind === "stop" && e.agent === "gus")).toHaveLength(2);
+  frame();
+  await call("gus", "wait", { for: "Stop 2" });
+  frame("s2");
+  expect(selected()).toContain("gus");
 });

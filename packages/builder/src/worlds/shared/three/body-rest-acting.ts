@@ -1,7 +1,7 @@
 // People at rest in a frame: what each rests on, who sits beside whom on one sofa, and each one's bone matrices from
 // the acting (body-acting.ts), for the painters to skin their near and close models with. Looks only.
-import { act, bone, fixtureSheet, poseFloats, scaleRest, skinMatrices, sofaMeasures,
-  type MeshSkin, type PhoneScreen, type Point, type Prop, type RestPlace, type RestTag } from "../layout/index.ts";
+import { act, bone, drawnMouth, fixtureSheet, poseFloats, scaleRest, skinMatrices, sofaMeasures,
+  type Gesture, type MeshSkin, type PhoneScreen, type Point, type PosedGesture, type Prop, type RestPlace, type RestTag } from "../layout/index.ts";
 import type { Posture } from "./city-mesh.ts";
 import type { SpeechPose } from "../../core/index.ts";
 
@@ -29,6 +29,22 @@ export interface FrameActing {
   mates: Map<string, Mate>; talking(id: string): boolean; speech?: ReadonlyMap<string, SpeechPose> | undefined;
   // What a person's phone shows now (phone-screen.ts), for the phone in their hand.
   phone?: ((id: string) => PhoneScreen | undefined) | undefined;
+  // A sip, a nod or a thing handed over or taken now, over whatever else they do.
+  gesture?: ((id: string, size: number) => PosedGesture | undefined) | undefined;
+}
+
+/** The gestures of a frame, each turned toward the other person when that one is drawn too, for a body of world size
+ * `size`. Two hands meet halfway, and a little ahead where both look the same way, as on a sofa. */
+export function gesturesOf(motion: unknown, list: readonly Pick<Resting, "id" | "at" | "turn">[]): FrameActing["gesture"] {
+  if (!motion || typeof motion !== "object" || !("gesture" in motion) || typeof motion.gesture !== "function") return undefined;
+  const now = motion.gesture as (id: string) => Gesture | undefined;
+  return (id, size) => {
+    const gesture = now(id), me = gesture?.other && list.find((r) => r.id === id), other = me && list.find((r) => r.id === gesture.other);
+    if (!gesture || !me || !other) return gesture;
+    const [c = 1, s = 0] = me.turn, dx = (other.at[0] ?? 0) - (me.at[0] ?? 0), dz = (other.at[2] ?? 0) - (me.at[2] ?? 0);
+    const ahead = c * dx + s * dz, right = c * dz - s * dx, [oc = 1, os = 0] = other.turn, out = .07 * Math.hypot(dx, dz);
+    return { ...gesture, yaw: -Math.atan2(right, ahead), meet: [(ahead / 2 + out * (1 + c * oc + s * os)) / size, (right / 2 + out * (c * os - s * oc)) / size] };
+  };
 }
 
 /** Who sits beside whom on a sofa: the nearest other sofa sitter facing the same way, side by side within a sofa's
@@ -56,17 +72,17 @@ const coarseStep = .1, cache = new Map<string, { t: number; done: number | undef
 
 /** The bone matrices of a resting person at idle second `t` and what it holds, or undefined when its model has no skin. */
 export function restingPose(skin: MeshSkin | undefined, id: string, place: RestPlace, t: number, mate: Mate | undefined,
-  talking: (id: string) => boolean, coarse: boolean, voices?: ReadonlyMap<string, SpeechPose>): Posed | undefined {
+  talking: (id: string) => boolean, coarse: boolean, voices?: ReadonlyMap<string, SpeechPose>, gesture?: PosedGesture): Posed | undefined {
   if (!skin) return undefined;
   const speech = voices?.get(id), listener = mate && voices?.get(mate.id);
-  const at = coarse && !speech && !listener ? Math.floor(t / coarseStep) * coarseStep : t;
+  const moves = !!speech || !!listener || !!gesture, at = coarse && !moves ? Math.floor(t / coarseStep) * coarseStep : t;
   const done = place.shift?.done, key = [id, place.kind, place.act, place.shift?.from, place.front, place.back, place.backTop, place.arm, place.armrest, place.armTop, place.top, place.step,
     mate?.id, mate?.side, mate?.gap, skin.rest.kind, skin.measures.armZ, skin.rest.seat, !!skin.buffer].join("|");
   const kept = cache.get(key);
-  if (kept && kept.t === at && kept.done === done && !speech && !listener) return kept;
+  if (kept && kept.t === at && kept.done === done && !moves) return kept;
   const full: RestPlace = mate ? { ...place, mate: { side: mate.side, gap: mate.gap } } : place;
   const acted = act({ id, t: at, rest: skin.rest, measures: skin.measures, place: full, mateId: mate?.id, talking: talking(id),
-    mateTalking: !!mate && talking(mate.id), speech, listening: listener?.attention });
+    mateTalking: !!mate && talking(mate.id), speech, listening: listener?.attention, gesture, mouth: drawnMouth(id) });
   if (place.kind === "sofa" && place.front !== undefined) {
     const joints = acted.solved.at, clearance = skin.measures.legR * 1.8;
     const pelvisX = joints[bone.pelvis]![0];
@@ -82,7 +98,7 @@ export function restingPose(skin: MeshSkin | undefined, id: string, place: RestP
     if (slide > 0) for (const point of joints) point[0] += slide;
   }
   if (cache.size > 256) cache.clear();
-  const pose = kept?.pose ?? new Float32Array(poseFloats), entry = { t: speech || listener ? NaN : at, done, pose, props: acted.props };
+  const pose = kept?.pose ?? new Float32Array(poseFloats), entry = { t: moves ? NaN : at, done, pose, props: acted.props };
   skinMatrices(skin.rest, acted.solved, pose);
   if (place.kind === "sofa") {
     const seat = skin.rest.seat, front = place.front ?? sofaMeasures.front, back = place.back ?? sofaMeasures.back;

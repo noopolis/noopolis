@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "vitest";
 import { eyeCamera, projectEye, visibleGroundBounds, visibleGroundEdges, type StreetEdge } from "../../../shared/layout/index.ts";
-import { buildCrowdWalkIndex, placeVisibleCrowd } from "./street-crowd-placement.ts";
+import { buildCrowdWalkIndex, placeVisibleCrowd, type CrowdPlaceArea } from "./street-crowd-placement.ts";
 
 function edge(ax: number, az: number, bx: number, bz: number): StreetEdge {
   return { from: [ax, 0.33, az], to: [bx, 0.33, bz], surface: "sidewalk", length: Math.hypot(bx - ax, bz - az) };
@@ -70,6 +70,37 @@ describe("view-only crowd placement", () => {
     assert.equal(walled.length, free.length, "everyone is still drawn");
     assert.deepEqual(walled.filter(([x, z]) => inTheatre(x, z)), [], "nobody stands in the building");
     assert.deepEqual(walled.filter((_, i) => !inTheatre(...free[i]!)), free.filter(([x, z]) => !inTheatre(x, z)), "whoever stood free stays there");
+  });
+
+  it("keeps the same walkers on the path when the square's box includes closed or obstructed ground", () => {
+    const path = [edge(0, 0, 60, 0)];
+    const box = { id: "garden", x: 30, y: 0.33, z: 8, halfW: 20, halfD: 10 };
+    const garden = { ...box, ring: [[10, -2], [50, -2], [50, 18], [10, 18], [10, 12.1], [22, 12.1], [22, 2.9], [10, 2.9]],
+      closed: (x: number, z: number) => x > 41 && z > 3,
+      obstructed: (x: number, z: number) => x > 26 && x < 32 && z > 3 } satisfies CrowdPlaceArea;
+    function positions(places: CrowdPlaceArea[]) {
+      const points = new Map<string, [number, number]>();
+      placeVisibleCrowd({
+        index: buildCrowdWalkIndex(path, places), bounds: [-10, 70, -20, 30], crowd: { at: {}, travelling: 200 },
+        recordedMoving: 0, seed: "garden", renderTick: 10, residentScale: 0.7,
+        emit: (at, _group, id) => points.set(id, [at[0]!, at[2]!]),
+      });
+      return points;
+    }
+    const open = positions([box]), mapped = positions([garden]);
+    const exclusions = [(x: number, z: number) => x < 22 && z > 2.9 && z < 12.1, garden.closed, garden.obstructed];
+    assert.deepEqual([...mapped.keys()], [...open.keys()]);
+    for (const excluded of exclusions) assert.ok([...open.values()].some(([x, z]) => excluded(x, z)));
+    let inside = 0;
+    for (const [id, [x, z]] of open) {
+      const point = mapped.get(id)!;
+      if (exclusions.some(excluded => excluded(x, z))) assert.ok(Math.abs(point[1]) <= 0.2, id);
+      else {
+        assert.deepEqual(point, [x, z]);
+        if (z > 3) inside++;
+      }
+    }
+    assert.ok(inside > 0);
   });
 
   it("keeps walkers on already-visible streets stable when panning other streets into view", () => {

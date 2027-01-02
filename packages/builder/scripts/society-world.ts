@@ -1,113 +1,108 @@
-// The world layer of a mind run (TOOLS_DESIGN.md sections 3 to 5): each place's bundles at run time, where each
-// agent stands inside a place, what it holds and holds out, what it heard and has not read yet. Speech goes through
-// the hearing rule once, when it is said. Every change is appended to the run's world record, so a replay with the
-// same seed and the same calls hears and holds the same.
+import { STAFF_ROOM,staffRooms } from "./society-staff-room.ts"; import { taskChanges,type TaskRecording } from "./society-task-changes.ts";
+import { reachCup } from "./society-cup.ts";
+import { dishLine, dishesSeen } from "./society-dishes.ts"; import { kitchenState } from "./society-kitchen-state.ts";
+import { homePace, advanceAisles, aislePosition, type IndoorWalk } from "./society-indoor-walk.ts";
+import { handsFull } from "./society-carrying.ts";
+import { supportedOffers } from "./society-offers.ts";
+import { chooseWait, settleWait } from "./society-wait-clock.ts";
+import { openingDeliveries } from "./society-shop-checkout.ts";
+import { bathroomAccess } from "./society-bathroom.ts";
+// World layer of a mind run: places' bundles, spots, held items, and hearing (all recorded for replay).
 import {
-  actionChoices, addItem, bankingPackage, bodyHearing, crowdQuiet, defaultBundles, hear, heldEntry, heldItemBundles, madeItem, mergedGist, openAccount, placeSetup, spotDistance,
-  thingEntry, tillOf, type Account, type ActionSetup, type AttachedBundle, type DressRules, type Earshot, type Item, type PlaceSetup, type Volume, type WakeInput, type WakePerson,
+  addItem, bankingPackage, bodyHearing, crowdQuiet, defaultBundles, heldEntry, homeRoomForArea, openPlanHome, heldItemBundles, madeItem, openAccount, placeSetup, spotDistance,
+  thingEntry, tillOf, type Account, type AttachedBundle, type DressRules, type Earshot, type Item, type PlaceSetup, type Volume, type WakeInput, type WakePerson,
 } from "@noopolis/model";
 import { clothingWake, dressAgent, type Dress } from "./society-clothing.ts";
 import type { DecisionTargets } from "./chat-decision.ts";
-import { closedHours, type AgentMindSpec, type MindPlace, type WorldView } from "./society-bodies.ts";
-import { aboard, leavableStop, lineNameOf, NO_TRANSIT, stopNameOf, vehicleId, type Riding } from "./society-transit.ts";
-
-/** A place as the world layer runs it: its bundles resolved, its display kind and whether it is outdoors. */
+import { type AgentMindSpec, type MindPlace, type WorldView } from "./society-bodies.ts";
+import { visibleWork, type HomeTask } from "./society-task-state.ts";
+import { digest, directedDeliveries, placedVoice, speechDelivery, visibleAddress, type Delivery, type HeardDetail } from "./society-speech-delivery.ts";
+import { worldLog } from "./society-world-log.ts";
+import { callsByName } from "./society-spoken-address.ts";
+import { speechTiming } from "./society-wake-policy.ts";
+import { clockSec, walkingParty } from "./society-walking-party.ts";
+import { passingPeople, resolvePassingMap, settleEncounters, speakPassing } from "./society-encounters.ts";
+import { createHomePropMemory, homeRoomExits, homeRoomOf, homeRoomPropTargets, homeRoomThings, looseItemLocation, homeSignVisible, groceryContext, isGroceryItem, sleepArousalStrength, walkingSecondsLeft, withinReach } from "./society-home-rooms.ts";
+import { abandonBasket, shopTargets, basketHoldingText, isBrowseableShop, shopSectionCoords, shopSectionNames, shopVisibleThings, type ShopFloor } from "./society-shop-browse.ts";
+import { aboard, leavableStop, lineNameOf, NO_TRANSIT, rememberStop, stopNameOf, vehicleId, visitStop, type PlaceLine, type Riding } from "./society-transit.ts";
+import { loadMarket, shopLookup, type MarketStock } from "./society-market-morning.ts"; import { portableTools } from "./society-portable.ts"; import { openingStock, type PortableMove } from "./society-portable-morning.ts";
+import { createWorkProgress, mealSeconds } from "./society-work-progress.ts";
+import { cityRulebook } from "./society-city-rules.ts";
+import { outdoorChoices } from "./society-outdoor.ts";
+import { shoppingActs } from "./society-shopping.ts";
+import { jobs, jobTargets, type WorkView } from "./society-jobs.ts";
+import { movedThisDecision, offeredThisDecision, sentThisDecision } from "./society-choice-history.ts";
+import { atNames, decisionTargetsOf, entranceItems, postSpot } from "./society-world-targets.ts";
 export interface WorldPlace extends MindPlace { setup: PlaceSetup; label: string }
-
-/** A place as the world runs it; bundles a package provides run only when `packages` lists it. */
 export const worldPlace = (place: MindPlace & { bundles?: AttachedBundle[]; members?: string[]; label?: string }, packages: readonly string[] = []): WorldPlace => ({
   ...place, label: place.label ?? (place.kind === "park" ? "park" : place.kind),
   setup: placeSetup(place.bundles?.length ? place.bundles : defaultBundles(place.kind === "park"), { members: place.members ?? [], packages }),
 });
-
-export type { AgentState, HeardLine, HeldThing, Left, Making, Offer, SaidLine } from "./society-world-types.ts";
-import type { AgentState, HeardLine, HeldThing, Left, Making, Offer } from "./society-world-types.ts";
-
-export type WorldEntry = { minute: number; time: string; tick: number; kind: string; agent?: string } & Record<string, unknown>;
-
-export interface WorldOptions {
-  seed: string;
-  agents: readonly AgentMindSpec[];
-  places: readonly WorldPlace[];
-  view: WorldView;
-  /** Wakes an agent before its next beat. */
+export type { AgentState, HeardLine, HeldThing, Left, Making, Offer, SaidLine, WorldEntry } from "./society-world-types.ts";
+import type { AgentState, HeardLine, HeldThing, Left, Making, Offer, WorldEntry } from "./society-world-types.ts";
+export { atNames };
+export type { HeardDetail } from "./society-speech-delivery.ts";
+export interface WorldOptions extends TaskRecording { market?:MarketStock; morningMoves?: readonly PortableMove[];
+  shelf?: (id: string) => import("./society-pantry.ts").PantryShelf | undefined;
+  seed: string; agents: readonly AgentMindSpec[]; places: readonly WorldPlace[]; view: WorldView;
   wake: (agentId: string, why: string) => void;
-  /** The simulation packages installed ("banking"). */
-  packages?: readonly string[];
-  /** The dress rule, present only while the Clothing package is installed. */
-  clothing?: DressRules | undefined;
+  packages?: readonly string[]; clothing?: DressRules | undefined;
+  onHeard?: (heard: HeardDetail) => void;
+  onSpot?: (agent: string, place: string, room: string) => void;
+  isAsleep?: (id: string) => boolean | undefined;
+  onArouse?: (agentId: string, stimulus: string, strength: number) => boolean;
 }
-
 const norm = (text: string): string => text.trim().toLowerCase().replace(/^@/, "").replace(/^the\s+/, "").replace(/\s+/g, " ");
-
-/** Short @names from first names, unique within the run. */
-export function atNames(agents: readonly { id: string; name: string }[]): Map<string, string> {
-  const out = new Map<string, string>();
-  for (const agent of agents) {
-    const base = (agent.name.split(" ")[0] ?? agent.id).toLowerCase().replace(/[^a-z0-9]/g, "") || agent.id;
-    let name = base;
-    for (let n = 2; [...out.values()].includes(name); n += 1) name = base + n;
-    out.set(agent.id, name);
-  }
-  return out;
-}
-
 export function createWorld(options: WorldOptions) {
   const { view, seed } = options;
   const specs = new Map(options.agents.map((agent) => [agent.id, agent]));
   const places = new Map(options.places.map((place) => [place.id, place]));
   const handles = atNames(options.agents);
-  const state = new Map<string, AgentState>(options.agents.map((agent) => [agent.id, { outside: false, sitting: false, items: [...agent.items ?? []], clothes: { ...agent.clothes }, heard: [], said: [], notes: [], seenSigns: new Set() }]));
+  const state = new Map<string, AgentState>(options.agents.map((agent) => [agent.id, { outside: false, sitting: false, items: [...agent.items ?? []], own: new Set(agent.items?.map(i => i.id)), clothes: { ...agent.clothes }, heard: [], said: [], notes: [], seenSigns: new Set() }]));
   const record: WorldEntry[] = [];
   let clockAt: number | undefined, sessions = 0;
   const packages = options.packages ?? [];
-  // Every agent's bank account while Banking is installed, and each place's till ("place:<id>"): a payroll's opens with
-  // the owner's money, one paid only by card opens at 0 on its first sale.
   const banking = packages.includes(bankingPackage.id);
   const accounts = new Map<string, Account>([
     ...options.agents.flatMap((agent) => (agent.bank && banking ? [[agent.id, openAccount(agent.bank)] as const] : [])),
     ...options.places.flatMap((place) => (place.setup.till !== undefined && banking ? [[tillOf(place.id), openAccount({ balance: place.setup.till, creditLimit: 0 })] as const] : [])),
   ]);
+  const prior=options.market && loadMarket(options.market,state,accounts);
   const opening = new Map([...accounts].map(([id, account]) => [id, { ...account }]));
   let offers: Offer[] = [];
-  let left: Left[] = [];
-  let making: Making[] = [];
-  const voices: { speaker: string; place: string; at: Earshot; minute: number }[] = [];
-  const cursors = new Map<string, number>();
-  let lineCount = 0, itemCount = 0;
-
-  const log = (kind: string, fields: Record<string, unknown>): void => { record.push({ minute: view.minute, time: view.time, tick: view.tick ?? 0, kind, ...fields }); };
-  const of = (id: string): AgentState => {
-    const found = state.get(id);
-    if (!found) throw Error("No agent " + id + " in this run.");
-    return found;
+  const pruneOffers = () => { if (offers.length) offers = supportedOffers(offers, state); };
+  let left: Left[] = prior?.left ?? entranceItems(options.places);
+  const inventory = openingStock(left, state, options.morningMoves,!!prior), parcels = openingDeliveries(state);
+  let making: Making[] = prior?.making ?? [];
+  const voices: { speaker: string; place: string; at: Earshot; started: number }[] = [], cursors = new Map<string, number>();
+  const roomWalks = new Map<string, IndoorWalk>(), seconds = () => clockSec(view);
+  const activeTasks = new Map<string, HomeTask>(), workInSight = (id: string) => visibleWork(activeTasks, id, placeOf(id)?.id, roomOf(id), nameOf, clockSec(view));
+  const kitchen=kitchenState();
+  const homeProps = createHomePropMemory(), homeMinute = () => (view.day ?? 0) * 1440 + view.minute;
+  const propContext = (id: string) => {
+    const place = placeOf(id);
+    const busy = (piece: string) => [...activeTasks.values()].some(t => t.agent !== id && (t.materialId === piece || t.toolId === piece));
+    const context = place?.kind === "home" ? [...place.setup.spots.map((s) => s.name), ...place.setup.placedItems?.map(s => s.at) ?? [], ...place.setup.signs.map((s) => s.text)].join(" ") : undefined;
+    return { ...portableTools(of(id), left, place?.id, zoneOf(id), busy), ...homeProps.openings(place?.id, id, activeTasks.values()), active: activeTasks.get(id), onBed: zoneOf(id) === "bedroom" && of(id).sitting, occupied: workInSight(id).exclusive, ...groceryContext(of(id).items, id),
+      pan:place && zoneOf(id)==="kitchen" && kitchen.pans.has(place.id) ? {mess:kitchen.pans.get(place.id)!.mess} : undefined,
+      care:changes.rules>=13, daily:changes.rules>=12, heating:place && zoneOf(id)==="kitchen" && kitchen.heating.has(place.id), kettleNote: homeProps.kettleNote(place?.id ?? "", homeMinute()), context, applause: !!view.applause };
   };
+  const shopFloors = new Map<string, ShopFloor>();
+  const encounterAt = new Map<string, number>();
+  let lineCount = 0, itemCount = options.market?.itemCount ?? 0;
+  const shopFloorOf = shopLookup(shopFloors,()=>changes.reserves,options.market);
+  const { passingNear, walkWith } = walkingParty(view, id => resolvePassingMap(options.agents, view).get(id));
+  const { log, submitted } = worldLog(record, view, options.onTaskSignal, () => left);
+  const changes=taskChanges(view,log,options), staff=staffRooms(options.agents,options.places,changes.rules);
+  const speech = speechDelivery(view, log, options.wake, options.onHeard);
+  const of = (id: string): AgentState => { const found = state.get(id); if (!found) throw Error("No agent " + id + " in this run."); return found; };
   const nameOf = (id: string): string => specs.get(id)?.name ?? id;
   const transit = () => view.transit ?? NO_TRANSIT;
-  /** Why the rulebook keeps an agent from a place now, or nothing: home is always open to its own people. */
-  const refusal = (id: string, place: string): string | undefined => {
-    const home = specs.get(id)?.home;
-    if (place === home) return undefined;
-    const keep = view.civic?.home[id], shut = view.civic?.closed[place];
-    if (keep) return "The rule " + keep + " keeps you home now. Go to " + (places.get(home ?? "")?.name ?? "your home") + ".";
-    if (shut) return (places.get(place)?.name ?? place) + " is closed now by the rule " + shut + ".";
-    // Opening hours hold for visitors; the people who work there come and go.
-    const there = places.get(place.split("/")[0] ?? place), hours = there && !there.setup.staff.includes(id) ? closedHours(there, view.minute) : undefined;
-    return hours ? (there?.name ?? place) + " is " + hours + "." : undefined;
-  };
-  /** The city's rules for the wake: each one in force, then what they ask of this agent now, or its group's meeting. */
-  const cityRules = (id: string, here: string | undefined): string => {
-    const civic = view.civic, meet = civic?.meet?.[id];
-    const now = civic?.home[id] ? "You must be home now (" + civic.home[id] + ")." : (here && refusal(id, here))
-      || (meet && (here === meet.place ? "You are at your group's meeting: " : "Your group meets now: ") + meet.text + ".");
-    if (!civic?.rules.length) return now ? "Now: " + now : "";
-    return "City rules: " + civic.rules.join(" ") + (now ? " Now: " + now : "");
-  };
+  const { refusal, cityRules } = cityRulebook(view, specs, places);
   // Every bus and train is a room while riders are aboard: the vehicle bundle, named after its line.
   const vehicles = new Map<string, WorldPlace>();
   const vehicleOf = (riding: Riding & { vehicle: string }): WorldPlace => {
-    const id = vehicleId(riding);
-    const known = vehicles.get(id);
+    const id = vehicleId(riding), known = vehicles.get(id);
     if (known) return known;
     const made = worldPlace({ id, name: lineNameOf(transit(), riding.line), kind: "work", label: "vehicle", bundles: [{ bundle: "boardable-vehicle" }] });
     vehicles.set(id, made);
@@ -119,39 +114,60 @@ export function createWorld(options: WorldOptions) {
     // A room of a place ("cafe/common") is in that place.
     return where.moving || !where.place ? undefined : places.get(where.place) ?? places.get(where.place.split("/")[0] ?? "");
   };
-  /** The lines that board where an agent stands. */
-  const linesAt = (id: string): { line: string; name: string }[] => {
+  const linesAt = (id: string): PlaceLine[] => {
     const where = view.where(id);
     return where.place && !where.moving && !where.riding ? transit().lines[where.place] ?? [] : [];
   };
-  const earshot = (id: string): Earshot => ({ spot: of(id).spot, outside: of(id).outside });
-  /** Whether two agents stand next to each other: same place, same spot (or both just inside). */
+  const isSleeping = (id: string): boolean => Boolean(options.isAsleep?.(id) ?? view.where(id).sleeping);
+  const studios = new Set(options.places.filter(p => p.kind === "home" && openPlanHome(p.setup)).map(p => p.id));
+  const zoneOf = (id: string): string | undefined => placeOf(id)?.kind !== "home" ? staff.back(id) : state.get(id)?.outside ? "outside" : homeRoomOf("home", state.get(id)?.spot, view.where(id).activity, isSleeping(id)) ?? "living room";
+  const roomOf = (id: string) => homeRoomForArea(zoneOf(id), studios.has(placeOf(id)?.id ?? ""));
+  const bathroom = bathroomAccess(state, placeOf, roomOf, isSleeping, options.wake, () => clockSec(view), () => view.tick);
+  const earshot = (id: string): Earshot => { const p = placeOf(id), s = of(id), room = roomOf(id), xy = aislePosition(roomWalks.get(id), seconds()) ?? shopSectionCoords(shopFloorOf(p), s.spot); return { spot: s.spot, outside: s.outside, ...(room && { room }), ...(xy && { xy }) }; };
   const nextTo = (a: string, b: string): boolean => {
-    const pa = placeOf(a), pb = placeOf(b);
-    return !!pa && pa === pb && (of(a).spot ?? "") === (of(b).spot ?? "") && of(a).outside === of(b).outside;
+    const pa = placeOf(a);
+    if (typeof roomWalks.get(a) === "object" || typeof roomWalks.get(b) === "object") return false;
+    return !!pa && !isSleeping(a) && !isSleeping(b) && pa === placeOf(b) && (pa.kind === "home" || (of(a).spot ?? "") === (of(b).spot ?? "")) && zoneOf(a) === zoneOf(b) && of(a).outside === of(b).outside;
   };
-  const isStaff = (id: string, place: WorldPlace): boolean => place.setup.staff.includes(id);
-  /** Whether an agent's body is fixed at its post (a counter machine): it never goes anywhere, not even to a spot. */
+  const inSight = (id: string, other: string): boolean => {
+    const place = placeOf(id);
+    return !!place && placeOf(other) === place && (place.kind === "home" || staff.back(id) || staff.back(other) ? roomOf(id) === roomOf(other) : (of(id).spot === "outside") === (state.get(other)?.spot === "outside"));
+  };
+  const isStaff = (id: string, place: Pick<WorldPlace, "setup">): boolean => place.setup.staff.includes(id);
+  const staffWithCompany = (id: string) => !!placeOf(id)?.setup.staff.includes(id) && options.agents.some(a => a.id !== id && nextTo(id, a.id));
   const fixed = (id: string): boolean => specs.get(id)?.stationary === true;
-  /** Where a fixed body stands in a place: at the things only staff use (the machine), else the first spot. */
-  const postSpot = (place: WorldPlace | undefined): string | undefined =>
-    place?.setup.things.find((thing) => thing.at && thing.actions.some((action) => action.who === "staff"))?.at ?? place?.setup.spots[0]?.name;
   const heldThings = (id: string): HeldThing[] => of(id).items.flatMap((item) => {
     const bundles = heldItemBundles(item, packages);
     const actions = bundles.length ? placeSetup(bundles, { packages }).things.flatMap((thing) => thing.actions) : [];
     return actions.length ? [{ label: item.label, item, actions }] : [];
   });
   const newId = (label: string): string => "item-" + (itemCount += 1) + "-" + label.replace(/\W+/g, "-");
-
-  /** Follows the clock and the bodies: arrivals reset the spot and wake the agent, made items become ready. */
-  function settle(previous: ReadonlyMap<string, string | undefined>): void {
+  /** Follows the clock and the bodies: arrivals reset the spot and wake the agent, made items become ready.
+   * The `first` step after a reload finds people in the visit they were saved in: that is no arrival. */
+  function settle(previous: ReadonlyMap<string, string | undefined>, first = !previous.size): void {
+    if (first && (parcels.length || options.places.some(isBrowseableShop)) && !record.some(e => e.kind === "delivery-stock")) log("delivery-stock", { items: parcels });
+    if (first && (inventory.length || options.places.some(p => p.kind === "home")) && !record.some(e => e.kind === "portable-stock")) log("portable-stock", { items: inventory, laptops: true, sofaBooks: true });
     for (const [id, agent] of state) {
+      if (isSleeping(id) && agent.spot) agent.spot = undefined;
       const now = placeOf(id)?.id;
-      if (now === previous.get(id)) continue;
+      if (now === previous.get(id)) { if (first && now && agent.spot) options.onSpot?.(id, now, zoneOf(id) ?? agent.spot); continue; }
+      const oldShop = previous.get(id) ? shopFloors.get(previous.get(id)!) : undefined;
+      if (oldShop && abandonBasket(oldShop, id)) log("abandon-basket", { agent: id, place: previous.get(id) });
+      const hereNow = placeOf(id);
       agent.place = now;
-      agent.spot = fixed(id) ? postSpot(placeOf(id)) : undefined; agent.since = undefined; agent.outside = false; agent.sitting = false;
+      staff.visits.delete(id);
+      agent.spot = fixed(id) || (hereNow && isStaff(id, hereNow) && Boolean(shopFloorOf(hereNow) ?? hereNow.setup.work)) ? postSpot(hereNow) : !first && shopFloorOf(hereNow) ? "entrance" : !first && hereNow?.kind === "home" && !isSleeping(id) ? "doorway" : undefined;
+      agent.since = undefined; agent.outside = false; agent.sitting = false;
       offers = offers.filter((offer) => offer.from !== id && offer.to !== id);
-      if (now) { log("arrive", { agent: id, place: now }); options.wake(id, "arrived"); }
+      if (now) {
+        const room = agent.spot && (roomOf(id) ?? agent.spot);
+        log("arrive", { agent: id, place: now, ...(room && { spot: agent.spot, room }) });
+        if (room) options.onSpot?.(id, now, zoneOf(id) ?? room);
+        if (!first) {
+          options.wake(id, "arrived");
+          for (const [otherId] of state) if (otherId !== id && !isSleeping(otherId) && placeOf(otherId)?.id === now) options.wake(otherId, "neighbor arrived");
+        }
+      }
     }
     for (const made of making.filter((entry) => entry.ready <= view.minute)) {
       left.push({ place: made.place, spot: made.spot, item: made.item });
@@ -159,105 +175,120 @@ export function createWorld(options: WorldOptions) {
       options.wake(made.agent, made.item.label + " is ready");
     }
     making = making.filter((entry) => entry.ready > view.minute);
-    offers = offers.filter((offer) => view.minute - offer.minute <= 2 && nextTo(offer.from, offer.to));
+    offers = supportedOffers(offers, state).filter((offer) => (view.minute - offer.minute + 1440) % 1440 <= 2 && nextTo(offer.from, offer.to));
     for (const [id, agent] of state) {
-      const riding = view.where(id).riding;
-      if (riding) agent.boarding = undefined;
-      if (!riding || !aboard(riding)) { agent.stopSeen = undefined; continue; }
-      const stop = leavableStop(riding);
-      if (!stop || stop === agent.stopSeen) continue;
-      agent.stopSeen = stop;
-      const name = stopNameOf(transit(), riding.line, stop);
-      log("stop", { agent: id, line: riding.line, stop: name });
-      if (agent.waitingFor && norm(agent.waitingFor) === norm(name)) { agent.waitingFor = undefined; options.wake(id, "at " + name); }
+      const ride = view.where(id).riding;
+      if (!ride && !agent.stopSeen && !agent.stopWait) continue;
+      const visit = visitStop(agent, ride, transit(), isSleeping(id), norm);
+      if (!visit) continue;
+      log("stop", { agent: id, line: visit.line, stop: visit.name });
+      if (visit.notify) options.wake(id, "at " + visit.name);
     }
-    for (const [id, agent] of state) {
-      const goal = agent.waitingFor && /^\d{1,2}:\d{2}$/.test(agent.waitingFor) ? agent.waitingFor : undefined;
-      if (goal && view.time >= goal.padStart(5, "0")) { agent.waitingFor = undefined; options.wake(id, "it is " + goal); }
+    for (const [id, agent] of state) if (agent.clockWait) {
+      const due = settleWait(agent, view, isSleeping(id));
+      if (due) options.wake(id, due);
     }
+    bathroom.settle();
+    settleEncounters(options.agents, view, encounterAt, nameOf, options.wake, log);
   }
-
-  /** Says a line aloud where the speaker stands; every listener in the same place gets its own share, once. */
-  function speak(speaker: string, text: string, volume: Volume, to?: string): { heardBy: string[] } {
-    if (view.where(speaker).sleeping) return { heardBy: [] };
+  const calledByName = (speaker: string, id: string, words: string) => callsByName(words, nameOf(id), handles.get(id), id, specs.get(speaker)?.parents);
+  function speak(speaker: string, text: string, volume: Volume, to?: string): { heardBy: string[]; heardDetails: HeardDetail[]; passingWhere?: string } {
+    if (isSleeping(speaker)) return { heardBy: [], heardDetails: [] };
     const place = placeOf(speaker);
-    if (!place) throw Error("You are on the move; say it when you get there, or use say with on: phone.");
+    if (!place) {
+      const near = passingNear(speaker);
+      if (!near.length) throw Error("You are on the move; say it when you get there, or use say with on: phone.");
+      const res = speakPassing({ speaker, text, volume, to, lineId: "line-" + (lineCount += 1), nearby: near, passingNear, view, seed, specs, state, handles, nameOf, speech, log });
+      return { heardBy: res.heardBy, heardDetails: res.heardDetails, passingWhere: res.whereLabel };
+    }
     const id = "line-" + (lineCount += 1);
-    const at = earshot(speaker);
-    while (voices[0] && voices[0].minute < view.minute - 2) voices.shift();
-    voices.push({ speaker, place: place.id, at, minute: view.minute });
-    log("say", { agent: speaker, line: id, place: place.id, spot: at.spot, volume, text, ...(to && { to }) });
+    const at = earshot(speaker), started = clockSec(view), { estimatedSpeechSec, untilSec } = speechTiming(seed, speaker, text, started);
+    // Two clock-minute labels can cover almost two minutes. Use elapsed time even across midnight.
+    if ((voices.at(-1)?.started ?? started) > started) voices.length = 0;
+    while (voices[0] && started - voices[0].started > 60) voices.shift();
+    voices.push({ speaker, place: place.id, at, started });
+    log("say", { agent: speaker, estimatedSpeechSec, line: id, place: place.id, spot: at.spot, ...(at.room === "open room" && { zone: zoneOf(speaker) }), ...(at.room && { room: at.room }), volume, text, ...(to && { to }) });
     const own = of(speaker).said;
-    own.push({ line: id, minute: view.minute, place: place.id, text });
+    own.push({ untilSec, line: id, minute: view.minute, place: place.id, text, ...(to && { addressed: nameOf(to) }) });
     if (own.length > 120) own.splice(0, own.length - 120);
-    const heardBy: string[] = [];
+    const heardBy: string[] = [], heardDetails: HeardDetail[] = [], deliveries: Delivery[] = [];
+    let someoneCalled = false;
     for (const [listenerId, listener] of state) {
-      if (listenerId === speaker || view.where(listenerId).sleeping || placeOf(listenerId) !== place) continue;
+      if (listenerId === speaker || placeOf(listenerId) !== place || staff.back(speaker) || staff.back(listenerId)) continue;
       const spec = specs.get(listenerId);
       const listenerAt = earshot(listenerId);
-      const near = new Set(voices.filter((voice) => voice.place === place.id && voice.minute >= view.minute - 1 && voice.speaker !== listenerId
+      const calls = (words: string) => calledByName(speaker, listenerId, words);
+      if (isSleeping(listenerId)) {
+        if (options.onArouse) {
+          const calledBed = to ? to === listenerId : volume !== "whisper" && calls(text);
+          const strength = sleepArousalStrength(volume, at.room === listenerAt.room, calledBed);
+          if (strength > 0) options.onArouse(listenerId, nameOf(speaker) + (calledBed ? " called you" : volume === "shout" ? " shouted nearby" : " spoke in the room"), strength);
+        }
+        continue;
+      }
+      const near = new Set(voices.filter((voice) => voice.place === place.id && voice.speaker !== listenerId
         && voice.speaker !== speaker && spotDistance(voice.at, listenerAt) <= 5).map((voice) => voice.speaker)).size;
-      const got = hear(
+      const voice = placedVoice(place.kind === "home",
         { id, text, volume, speaker: nameOf(speaker), at },
         { id: listenerId, name: nameOf(listenerId), at: listenerAt, hearing: bodyHearing(spec?.senses), knows: (who) => who === nameOf(speaker) && ((spec?.knows ?? []).includes(speaker) || !listenerAt.outside) },
         crowdQuiet(place.setup.quiet, near), seed,
       );
-      if (!got) continue;
-      const handle = handles.get(listenerId) ?? "";
-      const called = got.band !== "gist" && (to === listenerId || new RegExp("@" + handle + "\\b", "i").test(got.text));
-      listener.heard.push({ ...got, line: id, minute: view.minute, place: place.id, called, read: false, ...(at.spot && { spot: at.spot }) });
-      if (listener.heard.length > 120) listener.heard.splice(0, listener.heard.length - 120);
-      log("heard", { agent: listenerId, line: id, band: got.band, text: got.text });
+      if (!voice) continue;
+      const { got, sameRoom: clear } = voice;
+      const called = got.band !== "gist" && (to ? to === listenerId : calls(got.text));
       heardBy.push(listenerId);
       const awaited = listener.waitingFor && !/^\d{1,2}:\d{2}$/.test(listener.waitingFor) && got.text.toLowerCase().includes(listener.waitingFor.toLowerCase().replace(/^@/, ""));
-      if (called || awaited) options.wake(listenerId, called ? "called" : "heard " + listener.waitingFor);
+      const sameZone = (!at.room || !listenerAt.room || at.room === listenerAt.room) && (!at.xy || !listenerAt.xy || (at.spot ?? "") === (listenerAt.spot ?? ""));
+      if (called) someoneCalled = true;
+      const ambient = !called && !awaited;
+      const audible = got.band === "clear" || (got.band === "partial" && (sameZone || got.text.includes("?")));
+      const why = called ? (got.text.includes("?") ? "called?" : "called") : awaited ? "heard " + listener.waitingFor : audible ? (got.text.includes("?") ? "heard?" : "heard") : undefined;
+      const address = got.band === "clear" && to && state.has(to) && spec?.senses?.body !== "dog" && visibleAddress(speaker, listenerId, to, nextTo, nameOf);
+      const line: HeardLine = { ...got, ...(at.room && got.band !== "gist" && {originRoom:at.room}), ...address, ...(!to && clear && { roomRemark: true }), startedSec: untilSec - estimatedSpeechSec, untilSec, line: id, minute: view.minute, place: place.id, called, read: false, ...(at.spot && { spot: at.spot }) };
+      deliveries.push({ id: listenerId, listener, line, source: { speaker, range: voice.range }, ...(!to && called && { calledByWords: calls }), voiceOnly: spec?.senses?.body === "dog", why, ambient,
+        inRange: () => placeOf(listenerId) === place && placeOf(speaker) === place && !isSleeping(listenerId) && !isSleeping(speaker)
+          && voice.carries(earshot(speaker), earshot(listenerId)) });
     }
-    return { heardBy };
+    for (const delivery of directedDeliveries(deliveries, to, nameOf)) heardDetails.push(speech.receive(delivery, someoneCalled));
+    return { heardBy, heardDetails };
   }
-
-  /** The heard lines an agent has not read, as read prints them; gist from one spot within a minute merged. */
-  function digest(heard: readonly HeardLine[]): string[] {
-    const out: string[] = [];
-    const gists = new Map<string, HeardLine[]>();
-    for (const line of heard) {
-      if (line.band !== "gist") { out.push((line.speaker ?? line.who) + (line.band === "partial" ? " (partly heard)" : "") + ": “" + line.text + "”"); continue; }
-      const key = (line.spot ?? "") + "/" + Math.floor(line.minute);
-      gists.set(key, [...gists.get(key) ?? [], line]);
-    }
-    for (const group of gists.values()) out.push("You hear " + mergedGist(group) + ".");
-    return out;
-  }
-
   /** The signs an agent can read from where it stands: big ones anywhere inside, printed ones only at their spot. */
   function signsInSight(id: string): string[] {
     const place = placeOf(id);
     if (!place) return [];
-    const at = of(id);
-    return place.setup.signs.filter((sign) => !at.outside && (sign.big || !sign.at || sign.at === at.spot)).map((sign) => sign.text);
+    const at = of(id), room = roomOf(id);
+    return place.setup.signs.filter((sign) => !at.outside && (sign.big || !sign.at || sign.at === at.spot) && homeSignVisible(sign.text, room)).map((sign) => sign.text);
   }
-
   function people(id: string): WakePerson[] {
     const place = placeOf(id);
-    if (!place) return [];
-    return options.agents.filter((agent) => agent.id !== id && placeOf(agent.id) === place).map((agent) => {
-      const other = of(agent.id);
-      const offer = offers.find((entry) => entry.from === agent.id && entry.to === id);
-      const at = other.spot ?? (other.outside ? "the door, outside" : undefined);
-      return { name: agent.name + " @" + handles.get(agent.id), staff: isStaff(agent.id, place), at, since: other.since, sitting: other.sitting, offers: offer && heldEntry(offer.item) };
+    if (!place) return view.where(id).moving ? passingPeople(id, passingNear(id), view, nameOf, handles) : [];
+    const here = supportedOffers(offers, state).filter(o => o.to === id && nextTo(o.from, id));
+    return options.agents.filter((agent) => agent.id !== id && inSight(id, agent.id)).map((agent) => {
+      const other = of(agent.id), asleep = isSleeping(agent.id);
+      const offered = here.filter(o => o.from === agent.id).map(o => heldEntry(o.item)).join(" and ");
+      const base = other.spot ?? (other.outside ? "the door, outside" : roomOf(agent.id));
+      const bags = !asleep && other.items.some(isGroceryItem);
+      const at = asleep ? (base ? base + ", asleep" : "asleep") : bags ? (base ? base + ", carrying groceries" : "carrying groceries") : base;
+      return { name: agent.name + " @" + handles.get(agent.id), staff: isStaff(agent.id, place), at, since: other.since, sitting: other.sitting, offers: offered || undefined };
     });
   }
-
-  /** What `go` reaches: spots here, then every other place by name. */
-  const goTargets = (id: string): { spots: string[]; places: string[]; lines: string[] } => {
+  /** What `go` reaches: spots (and indoor home rooms) here, then every other place by name. */
+  const goTargets = (id: string, forDecision = false): { spots: string[]; places: string[]; lines: string[] } => {
     const here = placeOf(id);
-    if (aboard(view.where(id).riding) || fixed(id)) return { spots: [], places: [], lines: [] };
+    const back=staff.menu(id), access=here && staff.knows(id,here.id,of(id),seconds()) ? [STAFF_ROOM] : [];
+    if (back) return {spots:back.fields["go.to"]!,places:[],lines:[]};
+    if (fixed(id)) return {spots:access,places:[],lines:[]};
+    if ((!forDecision && aboard(view.where(id).riding))) return { spots: [], places: [], lines: [] };
+    const bundleSpots = here ? here.setup.spots.map((spot) => spot.name).filter((name) => name !== of(id).spot && !(studios.has(here.id) && /^(?:open room|studio)$/i.test(name.trim()))) : [];
+    const shop = shopFloorOf(here);
+    const extraSpots = shop ? shopSectionNames(shop, of(id).spot) : homeRoomExits(here?.kind, zoneOf(id));
+    const spots = [...new Set([...extraSpots, ...bundleSpots,...access])];
     return {
-      spots: here ? here.setup.spots.map((spot) => spot.name).filter((name) => name !== of(id).spot) : [],
+      spots: forDecision ? bathroom.choices(id, spots) : spots,
       places: options.places.filter((place) => place !== here && !refusal(id, place.id)).map((place) => place.name),
       lines: linesAt(id).map((entry) => entry.name),
     };
   };
-
   /** The wake for an agent now: counts only, plus the line that named it. */
   function wakeInput(id: string, extra: Pick<WakeInput, "reach"> & { posts: WakeInput["news"]["posts"]; messages: number }): WakeInput {
     const place = placeOf(id);
@@ -266,93 +297,74 @@ export function createWorld(options: WorldOptions) {
     const unread = agent.heard.filter((line) => !line.read);
     const called = [...unread].reverse().find((line) => line.called);
     const signs = signsInSight(id).filter((text) => !agent.seenSigns.has(text));
-    const left0 = place ? left.filter((entry) => entry.place === place.id && (entry.spot ?? "") === (agent.spot ?? "")) : [];
+    const left0 = place ? left.filter(entry => withinReach(entry, place.id, agent.spot, zoneOf(id))) : [];
     const targets = goTargets(id);
+    const shop = shopFloorOf(place);
+    const roomThings = place?.kind === "home" ? [...homeRoomThings(zoneOf(id), propContext(id)), ...dishLine(dishesSeen({ placeOf, zoneOf, of, kitchen }, id))] : [];
+    const rawThings = [...(agent.outside && agent.spot === "outside" ? [] : place?.setup.things.map((thing) => thingEntry(thing, isStaff(id, place))) ?? []), ...roomThings, ...jobs(work, id, true).map(job => job.thing + ": " + job.action), ...left0.map((entry) => heldEntry(entry.item) + looseItemLocation(entry.spot))];
+    const basket = shop && basketHoldingText(shop, id);
     return {
-      time: view.time,
-      place: place && { name: place.name, kind: place.label },
+      time: view.time, place: place && { name: place.name, kind: place.label },
       walkingTo: where.riding && !aboard(where.riding) ? "the stop for the " + lineNameOf(transit(), where.riding.line)
         : where.moving ? options.places.find((entry) => entry.id === where.to)?.name : undefined,
-      spot: agent.spot ?? (agent.outside ? "door, outside" : undefined),
+      spot: agent.spot ?? (agent.outside ? "door, outside" : roomOf(id)),
       rules: [place?.setup.rules ?? "", cityRules(id, place?.id)].filter(Boolean).join("\n"),
       people: people(id),
-      things: [
-        ...(place?.setup.things.map((thing) => thingEntry(thing, isStaff(id, place))) ?? []),
-        ...left0.map((entry) => heldEntry(entry.item) + " left here (take)"),
-      ],
-      holding: agent.items.map((item) => heldEntry(item, heldThings(id).find((thing) => thing.item === item)?.actions.map((action) => action.name))),
+      things: staff.back(id) ? staff.menu(id)!.fields["use.thing"]! : shop && agent.spot !== "outside" ? shopVisibleThings(shop, id, agent.spot, isStaff(id, place!), rawThings, view.minute, nameOf(id), agent.items, staffWithCompany(id)) : rawThings,
+      holding: [...agent.items.map((item) => heldEntry(item, heldThings(id).find((thing) => thing.item === item)?.actions.map((action) => action.name))), ...(basket ? [basket] : []), ...(handsFull(agent) ? ["both hands are full"] : [])],
       reach: extra.reach,
-      news: { heard: unread.length - (called ? 1 : 0), notices: signs.length, posts: extra.posts, messages: extra.messages, called: called && (called.speaker ?? called.who) + " said: “" + called.text + "”", notes: agent.notes },
-      spots: targets.spots,
-      places: targets.places,
-      lines: targets.lines,
+      news: { heard: unread.length - (called ? 1 : 0), notices: signs.length, posts: extra.posts, messages: extra.messages, called: called && (called.speaker ?? called.who) + " said: “" + called.text + "”", notes: changes.rules<11 ? agent.notes : kitchen.notes(id,place?.id,seconds(),agent.notes) },
+      spots: targets.spots, places: targets.places, lines: targets.lines,
       leaveTo: place?.setup.space === "vehicle" ? (leavableStop(where.riding) && stopNameOf(transit(), where.riding?.line ?? "", leavableStop(where.riding) ?? ""))
         : place && place.setup.space !== "open" && !agent.outside && !fixed(id) ? "the street" : undefined,
-      waiting: agent.waitingFor,
+      waiting: agent.waitingFor ?? agent.stopWait?.name,
       ...(options.clothing && clothingWake(agent.clothes, view.weather, !place || place.setup.space === "open" || agent.outside)),
     };
   }
-
-  /** The values a small model may pick for each verb field this turn: the decoding grammar's enums. */
-  function targets(id: string): DecisionTargets {
-    const place = placeOf(id);
-    const agent = of(id);
-    const go = goTargets(id);
-    const things = place?.setup.things ?? [];
-    const byThing: Record<string, string[]> = {};
-    const everyone = options.agents.filter((other) => other.id !== id).slice(0, 8).map((other) => "@" + handles.get(other.id));
-    const said = (actions: readonly ActionSetup[]): string[] => actions.flatMap((action) => actionChoices(action.name, everyone));
-    for (const thing of things) {
-      const open = said(thing.actions.filter((action) => action.who === "anyone" || isStaff(id, place as WorldPlace)));
-      if (open.length) byThing[thing.label] = open;
-    }
-    for (const item of agent.items) if (item.use) byThing[item.label] = [item.use];
-    for (const thing of heldThings(id)) byThing[thing.label] = said(thing.actions);
-    const near = options.agents.filter((other) => other.id !== id && nextTo(id, other.id)).map((other) => "@" + handles.get(other.id));
-    const cash = agent.items.find((item) => item.kind === "money");
-    const handable = [...agent.items.filter((item) => item.kind !== "money").map((item) => item.label), ...(cash ? Array.from({ length: Math.min(cash.count, 20) }, (_, i) => cash.label + " " + (i + 1)) : [])];
-    const takable = [
-      ...offers.filter((offer) => offer.to === id).map((offer) => offer.item.kind === "money" ? offer.item.label + " " + offer.item.count : offer.item.label),
-      ...left.filter((entry) => entry.place === place?.id && (entry.spot ?? "") === (agent.spot ?? "")).map((entry) => entry.item.label),
-    ];
-    const none = (values: string[]): string[] => (values.length ? [...new Set(values)] : ["none"]);
-    return { fields: { "go.to": none([...go.spots, ...go.lines, ...go.places]), "use.thing": none(Object.keys(byThing)), "hand.item": none(handable), "hand.to": none(near), "take.item": none(takable) }, dependent: { "use.action": { on: "thing", options: byThing } } };
-  }
-
+  const work: WorkView = { placeOf, of, isStaff, shopFloor: place => shopFloorOf(place && places.get(place.id)), minute: () => view.minute, get left() { return left; } };
+  const openWork = (id: string) => {
+    const place = placeOf(id), task = activeTasks.get(id), cup = of(id).openCup;
+    const book = place && place.kind !== "home" && task?.action !== "read" && propContext(id).books.length;
+    return [...jobs(work, id, true), ...(changes.outdoors && place ? outdoorChoices(place.setup.space === "open", of(id)) : []), ...(changes.shopping ? shoppingActs(work,id) : []), ...(book ? [{ thing:"book", action:"read" }] : []),
+      ...(cup && cup.at < seconds() && reachCup(cup,place?.id,zoneOf(id),task) ? [{thing:cup.label,action:"drink"}] : [])];
+  };
+  const targets = (id: string): DecisionTargets => staff.menu(id) ?? jobTargets(openWork(id), shopTargets(of(id).spot === "outside" ? undefined : shopFloorOf(placeOf(id)), id, of(id).spot, nameOf(id), !!placeOf(id)?.setup.staff.includes(id), decisionTargetsOf({
+    id, sent: sentThisDecision(record, id, view.tick ?? 0), place: placeOf(id), agent: of(id), room: zoneOf(id), go: goTargets(id, true), agents: options.agents, handles, isStaff, heldThings, nextTo, offers: supportedOffers(offers, state), left,
+    fresh: offeredThisDecision(record, id, view.tick ?? 0, offers, of(id).items),
+    moved: movedThisDecision(record, id, view.tick ?? 0), approaching: walkingSecondsLeft({ seconds, roomWalks }, id) > 0, shelf: options.shelf?.(id), homeProps: placeOf(id)?.kind === "home" ? homeRoomPropTargets(zoneOf(id), propContext(id)) : undefined,
+  }), view.minute, of(id).items, staffWithCompany(id)));
   return {
-    sleeping: (id: string) => view.where(id).sleeping,
-    state, handles, record, places, log, of, nameOf, placeOf, linesAt, nextTo, refusal,
-    /** The stop a rider's vehicle stands at that it may get off at now, by name. */
-    stopNow: (id: string): string | undefined => {
-      const riding = view.where(id).riding;
-      const stop = leavableStop(riding);
-      return riding && stop ? stopNameOf(transit(), riding.line, stop) : undefined;
-    },
-    /** Whether an agent is on a line: just chose it, walks to its stop, waits there or rides. */
-    onLine: (id: string): boolean => {
-      const boarding = of(id).boarding;
-      return view.where(id).riding !== undefined || (boarding !== undefined && view.minute - boarding < 10);
-    },
-    /** Follows the run's clock: a tick below the last one (a jump into the past) opens the run's next session, written
-     * down at once as a `session` entry. The first call picks up a restored record's sessions and last tick. */
+    walkMps:(id:string)=>homePace(seed,id,specs.get(id)?.age), changes, staffRooms:staff, kitchen, hearingOf:(id:string)=>bodyHearing(specs.get(id)?.senses).hearing,
+    openingPayments:options.market?.counterPayments,
+    submitted, shelf: options.shelf, currentTick: () => view.tick, secondsPerTick: () => view.simSecondsPerTick,
+    sleeping: isSleeping, walkingTo: (id: string): string | undefined => (view.where(id).moving ? view.where(id).to : undefined),
+    workProgress: createWorkProgress(id => mealSeconds(seed, id, view.minute + clockSec(view) % 60 / 60, specs.get(id)), seed, changes.forget), activeTasks, workInSight, propContext, state, handles, record, places, log, of, nameOf, placeOf, roomOf, zoneOf, inSight, earshot, homeProps, homeMinute, shopFloor: shopFloorOf, passingNear, linesAt, nextTo, refusal,
+    stopNow: (id: string): string | undefined => { const r = view.where(id).riding, s = leavableStop(r); return r && s ? stopNameOf(transit(), r.line, s) : undefined; },
+    onLine: (id: string): boolean => { const b = of(id).boarding; return view.where(id).riding !== undefined || (b !== undefined && view.minute - b < 10); },
     clock: (tick: number): void => {
-      if (clockAt === undefined) {
-        sessions = record.filter((entry) => entry.kind === "session").length;
-        clockAt = record.findLast((entry) => entry.kind !== "opening")?.tick;
+      if (clockAt === undefined) { sessions = record.filter((e) => e.kind === "session").length; clockAt = record.findLast((e) => e.kind !== "opening")?.tick; }
+      const rewind = clockAt !== undefined && tick < clockAt;
+      if (rewind) {
+        voices.length = 0;
+        bathroom.reset(); staff.reset();
+        log("session", { session: sessions += 1, from: clockAt });
       }
-      if (clockAt !== undefined && tick < clockAt) log("session", { session: sessions += 1, from: clockAt });
+      advanceAisles(roomWalks, seconds(), rewind);
+      speech.advance(rewind);
       clockAt = tick;
     },
-    isStaff, fixed, newId, speak, digest, signsInSight, wakeInput, targets, settle, heldThings, accounts, opening, packages,
+    withoutKitchen:(id:string)=>changes.burn && places.get(specs.get(id)?.home ?? "")?.kind!=="home",
+    isStaff, fixed, newId, speak, speech, calledByName, digest, signsInSight, wakeInput, targets, settle, heldThings, accounts, opening, packages,
     /** The body an agent in the run thinks with: "mechanical" or "llm". */
-    bodyOf: (id: string) => specs.get(id)?.body,
-    wake: options.wake,
-    /** Tells an agent what happened to its money in its next wake, and wakes it. The last 12 notes are kept. */
-    notify: (id: string, text: string): void => {
+    bodyOf: (id: string) => specs.get(id)?.body, residents: (home: string) => options.agents.filter(a => a.home === home).map(a => a.id),
+    wake: options.wake, waitFor: (id: string, goal: string) => {
+      chooseWait(of(id), view, goal);
+      rememberStop(of(id), view.where(id).riding, transit(), goal, norm);
+    },
+    /** Deliver the latest 12 notices and schedule attention to the event. */
+    notify: (id: string, text: string, reason = text): void => {
       const agent = state.get(id);
-      if (!agent) return;
-      agent.notes = [...agent.notes, text].slice(-12);
-      options.wake(id, text);
+      if (agent) { agent.notes = [...agent.notes, text].slice(-12); options.wake(id, reason); }
     },
     /** Puts a garment on or takes one off through a place's action, in the world record: "You put on the coat." */
     dress: (id: string, dress: Dress, thing: string): string => {
@@ -370,17 +382,18 @@ export function createWorld(options: WorldOptions) {
       return undefined;
     },
     time: (): string => view.time,
+    bathroomVisit:bathroom.saved, restoreVisit:bathroom.restore,
+    bathroomRefusal: bathroom.refusal, bathroomTaken: bathroom.taken, walkWith, roomWalks, seconds,
     minute: (): number => view.minute,
     /** How many messages of a room an agent has read. */
     cursor: (agent: string, room: string): number => cursors.get(agent + "/" + room) ?? 0,
     setCursor: (agent: string, room: string, read: number): void => { cursors.set(agent + "/" + room, read); },
-    get offers() { return offers; }, set offers(next: Offer[]) { offers = next; },
+    pruneOffers, get offers() { return offers; }, set offers(next: Offer[]) { offers = next; },
     get left() { return left; }, set left(next: Left[]) { left = next; },
-    get making() { return making; }, set making(next: Making[]) { making = next; },
+    get itemCount() {return itemCount;}, get making() { return making; }, set making(next: Making[]) { making = next; },
     find: (list: readonly string[], text: string): string | undefined => list.find((entry) => norm(entry) === norm(text)) ?? list.find((entry) => norm(entry).startsWith(norm(text)) && norm(text).length > 2),
     addItem: (id: string, item: Item) => { of(id).items = addItem(of(id).items, item); },
     madeItem,
   };
 }
-
 export type World = ReturnType<typeof createWorld>;

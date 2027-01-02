@@ -1,7 +1,7 @@
 // What the clock shows of a society's minds: whether they run, the run's own last note, a warning set when they
 // woke (agents without a model, inner minds that stay quiet) and the last lines. The worker's notes never hide the
 // warning: it holds until the minds wake again.
-import { readAgentModel, societyNetworks, type Person, type Society } from "@noopolis/model";
+import { ownChoice, readAgentModel, societyNetworks, type Person, type Society } from "@noopolis/model";
 import { innerRunModel, ownRunModel, type MindEvent } from "../shared/index.ts";
 
 export interface MindLine { time?: string; tick?: number | undefined; agent: string; text: string; kind: string }
@@ -10,6 +10,8 @@ export interface MindRun {
   /** "running" while minds are awake, "idle" otherwise; empty when no agent has a mind. */
   phase: "" | "running" | "idle";
   note: string;
+  /** The clock of the morning people live before the first step; undefined once they are through. */
+  morning?: string | undefined;
   /** Set when the minds wake: who cannot think, and why. */
   warning: string;
   thinking: readonly string[];
@@ -30,7 +32,7 @@ const quote = (text: string | undefined): string => "“" + (text ?? "") + "”"
 
 /** The run after one event from the mind worker; `name` turns an agent id into its name. */
 export function applyMindEvent(run: MindRun, event: MindEvent, name: (id: string) => string, tick?: number): MindRun {
-  if (event.kind === "inner") return run;
+  if (event.kind === "inner" || event.kind === "heard") return run;
   if (event.kind === "state") {
     const phase = event.phase === "idle" ? "idle" : "running";
     let thinking = run.thinking;
@@ -41,7 +43,7 @@ export function applyMindEvent(run: MindRun, event: MindEvent, name: (id: string
       if (event.note === "thinking") thinking = [...thinking, who];
     }
     const note = thinker ? run.note : event.note ?? run.note;
-    return { ...run, phase, note, thinking: phase === "idle" ? [] : thinking };
+    return { ...run, phase, note, morning: event.morning, thinking: phase === "idle" ? [] : thinking };
   }
   const who = name(event.agent ?? "");
   const reason = event.reason ? " (" + event.reason + ")" : "";
@@ -49,6 +51,8 @@ export function applyMindEvent(run: MindRun, event: MindEvent, name: (id: string
     : event.kind === "voice" ? quote(event.text)
       : event.kind === "say" ? (event.verb ?? "says") + " at " + (event.spot ? "the " + event.spot : event.where ?? "") + ": " + quote(event.text) + reason
         : (event.text ?? "") + reason;
+  // A reopened run does the acts of its saved step once more.
+  if (tick !== undefined && run.lines.some((line) => line.tick === tick && line.agent === who && line.text === text && line.kind === event.kind)) return run;
   return { ...run, lines: [...run.lines, { agent: who, text, kind: event.kind, ...(event.time && { time: event.time }), ...(tick !== undefined && { tick }) }].slice(-30) };
 }
 
@@ -57,7 +61,7 @@ export function applyMindEvent(run: MindRun, event: MindEvent, name: (id: string
  * payment, its payroll) changed while the session plays wakes the minds again on it, so a till opened after Play still
  * takes the sales and pays the wages. */
 export function mindRunKey(project: Society, minded: readonly Person[], narrator: string): string {
-  return minded.length ? JSON.stringify([narrator, societyNetworks(project), project.liveSession?.banking ?? null,
+  return minded.length ? JSON.stringify([ownChoice(project) || narrator, societyNetworks(project), project.liveSession?.banking ?? null,
     project.teams.map((team) => [team.id, team.bundles ?? null]), minded.map((person) =>
       [person.id, person.mind, readAgentModel(person), ownRunModel(person)?.ref ?? "", innerRunModel(project, person)?.ref ?? "", person.soul ?? "", person.seed ?? "",
         person.items ?? null, person.bank ?? null])]) : "";

@@ -3,6 +3,7 @@ import { type HomePlace, type KitchenWork, type RestTag } from "./home-place.ts"
 import type { HomeAct } from "./home-acts.ts";
 import type { RollingChair } from "./chair-types.ts";
 import { stayHomeActivity, type StayActivity } from "./home-day.ts";
+import { liesDown, clearMindHomeSpots, isMindControlled, isMindTyping, mindHomeAction, mindHomeRoom, mindHomeBefore, mindOnBed, mindSleepOverride } from "./mind-home-spots.ts";
 import { passageOf, type WalkFloor } from "./indoor-walk.ts";
 import type { BedCover, Point3 } from "./interior-types.ts";
 import { headingToWorld, toWorld } from "./place-frame.ts";
@@ -68,8 +69,8 @@ export function isBedtime(minute: number | undefined): boolean {
 }
 
 // Minds use the same local clock and household order as the street locator, even when the frame
-// represents someone at home by the society id. A visitor does not inherit the hosts' sleep.
-export function householdSleep(project: Society): (id: string, place: string | undefined, minute: number) => boolean {
+// represents someone at home by the society id. A visitor does not inherit the hosts' sleep or home activity.
+function householdResolver(project: Society): (id: string, place: string | undefined, minute: number) => HomeActivity | undefined {
   const meals = householdMeals(project), own = new Map<string, string>();
   const homes = new Map(project.teams.filter(t => meals.has(t.id))
     .map(t => [t.id, { kind: "house", members: [] as Person[], moments: t.homeDay?.moments }]));
@@ -82,10 +83,24 @@ export function householdSleep(project: Society): (id: string, place: string | u
   return (id, place, minute) => {
     const key = !place || place === project.id || place === project.rootGroupId && !homes.has(place) ? own.get(id) : place;
     const home = key && homes.get(key);
-    if (!home || !home.members.some(person => person.id === id)) return false;
-    const activity = homeActivity(home, id, minute, meals.get(key), home.moments);
+    if (!home || !home.members.some(person => person.id === id)) return undefined;
+    return homeActivity(home, id, minute, meals.get(key), home.moments);
+  };
+}
+
+export function householdSleep(project: Society): (id: string, place: string | undefined, minute: number) => boolean {
+  const resolve = householdResolver(project);
+  return (id, place, minute) => {
+    const override = mindSleepOverride(id);
+    if (override !== undefined) return override;
+    const activity = resolve(id, place, minute);
     return activity === "sleep" || activity === "nap";
   };
+}
+
+/** What a resident currently does at home (reading, watching TV, cooking, working, applauding...), or undefined away. */
+export function householdActivity(project: Society): (id: string, place: string | undefined, minute: number) => HomeActivity | undefined {
+  return householdResolver(project);
 }
 
 // The half hour before dinner one member cooks, the household taking turns by member.
@@ -135,6 +150,18 @@ export function homeActivity(site: Pick<LocatedSite, "kind" | "members"> | undef
   return act;
 }
 
+/** Live at-home activity including any autonomous LLM sleep override or room choice while awake. */
+export function liveHomeActivity(site: Pick<LocatedSite, "id" | "kind" | "members"> | undefined, id: string, minute: number | undefined, meals = USUAL_MEALS,
+  moments: readonly HomeMoment[] = []): HomeActivity {
+  const override = mindSleepOverride(id);
+  if (override === true) { clearMindHomeSpots(id); return "sleep"; }
+  if (site?.kind === "house" && isMindControlled(id)) return mindHomeBefore(id, site.id, minute)?.prevRoom ?? mindHomeRoom(id, site.id) ?? "bedroom";
+  const base = homeActivity(site, id, minute, meals, moments);
+  if (override === false) return (site?.kind === "house" && mindHomeRoom(id, site.id)) || (base === "sleep" || base === "nap" ? "bedroom" : base);
+  if (base === "sleep" || base === "nap") { clearMindHomeSpots(id); return base; }
+  return (site?.kind === "house" && mindHomeRoom(id, site.id)) || base;
+}
+
 /** The floors a household looks for a room on: its own first (the guests' floor of a flat up the stair), then the rest. */
 export function homeFloors(building: LocatedBuilding): number[] {
   const own = building.frame?.guestFloor ?? 0;
@@ -163,6 +190,13 @@ export function sharedHomeFloors(site: LocatedSite): number[] {
   });
 }
 
+/** The room of a type that a member uses, on the floor it is laid out on. */
+export function memberRoom(site: LocatedSite, personId: string, type: HouseRoomType, readFloor: (building: LocatedBuilding, floor: number) => WalkFloor) {
+  const target = findRoom(site, type, personId), floor = target && readFloor(site.building, target.floor);
+  const passage = floor && passageOf(floor, target.roomIndex);
+  return passage && { floor, index: target.floor, passage };
+}
+
 // Place a household member at a furniture-aligned spot inside the house's kitchen or living room: a seat by member, or
 // for `task` the stove or the fridge (a seat where the kitchen has neither), or their kitchen seat made a desk.
 export function houseRoomSpot(
@@ -176,18 +210,15 @@ export function houseRoomSpot(
   if (site.kind !== "house") return undefined;
   const memberIndex = site.members.findIndex(member => member.id === personId);
   if (memberIndex === -1) return undefined;
-  const target = findRoom(site, roomType, personId);
-  if (!target) return undefined;
-  const floor = readFloor(site.building, target.floor);
-  const passage = passageOf(floor, target.roomIndex);
-  if (!passage) return undefined;
-  const places = passage.homePlaces, seats = places?.filter(p => !p.use && !p.window);
+  const room = memberRoom(site, personId, roomType, readFloor);
+  if (!room) return undefined;
+  const { floor, passage } = room, places = passage.homePlaces, seats = places?.filter(p => !p.use && !p.window);
   const work = task && task !== "work" ? places?.find(p => p.use === task) : undefined;
   const found = roomType === "bedroom" ? places?.find(p => p.resident === personId)
-    : work ?? seats?.[roomType === "bath" ? 0 : memberIndex];
+    : work ?? seats?.[roomType === "bath" ? 0 : memberIndex] ?? (seats?.length ? seats[memberIndex % seats.length] : undefined);
   if (!found) return undefined;
   const slot = task === "work" && found.rest ? { ...found, rest: { ...found.rest, kind: "desk" as const } } : found;
-  return spotOf(site, memberIndex, floor, target.floor, act ? withAct(slot, act) : slot, roomType);
+  return spotOf(site, memberIndex, floor, room.index, act ? withAct(slot, act) : slot, roomType);
 }
 
 // A place with what the hands do there: on its own furniture, else on a chair or on one's feet.
@@ -249,6 +280,20 @@ function spotOf(site: LocatedSite, memberIndex: number, floor: WalkFloor, floorI
   };
 }
 
+function lyingInBed(berth: PlacedBedSite | undefined, readFloor: (building: LocatedBuilding, floor: number) => WalkFloor,
+  site: LocatedSite, awake: boolean): HouseRoutineSpot | undefined {
+  if (!berth) return undefined;
+  return {
+    at: berth.at, cover: berth.cover, heading: berth.heading, scale: berth.scale, inside: berth.inside,
+    floorY: readFloor(site.building, berth.inside.floor).base,
+    room: "bedroom", posture: "sleeping", rest: { kind: "bed", ...(awake && { awake }) },
+  };
+}
+
+// What the hands and the back do in a quiet act: the phone wherever they sit, back in the cushions or along them.
+const restOf = (prop: string | undefined, action: string): HomeAct | undefined => /\bphone\b/.test(action) ? "scroll"
+  : prop !== "sofa" ? undefined : /^(?:rest|lie down)$/.test(action) ? "lie" : /^(?:sit back|take a breather)$/.test(action) ? "rest" : undefined;
+
 // Resolve a resident's current at-home spot for the given clock minute.
 export function houseRoutineSpot(
   site: LocatedSite | undefined,
@@ -260,21 +305,48 @@ export function houseRoutineSpot(
   moments?: readonly HomeMoment[],
 ): HouseRoutineSpot | undefined {
   if (!site || site.kind !== "house") return undefined;
-  const phase = homeActivity(site, personId, minute, meals, moments);
-  if (phase === "day") return undefined;
-  if (phase === "sleep" || phase === "nap") {
-    const berth = bed(site.id, personId);
-    if (!berth) return undefined;
-    return {
-      at: berth.at, cover: berth.cover,
-      heading: berth.heading,
-      scale: berth.scale, floorY: readFloor(site.building, berth.inside.floor).base,
-      inside: berth.inside,
-      posture: "sleeping",
-      room: "bedroom",
-      rest: { kind: "bed" },
-    };
+  const override = mindSleepOverride(personId);
+  if (isMindControlled(personId) && override !== true) {
+    // The street walker also asks for the instant before a change, to recover the prior furniture anchor.
+    const previous = mindHomeBefore(personId, site.id, minute);
+    const room = previous?.prevRoom ?? mindHomeRoom(personId, site.id) ?? "bedroom";
+    const use = previous ? previous.prevAction : mindHomeAction(personId, site.id);
+    const prop = use?.prop, typing = !previous && isMindTyping(personId);
+    if (room === "bedroom" && use && liesDown(use.prop, use.action)) {
+      const spot = lyingInBed(bed(site.id, personId), readFloor, site, true);
+      if (spot) return spot;
+    }
+    if (prop === "window" && room === "living") {
+      const pose = typing || /\bphone\b/.test(use?.action ?? "") ? "scroll" : use?.action === "applaud" ? "applaud" : "window";
+      const window = windowSpot(site, personId, readFloor, pose);
+      if (window?.room === room) return window;
+      return houseRoomSpot(site, personId, room, readFloor, undefined, pose);
+    }
+    const task = prop === "desk" ? "work" : prop === "kettle" || prop === "stove" ? "stove"
+      : prop === "fridge" ? prop : (prop === "sink" || prop === "tap") && room === "kitchen" ? "sink" : undefined;
+    const act = typing ? "scroll" : prop === "tv" ? "tv" : prop === "book" || use?.action === "read" ? "read"
+      : prop === "sewing table" || prop === "pencils" ? "tinker" : prop === "table" && use?.action === "eat" ? "eat"
+        : restOf(prop, use?.action ?? "");
+    const seat = houseRoomSpot(site, personId, room, readFloor, task, act);
+    // Nobody who decides alone eats because they sit at a table.
+    const spot = seat?.rest?.kind === "table" && !act ? { ...seat, rest: { ...seat.rest, act: "sit" as const } } : seat;
+    if (spot && room === "bedroom" && !(previous ? previous.prevOnBed : mindOnBed(personId, site.id))) {
+      // Each stored seat lies .18 inside the foot of the mattress (city-beds.ts).
+      const [x, , z] = spot.at, reach = .18 + .26 * spot.scale;
+      return { ...spot, posture: "standing", rest: act ? { kind: "stand", act } : undefined,
+        at: [x + reach * Math.cos(spot.heading), spot.floorY, z + reach * Math.sin(spot.heading)] };
+    }
+    return spot ?? houseRoomSpot(site, personId, "living", readFloor);
   }
+  const phase = override === true ? "sleep" : homeActivity(site, personId, minute, meals, moments);
+  const isAsleep = override !== undefined ? override : (phase === "sleep" || phase === "nap");
+  if (isAsleep) {
+    clearMindHomeSpots(personId);
+    return lyingInBed(bed(site.id, personId), readFloor, site, false);
+  }
+  const chosen = mindHomeRoom(personId, site.id) ?? (override === false && (phase === "sleep" || phase === "nap") ? "bedroom" : undefined);
+  if (chosen) return houseRoomSpot(site, personId, chosen, readFloor) ?? houseRoomSpot(site, personId, "living", readFloor);
+  if (phase === "day") return undefined;
   if (phase === "cook" || phase === "work")
     return houseRoomSpot(site, personId, "kitchen", readFloor, phase === "cook" ? "stove" : "work") ?? houseRoomSpot(site, personId, "living", readFloor);
   const stay = STAY[phase as StayActivity];

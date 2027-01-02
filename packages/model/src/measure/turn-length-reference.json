@@ -1,0 +1,26 @@
+[
+  {
+    "source": "CHiME-6",
+    "recordings": 8,
+    "joinWithinSec": null,
+    "stepSec": 1,
+    "counts": [
+      13673,
+      10884,
+      7891,
+      2153
+    ]
+  },
+  {
+    "source": "CHiME-6",
+    "recordings": 8,
+    "joinWithinSec": 6,
+    "stepSec": 1,
+    "counts": [
+      10372,
+      8348,
+      7066,
+      3087
+    ]
+  }
+]

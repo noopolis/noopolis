@@ -7,6 +7,7 @@ import { restPose, type BodyPose } from "./body-pose.ts";
 import { beat, pulse, swing } from "./idle-signals.ts";
 import { chairPose, counterPose, sofaPose, type HandGoal, type HeldPose, type RestPlace } from "./rest-poses.ts";
 import type { HomeAct } from "./home-acts.ts";
+import { postActMotion, postActPose } from "./post-poses.ts";
 import { windowActMotion, windowActPose } from "./window-acts.ts";
 
 type Vec3 = Triple;
@@ -14,8 +15,8 @@ type Vec3 = Triple;
 const OUT_ACTS: ReadonlySet<HomeAct> = new Set(["applaud", "cheer", "pots", "window"]);
 const at = (offset: Vec3, pole: Vec3, turn: Vec3 = [0, 0, 0], on: "chest" | "head" = "chest"): HandGoal => ({ on, offset, pole, turn });
 
-// Standing straight, arms down: the rest pose with its own hands and feet.
-function standing(r: RestSkeleton): HeldPose {
+/** Standing straight, arms down: the rest pose with its own hands and feet. */
+export function standing(r: RestSkeleton): HeldPose {
   const p = restPose(r);
   return { ...p, hands: [p.hands[0], p.hands[1]] };
 }
@@ -96,7 +97,7 @@ export function homeActPose(act: HomeAct, r: RestSkeleton, place: RestPlace, v: 
         return p;
       }
       default:
-        return windowActPose(act, p, v);
+        return windowActPose(act, p, v) ?? postActPose(act, p, place, v);
     }
   }
   switch (act) {
@@ -109,6 +110,9 @@ export function homeActPose(act: HomeAct, r: RestSkeleton, place: RestPlace, v: 
       delete p.place;
       return p;
     }
+    case "eat":
+      // Only where there is a table for the plate.
+      return place.kind === "table" ? chairPose("eat", r, v, place.top) : undefined;
     case "read": {
       const p = seated(r, place, v);
       p.hands = [at([.24, .02, -.07], [-.3, -1, -.6], [0, 0, .4]), at([.24, .03, .07], [-.3, -1, .6], [0, 0, -.4])];
@@ -131,6 +135,17 @@ export function homeActPose(act: HomeAct, r: RestSkeleton, place: RestPlace, v: 
       p.props = ["controller"];
       return p;
     }
+    case "tv": {
+      // Settled back on the sofa facing the television, head up toward the screen.
+      const p = place.kind === "sofa" ? sofaPose(v < .5 ? "back" : "settled", r, place, v) : seated(r, place, v);
+      p.head = [.05, 0, 0];
+      return p;
+    }
+    case "rest":
+      return place.kind === "sofa" ? sofaPose(v < .5 ? "back" : "slouch", r, place, v) : seated(r, place, v);
+    case "lie":
+      // Along the sofa where it is long enough and nobody sits beside them.
+      return place.kind !== "sofa" ? seated(r, place, v) : sofaPose(!place.mate && place.armrest && (place.arm ?? 0) >= .42 ? "lie" : "back", r, place, v);
     case "scroll": {
       if (place.kind === "sofa") return sofaPose("phone", r, place, v);
       // Rest both feet on the floor and hold the phone above the lap.
@@ -159,7 +174,7 @@ export function homeActPose(act: HomeAct, r: RestSkeleton, place: RestPlace, v: 
       return p;
     }
     default:
-      return undefined;
+      return postActPose(act, seated(r, place, v), place, v);
   }
 }
 
@@ -230,6 +245,12 @@ export function homeActMotion(act: string, t: number, out: BodyPose, seed: numbe
       out.head[0] += .06 * tense;
       return;
     }
+    case "tv": {
+      // Relaxed shifts while following a broadcast or movie on the screen.
+      out.head[1] += .05 * swing(t, .14, seed + 7, .25, .4);
+      out.head[0] += .03 * pulse(t, [14, 30], 2.5, seed + 8);
+      return;
+    }
     case "read": {
       // A page turned now and then.
       const turn = pulse(t, [20, 45], 1.4, seed + 2);
@@ -256,5 +277,6 @@ export function homeActMotion(act: string, t: number, out: BodyPose, seed: numbe
       return;
     default:
       windowActMotion(act, t, out, seed, chest);
+      postActMotion(act, t, out, seed);
   }
 }

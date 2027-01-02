@@ -41,6 +41,12 @@ describe("hearing", () => {
     expect(maskWords("a b c d e f g h", 0.4, "x")).toMatch(/\.\.\./);
   });
 
+  it("retains a voice when a partial mask removes the last word", () => {
+    const voice = hear(line({ text: "Tea?", id: "line-1", at: { room: "kitchen", outside: false } }),
+      listener({ id: "b", at: { room: "living room", outside: false } }), 1, "probe2");
+    expect(voice).toMatchObject({ band: "gist", text: "someone talking" });
+  });
+
   it("runs the same rule for a dog and a robot with their own numbers", () => {
     const dog = listener({ name: "Rex", knows: (who) => who === "Ana", hearing: bodyHearing({ body: "dog" }), at: { spot: "terrace 1", outside: true } });
     expect(hear(line({ text: "Rex, come here", speaker: "Ana" }), dog, 1, "run")?.text).toBe("Ana calls your name, calm voice");
@@ -50,5 +56,33 @@ describe("hearing", () => {
 
   it("merges gist lines from one spot", () => {
     expect(mergedGist([{ who: "someone", text: "someone with a raised voice at the bar" }, { who: "Max", text: "Max with a raised voice at the bar" }])).toBe("two people with a raised voice at the bar");
+  });
+
+  it("attenuates speech across closed indoor home rooms so normal talk muffles to gist while shouting carries clearly", () => {
+    const kitchen = { outside: false, room: "kitchen" };
+    const bath = { outside: false, room: "bathroom" };
+    const living = { outside: false, room: "living room" };
+    expect(spotDistance(kitchen, bath)).toBe(13);
+    expect(spotDistance(kitchen, living)).toBe(7);
+    expect(hear(line({ at: kitchen, volume: "normal" }), listener({ at: bath }), 1, "run")?.band).toBe("gist");
+    expect(hear(line({ at: kitchen, volume: "whisper" }), listener({ at: bath }), 1, "run")).toBeNull();
+    expect(hear(line({ at: kitchen, volume: "shout" }), listener({ at: bath }), 1, "run")?.band).toBe("clear");
+    expect(hear(line({ at: kitchen, volume: "normal" }), listener({ at: living }), 1, "run")?.band).toBe("partial");
+  });
+
+  it("attenuates speech across 2D floor coordinates (same aisle clear, adjacent aisle partial, across store gist)", () => {
+    const aisle1 = { spot: "aisle 1", outside: false, xy: [0, 6] as const };
+    const aisle2 = { spot: "aisle 2", outside: false, xy: [6, 6] as const };
+    const checkout = { spot: "checkout", outside: false, xy: [12, 6] as const };
+    const entrance = { spot: "entrance", outside: false, xy: [13, 8] as const };
+    expect(spotDistance(aisle2, { spot: "aisle 2", outside: false, xy: [6, 6] })).toBe(1);
+    expect(spotDistance(checkout, entrance)).toBe(2.2);
+    expect(spotDistance(aisle1, aisle2)).toBe(6);
+    expect(spotDistance(aisle1, checkout)).toBe(12);
+    expect(hear(line({ at: aisle2, volume: "normal" }), listener({ at: aisle2 }), 1, "run")?.band).toBe("clear");
+    expect(hear(line({ at: checkout, volume: "normal" }), listener({ at: entrance }), 1, "run")?.band).toBe("clear");
+    expect(hear(line({ at: aisle2, volume: "normal" }), listener({ at: aisle1 }), 1, "run")?.band).toBe("partial");
+    expect(hear(line({ at: aisle1, volume: "normal" }), listener({ at: checkout }), 1, "run")?.band).toBe("gist");
+    expect(hear(line({ at: aisle1, volume: "shout" }), listener({ at: checkout }), 1, "run")?.band).toBe("clear");
   });
 });

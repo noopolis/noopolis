@@ -6,6 +6,7 @@ import { finishSteps, type WorkSteps } from "../../core/index.ts";
 import { projectHomePlace, scaleRest } from "./home-place.ts";
 import { projectBeds } from "./city-beds.ts";
 import { furnishRobot, furnishRoom, hasBodies } from "./city-interiors.ts";
+import { deskHeading } from "./furniture-detail.ts";
 import { kitAt } from "./kit-furnish.ts";
 import { isHallRoom } from "./hall-interiors.ts";
 import { anchorsOnly, citySolids, projectRobotBodies } from "./city-solids.ts";
@@ -200,7 +201,7 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
         ...(seat.chair.height !== undefined && { height: seat.chair.height * k }),
         ...(seat.chair.id !== undefined && { id: own(seat.chair.id) }),
       };
-      seats.push({ ...seat, x, z, at, aisleX: across ? x : frame.x + cx + turn * seat.aisleX * k,
+      seats.push({ ...seat, x, z, at, heading: (seat.heading ?? deskHeading) + spin, aisleX: across ? x : frame.x + cx + turn * seat.aisleX * k,
         ...(chair && { chair }), ...(seat.rest && { rest: scaleRest(seat.rest, k) }) });
     }
     const unturned = (p: readonly number[]): Point3 => [(p[0] ?? 0) * k, (p[1] ?? 0) * k, (p[2] ?? 0) * k];

@@ -1,20 +1,25 @@
 // The worker side of a profile run: start and stop the society, and answer the profile panel.
-import type { DressRules, LiveEdit, NetworkSpec } from "@noopolis/model";
+import type { ApplausePlace, ContagionConfig, DressRules, LiveEdit, NetworkSpec } from "@noopolis/model";
 import type { AgentMindSpec, MindPlace } from "./society-bodies.ts";
 import { addMemory, editMemory, listMemories } from "./society-memory.ts";
-import type { RunModel } from "../src/workbench/shared/index.ts";
+import type { MorningInput } from "./personal-morning-types.ts";
+import type { MindConfigInput } from "./society-mind-config.ts";
 import type { ScenePerson } from "./society-scene.ts";
-import { startSociety, type WorldObservation } from "./society-mind.ts";
+import { createSociety, type WorldObservation } from "./society-run.ts";
+import type { OwnChoiceParts } from "./own-choice-parts.ts";
 import { portAsk, type LocalAsk } from "./society-models.ts";
 import type { RecordsCursor } from "./society-records.ts";
-import { societyModule, type SocietyModule } from "./society-payload.ts";
+import { societyModule, type RunModel, type SocietyModule } from "./society-payload.ts";
+import type { MorningReply } from "./lived-morning.ts";
+import { loadMindModule } from "./mind-payload-browser.ts";
 import { saveHoldings } from "../src/simulation/live/index.ts";
 
 export type SocietyRequest =
-  | { type: "society"; paused?: boolean; agents: AgentMindSpec[]; residents?: ScenePerson[]; seeds?: Record<string, string>; places: MindPlace[]; networks?: NetworkSpec[]; models: Record<string, RunModel>; narrator: RunModel | null; seed: string; beatMs: number; clothing?: DressRules }
+  | { type: "society"; morning?: Pick<MorningInput, "project" | "saved">; personalLives?: readonly unknown[]; mindConfig?: MindConfigInput; councilMode?: "always" | "selective"; paused?: boolean; gate?: number; resumeAt?: number; personalVoices?: readonly unknown[]; agents: AgentMindSpec[]; residents?: ScenePerson[]; seeds?: Record<string, string>; places: MindPlace[]; networks?: NetworkSpec[]; models: Record<string, RunModel>; narrator: RunModel | null; seed: string; beatMs: number; startDate?: string; calendarPlace?: ApplausePlace | undefined; focusPlace?: string; clothing?: DressRules; contagion?: ContagionConfig }
   | { type: "society-stop" }
-  | { type: "society-reset" }
+  | { type: "society-reset"; gate?: number }
   | { type: "society-pause"; paused: boolean }
+  | MorningReply
   | { type: "society-world"; observation: WorldObservation }
   | { type: "ask"; id: number; op: "history" | "memories" | "councils"; agent: string }
   | { type: "ask"; id: number; op: "edit-memory"; agent: string; memoryId: string; text: string }
@@ -31,22 +36,39 @@ export type SocietyRequest =
 
 let mind: Promise<SocietyModule> | undefined;
 const loadSociety = (): Promise<SocietyModule> => {
-  mind ??= import("./mind-payload-browser.ts").then(async (mod) => societyModule(await mod.loadMindModule()));
+  mind ??= loadMindModule().then(societyModule);
   return mind;
 };
-let society: Awaited<ReturnType<typeof startSociety>> | null = null;
+type Society = Awaited<ReturnType<typeof createSociety>>;
+/** Only the worker of people who decide for themselves brings these parts (own-choice-session-worker.ts). */
+let own: OwnChoiceParts | undefined;
+export function withOwnChoice(parts: OwnChoiceParts): void { own = parts; }
+let society: Society | null = null;
 // Bumped by every start and stop, so a society that finishes starting after a newer request stops at once.
 let generation = 0;
 let starting: Promise<void> | null = null;
 let observation: WorldObservation | undefined, paused = false;
+/** Who waits for the first step the world shows. */
+let onShown: ((shown: WorldObservation) => void) | undefined;
+/** Where the morning before the first step is lived. */
+let mornings: ReturnType<OwnChoiceParts["morningElsewhere"]> | undefined;
+/** Steps the people who decide for themselves; the others think on the run's own timer. */
+let steps: ReturnType<OwnChoiceParts["observedSteps"]> | null = null;
 /** The last society stopped, kept until the next starts so its run can still be exported. */
-let stopped: Awaited<ReturnType<typeof startSociety>> | null = null;
+let stopped: Society | null = null;
 let local: LocalAsk | null = null;
 /** The last society started, so a reset starts it again; and whether frames wait for the clock to come back to its start. */
 let started: Extract<SocietyRequest, { type: "society" }> | null = null, restarting = false;
 
+/** Nothing of the run before counts from here on, a morning still being lived included. */
+const begin = (): void => {
+  generation += 1;
+  onShown = undefined;
+  mornings?.drop();
+};
+
 const isRequest = (data: unknown): data is SocietyRequest =>
-  !!data && typeof data === "object" && "type" in data && (data.type === "society" || data.type === "society-stop" || data.type === "society-reset" || data.type === "society-pause" || data.type === "society-world" || data.type === "ask");
+  !!data && typeof data === "object" && "type" in data && (data.type === "society" || data.type === "society-stop" || data.type === "society-reset" || data.type === "society-pause" || data.type === "society-world" || data.type === "society-morning" || data.type === "ask");
 
 async function answer(request: Extract<SocietyRequest, { type: "ask" }>): Promise<unknown> {
   const loaded = await loadSociety();
@@ -67,7 +89,7 @@ async function answer(request: Extract<SocietyRequest, { type: "ask" }>): Promis
     case "money": return (society ?? stopped)?.money() ?? null;
     case "edit":
       if (!society) throw Error("The run is not live.");
-      return society.edit(request.agent, request.edit);
+      return steps ? steps.edit(request.agent, request.edit) : society.edit(request.agent, request.edit);
   }
 }
 
@@ -79,16 +101,25 @@ export function handleSociety(data: unknown, post: (message: object) => void, po
     if (restarting && (data.observation.tick ?? 0) > 1) return true;
     restarting = false;
     observation = data.observation;
-    society?.observe(data.observation);
+    onShown?.(observation);
+    onShown = undefined;
+    if (steps) steps.observe(data.observation);
+    else society?.observe(data.observation);
+    return true;
+  }
+  if (data.type === "society-morning") {
+    mornings?.answer(data);
     return true;
   }
   if (data.type === "society-pause") {
     paused = data.paused;
-    society?.pause(paused);
+    if (!steps) society?.pause(paused);
     return true;
   }
   if (data.type === "society-stop") {
-    generation += 1;
+    begin();
+    steps?.close();
+    steps = null;
     society?.stop();
     stopped = society ?? stopped;
     society = null;
@@ -98,39 +129,64 @@ export function handleSociety(data: unknown, post: (message: object) => void, po
     // A confirmed reset discards the run: its saved money goes, and the same society starts as a fresh run would.
     const last = started;
     if (!last) return true;
-    generation += 1;
+    begin();
+    steps?.close();
+    steps = null;
     society?.stop();
     society = stopped = null;
     observation = undefined;
-    restarting = true;
+    // People who think on every step begin with the next one they see; the page starts them again with the world.
+    restarting = data.gate === undefined;
     const mine = generation;
     void saveHoldings(last.seed, { agents: new Map(), tills: new Map() }).catch(() => {})
-      .then(() => { if (mine === generation) handleSociety(last, post); });
+      .then(() => {
+        if (mine !== generation) return;
+        // The world may have shown its first step meanwhile; whoever starts now must still see it.
+        const again = { ...last, ...(data.gate !== undefined && { gate: data.gate }) }, shown = observation;
+        delete again.resumeAt;
+        handleSociety(again, post);
+        if (shown) handleSociety({ type: "society-world", observation: shown }, post);
+      });
     return true;
   }
   if (data.type === "society") {
     started = data;
-    generation += 1;
+    begin();
     const mine = generation;
     paused = data.paused ?? false;
     observation = undefined;
+    steps?.close();
     society?.stop();
     society = null;
     stopped = null;
+    // A run that failed thinks no more, so the world waits no more either.
+    const failed = (note: string): void => { post({ kind: "state", phase: "idle", note }); post({ kind: "pace", gate: data.gate, tick: Infinity }); };
+    // All the run before it still had to say has been posted by now.
+    if (data.mindConfig?.personal) post({ kind: "fresh" });
+    steps = data.mindConfig?.personal && own ? own.observedSteps(pace => post({ kind: "pace", gate: data.gate, ...pace }),
+      error => failed(error instanceof Error ? error.message : String(error))) : null;
     const port = ports[0];
     if (port) local = portAsk(port);
     const keys = [...Object.values(data.models), data.narrator].flatMap((run) => (run && "key" in run && run.key ? [run.key] : []));
     starting = loadSociety()
-      .then((loaded) => startSociety(loaded, { ...data, savedProject: data.seed, local, post }))
-      .then((started) => {
+      .then(async (loaded) => {
+        const lived = steps ? await own?.openTape(data, post) : undefined;
+        const shown = observation ?? (data.morning && lived ? await new Promise<WorldObservation>(resolve => { onShown = resolve; }) : undefined);
+        if (mine !== generation) return;
+        const morning = data.morning && lived && shown ? await own?.livedMorning(data.seed, data.morning, shown, lived.again) : undefined;
+        mornings ??= own?.morningElsewhere(post);
+        const started = await (own?.startSociety ?? createSociety)(loaded, { ...data, morning, ...(mornings && { liveMorning: mornings.live }), ...(lived?.seeds && { seeds: lived.seeds }), savedProject: data.seed, local, post: lived?.run.post ?? post });
         if (mine !== generation) return started.stop();
         society = started;
-        society.pause(paused);
-        if (observation) society.observe(observation);
+        if (!steps) society.pause(paused);
+        if (lived?.lost) post({ kind: "state", phase: "running", note: "People start with a clean memory: the saved session had other people or older rules." });
+        if (steps) steps.open(society, lived?.run);
+        else if (observation) society.observe(observation);
       })
       .catch((error: unknown) => {
+        if (mine !== generation) return;
         const text = error instanceof Error ? error.message : String(error);
-        post({ kind: "state", phase: "idle", note: keys.reduce((scrubbed, key) => scrubbed.split(key).join("[redacted]"), text) });
+        failed(keys.reduce((scrubbed, key) => scrubbed.split(key).join("[redacted]"), text));
       }).finally(() => { if (mine === generation) starting = null; });
     return true;
   }

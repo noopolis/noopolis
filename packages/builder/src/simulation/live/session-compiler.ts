@@ -23,6 +23,9 @@ function handOfflineMap(at: Compiler, port: Worker, project: Society): void {
   port.postMessage({ type: "city-map", ...offline } satisfies CompileRequest);
 }
 
+/** How long a worker that has only laid a world out waits for the compile that follows an opening. */
+const COMPILE_WAIT_MS = 3000;
+
 // A working compiler earns one more start if a later restart fails. The failed request still
 // finishes in place. Two consecutive failures leave the page compiling locally.
 function stop(at: Compiler, idle = false): void {
@@ -48,17 +51,20 @@ function compiler(at: Compiler): Worker | null {
   try {
     if (typeof Worker === "undefined") return (at.worker = null);
     const started = new Worker(new URL("./session-compile-worker.ts", import.meta.url), { type: "module", name: at.name });
+    let compiled = false;
+    const rest = (): void => {
+      // Another request may have left the page while this reply was in transit.
+      if (at.worker !== started || (at === page && laying.size)) return;
+      for (const request of waiting.values()) if (request.at === at) return;
+      stop(at, true);
+    };
     started.onmessage = ({ data }: MessageEvent<CompileReply>) => {
-      if (data.type === "idle") {
-        // Another request may have left the page while this reply was in transit.
-        if (at.worker !== started || (at === page && laying.size)) return;
-        for (const request of waiting.values()) if (request.at === at) return;
-        return stop(at, true);
-      }
+      if (data.type === "idle") return compiled ? rest() : void setTimeout(rest, COMPILE_WAIT_MS);
       if (data.type === "laid-out") return laying.get(data.id)?.(data.part);
       const request = waiting.get(data.id);
       if (data.type === "uncached") return request?.uncached?.();
       if (data.type === "clock") return started.postMessage({ type: "clock", id: data.id, start: request?.start?.() } satisfies CompileRequest);
+      compiled = true;
       waiting.delete(data.id);
       request?.done(data.prepared);
     };

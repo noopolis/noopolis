@@ -27,6 +27,7 @@ const ENTRY_POINTS = [
   `${SRC}simulation/live/session-record-worker\\.ts$`, // started by session-recorder.ts with new Worker(new URL(...))
   "^packages/builder/scripts/mind-session-worker\\.ts$", // one worker per society, started when a mind run opens
   `${SRC}simulation/(live/engine|export/check)-payload-browser\\.ts$`, // #engine-payload and #check-payload under the browser condition
+  "^packages/model/src/export/export-payload-browser\\.ts$", // #export-payload under the browser condition
   `${SRC}worlds/engines/street/layout/city-maps-browser\\.ts$`, // #city-maps under the browser condition
   `${SRC}worlds/shared/three/body-files-browser\\.ts$`, // #body-models under the browser condition
   `${SRC}worlds/shared/three/person-files-browser\\.ts$`, // #person-characters under the browser condition
@@ -48,7 +49,9 @@ const ENTRY_POINTS = [
   "^packages/builder/scripts/[^/]+\\.(mjs|ts)$", // command-line tools, test drivers and harness files copied into exports
   "^packages/builder/blender/.+\\.mjs$", // offline Blender asset texture generators
   "^scripts/(generated-setup|test-focus|candidate|verify|design-schema|manage-skills|pages-release-marker|ci-plan|ci-ffmpeg|commit-policy|summarize-nightly|run-nightly-shard|shard-times|vitest-software-gl)\\.ts$", // repo commands; install.mjs and uninstall.mjs load manage-skills
-  "^packages/noopolis/scripts/(check-simulation|agent-smoke)\\.ts$", // the skill's check and the agent smoke run, run with node
+  "^packages/model/scripts/interaction-controls/(access|turns|middle|reuse|rhythm|requests|plans|pace|meals|handling|exchanges|details|wording|question-access|speech-places)\\.ts$", // commands for the interaction reference samples
+  "^packages/noopolis/scripts/interaction-(timeline|review|history|length|replies|mutations|texts|overheard|groceries|audience|replay|observe|decisions|compare)\\.ts$", // local recording review commands
+  "^packages/noopolis/scripts/(check-simulation|agent-smoke|life-record|voice-sheet)\\.ts$", // the skill's check, the agent smoke run, the saved records and the voice sheets of private lives, run with node
   "(^|/)[^/]+\\.config\\.(js|mjs|cjs|ts)$",
   "^website/src/content\\.config\\.ts$",
   "^website/src/(data|scripts)/[^/]+\\.ts$",

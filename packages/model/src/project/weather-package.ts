@@ -1,4 +1,5 @@
-import { forecastSchema, type Forecast } from "./schema.ts";
+import { forecastSchema } from "./live-session-schema.ts";
+import type { Forecast } from "./schema.ts";
 import type { SimDeclarations, SimGenerator, SimVariable } from "./simfile.ts";
 import { climatePreset, climatePresets } from "./weather-climate.ts";
 import { climateDeclarations } from "./weather-generator.ts";

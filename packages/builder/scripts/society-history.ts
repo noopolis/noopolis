@@ -4,7 +4,7 @@ import type { MoltnetTransport } from "./society-payload.ts";
 import type { WorldEntry } from "./society-world.ts";
 
 /** why: what the speaker saw when it chose to say the line, for a line said in an AI turn. */
-export interface HistoryMessage { from: string; text: string; room: string; dir?: "said" | "heard"; to?: string[]; time?: string; why?: string }
+export interface HistoryMessage { from: string; text: string; room: string; dir?: "said" | "heard"; to?: string[]; time?: string; why?: string; perception?: "partial" | "gist" }
 /** One AI turn: what the agent saw (its wake), what it chose and the lines it said on the way. */
 export interface Decision { beat: number; time: string; saw: string; chose: string; said: string[] }
 
@@ -40,8 +40,12 @@ export function talkFromRecord(record: readonly WorldEntry[], agentId: string): 
       messages.push({ from: agentId, text, room: "said:" + String(entry["place"] ?? ""), dir: "said", to: line.heardBy, time: entry.time, ...why });
       for (const who of line.heardBy) contacts.add(who);
     } else if (entry.kind === "heard" && entry.agent === agentId && line.entry.agent) {
-      messages.push({ from: line.entry.agent, text: entry["band"] === "gist" ? "(" + text + ")" : text, room: "heard:" + String(line.entry["place"] ?? ""), dir: "heard", time: entry.time, ...why });
-      contacts.add(line.entry.agent);
+      const unknown = entry.unidentified === true || entry.as === "someone";
+      const perception = entry.band === "gist" || entry.band === "partial" ? entry.band : undefined;
+      messages.push({ from: unknown ? "" : line.entry.agent, text: perception === "gist" ? "(" + text + ")" : text,
+        room: "heard:" + String(line.entry.place ?? ""), dir: "heard", time: entry.time,
+        ...(perception ? { perception } : unknown ? {} : why) });
+      if (!unknown) contacts.add(line.entry.agent);
     }
   }
   return { messages, contacts: [...contacts], decisions: decisions.slice(-DECISIONS).reverse() };

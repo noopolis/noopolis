@@ -39,6 +39,19 @@ describe("model calls", () => {
     expect((log[0]?.fields["messages"] as { role: string }[]).map((message) => message.role)).toEqual(["user", "assistant", "tool"]);
   });
 
+  it("pins the body round at dispatch, before the stream resolves", async () => {
+    const log: Record<string, unknown>[] = [];
+    let round = 3;
+    const watch = modelCalls((_, fields) => log.push(fields), () => 1);
+    const reply = Promise.resolve({ content: [], stopReason: "stop" });
+    const send = watch(stream(reply), { purpose: "body", agent: "ada" }, run, () => round);
+    send({}, { messages: [] });
+    round++;
+    await reply;
+    await Promise.resolve();
+    expect(log[0]).toMatchObject({ purpose: "body", round: 3 });
+  });
+
   it("records a failed call with its error and no tokens", async () => {
     const log: Record<string, unknown>[] = [];
     const watch = modelCalls((_, fields) => log.push(fields), () => 1, () => 0);

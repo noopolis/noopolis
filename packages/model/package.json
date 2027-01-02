@@ -24,6 +24,12 @@
     },
     "./package.json": "./package.json"
   },
+  "imports": {
+    "#export-payload": {
+      "browser": "./src/export/export-payload-browser.ts",
+      "default": "./src/export/export-payload.ts"
+    }
+  },
   "files": [
     "dist/",
     "types/src/",

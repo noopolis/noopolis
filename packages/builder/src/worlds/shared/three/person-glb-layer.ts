@@ -11,7 +11,7 @@ import {
   type Material, type Object3D, type Texture,
 } from "three";
 import { cinematicLighting } from "../../core/index.ts";
-import { rigTargets, type PersonCharacterDraw } from "../layout/index.ts";
+import { noteDrawnMouth, rigTargets, type PersonCharacterDraw } from "../layout/index.ts";
 import { customLookKey } from "@noopolis/model";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { applyCustomLook } from "./person-custom.ts";
@@ -19,10 +19,12 @@ import { fitClothes, type FittedClothes } from "./person-glb-fitted.ts";
 import { parsePersonGlb, type PersonCharacter } from "./person-glb.ts";
 import { cityLit, lightCharacter, type CityUniforms } from "./person-glb-light.ts";
 import { personRig, poseRig, type PersonRig } from "./person-glb-rig.ts";
+import { mouthOf, noteHands, noteMouth, type Mouth } from "./person-glb-mouth.ts";
+import { showLegs } from "./person-glb-tuck.ts";
 import type { BodyInstance, SceneLighting } from "./scene-frame.ts";
 
 interface Loaded { character: PersonCharacter; clothes: FittedClothes; clone: (scene: Object3D) => Object3D }
-interface Worn { character: string; key: string; holder: Group; rig: PersonRig; morphs: Morphs; outdoors: boolean; used: number; owned: Material[] }
+interface Worn { character: string; key: string; holder: Group; rig: PersonRig; mouth: Mouth | undefined; morphs: Morphs; outdoors: boolean; used: number; owned: Material[] }
 interface Draw { item: BodyInstance; draw: PersonCharacterDraw }
 type Morphs = { mesh: Mesh; shapes: Partial<Record<Shape, number>> }[];
 const shapes = ["eyeBlinkLeft", "eyeBlinkRight", "jawOpen", "mouthClose", "noseSneerLeft", "noseSneerRight"] as const;
@@ -153,8 +155,11 @@ export class PersonLayer {
       if (draw.held) targets.held = draw.held;
       if (standing && targets.settled !== undefined && targets.settled < 1) targets.from = { targets: rigTargets(standing.rest, standing.pose), ratio: standing.ratio };
       poseRig(worn.rig, targets, size / scale);
+      showLegs(worn.rig, draw.legsShown);
       face(worn.morphs, draw);
       worn.holder.updateMatrixWorld(true);
+      noteMouth(id, worn.mouth, worn.holder, draw.rest, draw.pose, scale / size);
+      noteHands(id, ["L", "R"].map((side, i) => draw.held?.[i] ? worn.rig.bones.get("wrist." + side) : undefined), worn.holder, draw.rest, draw.pose, scale / size);
       this.posed.push(worn.holder);
     }
     return this.posed;
@@ -246,6 +251,7 @@ export class PersonLayer {
     // A clone has skeletons of its own, each with its bones in a texture.
     worn.holder.traverse((node) => { if (node instanceof SkinnedMesh) node.skeleton.dispose(); });
     this.worn.delete(id);
+    noteDrawnMouth(id, undefined);
   }
 
   // A person's clone, made again when its character or its custom look changes (a look is edited in place on a clone
@@ -269,7 +275,7 @@ export class PersonLayer {
       for (const shape of shapes) if (node.morphTargetDictionary[shape] !== undefined) found[shape] = node.morphTargetDictionary[shape];
       morphs.push({ mesh: node, shapes: found });
     });
-    const worn = { character, key, holder, rig: personRig(scene), morphs, outdoors: false, used: this.frame, owned };
+    const worn = { character, key, holder, rig: personRig(scene), mouth: mouthOf(scene), morphs, outdoors: false, used: this.frame, owned };
     this.worn.set(id, worn);
     return worn;
   }

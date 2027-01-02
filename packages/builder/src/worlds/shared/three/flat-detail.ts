@@ -2,6 +2,8 @@ import { renderLook } from "../../core/index.ts";
 import type { OpenFlat } from "../layout/index.ts";
 import type { BodyTraffic } from "./body-parts.ts";
 import { leftCover } from "./bed-cover.ts";
+import { looseThings } from "./loose-things.ts";
+import { usedDishes } from "./used-dishes.ts";
 import type { FlatRoom } from "./flat-room.ts";
 import type { HomeResident } from "./library/split.ts";
 import type { TrafficItem } from "./scene-input.ts";
@@ -93,6 +95,8 @@ export class FlatLayer {
         if (share < 1 && state.gather < .6) bodies.traffic = [...bodies.traffic ?? [], leftCover(bed, state.straight)];
       }
     }
+    if (flat.dishes) bodies.traffic = [...bodies.traffic ?? [], ...usedDishes(flat.dishes)];
+    if (flat.things) bodies.traffic = [...bodies.traffic ?? [], ...looseThings(flat.things)];
     if (room && live && (share || (flat.near && !flat.beds.length))) {
       const original = bodies.traffic as BodyTraffic[] | undefined;
       const kept = original?.filter(item => !item.id || !covers.has(item.id));

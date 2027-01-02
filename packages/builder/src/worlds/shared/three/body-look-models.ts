@@ -7,6 +7,7 @@ import { catTune, metres, gaitKinds, robotSeatHeight, type BodyGait, type Palett
 import { finishLookMesh, horseCoats, idHash, lookMesh, paletteOf, pickOf, pigeonGreys, robotPaints, type LookDraw, type MeshSink } from "./look-kit.ts";
 import { personModel, type PersonPose } from "./look-people.ts";
 import type { Carry } from "./people-motion.ts";
+import type { PersonFrame } from "./look-authored-skin.ts";
 import { wornKey, type WornLook } from "./worn-look.ts";
 import type { FaceExpression, ProfileLook } from "../../core/index.ts";
 import type { Coat } from "./body-glb-pets.ts";
@@ -25,6 +26,8 @@ export type { BodyLookOf };
 export type LookPose = PersonPose;
 
 export interface LookModel {
+  // A person's skeleton and what it carries, known without building a mesh; undefined for other looks.
+  readonly frame: PersonFrame | undefined;
   readonly carry?: Carry | undefined;
   look: BodyLookId;
   // Standing, or resting on the robot's seat or bed: a resting model is fitted to that furniture at `scale`.
@@ -50,6 +53,7 @@ export interface LookModel {
 }
 
 interface Built {
+  readonly frame?: PersonFrame;
   readonly carry?: Carry | undefined;
   mid: readonly CityMesh[]; readonly near: readonly CityMesh[]; readonly close?: readonly CityMesh[];
   face?(expression: FaceExpression, shut?: boolean): CityMesh | undefined; prop?(prop: Prop, screen?: PhoneScreen): CityMesh; paint: string; palette: Palette; scale: number;
@@ -123,7 +127,7 @@ function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, c
   switch (look) {
     case "person": {
       const p = personModel(id, child, pose, worn, profile);
-      return { mid: p.mid, get near() { return p.near; }, get close() { return p.close; }, get carry() { return p.carry; },
+      return { mid: p.mid, get frame() { return p.frame; }, get near() { return p.near; }, get close() { return p.close; }, get carry() { return p.carry; },
         face: p.face, prop: p.prop, paint: p.shirt, palette: p.palette, scale: p.scale };
     }
     case "coffee-bot": return robot(coffeeBot, [g.glide, 0], 1, machine);
@@ -202,7 +206,7 @@ export function lookModel(look: BodyLookId, id: string, pose: LookPose = "standi
   let model = bodies.get(key);
   if (!model) {
     const b = build(look, id, pose, child, dressed ? worn : undefined, shown ? profile : undefined, task), [mid = cityMesh(), ...parts] = b.mid;
-    model = { look, pose, mid, parts, get near() { return b.near; }, get close() { return b.close ?? b.near; }, get carry() { return b.carry; },
+    model = { look, pose, mid, parts, get frame() { return b.frame; }, get near() { return b.near; }, get close() { return b.close ?? b.near; }, get carry() { return b.carry; },
       face: (expression, shut) => b.face?.(expression, shut), prop: (prop, screen) => b.prop?.(prop, screen), ink: ink(b.paint), palette: b.palette, scale: b.scale, child };
     if (bodies.size >= maxBodies) { bodies.clear(); lastAsked.clear(); }
     bodies.set(key, model);

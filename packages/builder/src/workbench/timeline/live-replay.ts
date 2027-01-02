@@ -4,8 +4,8 @@
 // from the moment shown, and on reaching now the live run takes over at the same tick and plays on. Back to live
 // returns to the run untouched.
 import * as React from "react";
-import { savedRunValue, putRunValue, openSessionRecorder, type ScannedTick, type SessionRecorder } from "../../simulation/live/index.ts";
-import { onMindEvent, publishSessionRecords, setReplayTick, showProfileReplay } from "../shared/index.ts";
+import { savedRunValue, putRunValue, openSessionRecorder, type LiveFrame, type ScannedTick, type SessionRecorder } from "../../simulation/live/index.ts";
+import { onMindEvent, publishSessionRecords, setReplayTick, showIndoors, showProfileReplay } from "../shared/index.ts";
 import { keepFeed, timeText, type FrameReply, type LogLine } from "./live-log.ts";
 import type { PaintGate } from "./playback-paint.ts";
 import { wallTicks } from "./events/index.ts";
@@ -29,7 +29,7 @@ export const unrecordedText = (time: string): string => `No recording at ${time}
 export const logAt = (lines: readonly LogLine[], tick: number): LogLine[] => keepFeed(lines.filter((line) => line.tick <= tick), LOG_SHOWN);
 
 /** What a live tick keeps in the recording. */
-export type RecordedTick = Pick<FrameReply, "frame" | "simTime" | "localMinute" | "events" | "messages" | "actResults"> & { recording?: string | undefined };
+export type RecordedTick = Pick<FrameReply, "frame" | "simTime" | "localMinute" | "events" | "messages" | "actResults"> & { recording?: string | undefined; before?: LiveFrame };
 
 export const replyOfRecord = ({ frame, simTime, localMinute, events, messages, actResults }: RecordedTick): FrameReply =>
   ({ type: "frame", frame, simTime, localMinute, events, messages, actResults, done: false, warnings: [], sought: true });
@@ -107,6 +107,8 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
   React.useEffect(() => publishSessionRecords(projectId, { scan: (tick, max) => store().scan(tick, max), range: () => store().range() }), [projectId]);
   React.useEffect(() => onMindEvent((project, event) => {
     if (project !== projectId || (event.kind !== "voice" && event.kind !== "say") || !event.agent || !event.text) return;
+    // A reopened run says the lines of its saved step once more.
+    if (voices.current.some((voice) => voice.tick === liveTick.current && voice.agent === event.agent && voice.text === event.text)) return;
     voices.current.push({ tick: liveTick.current, agent: event.agent, text: event.text });
     if (voices.current.length > VOICES_KEPT) voices.current.splice(0, voices.current.length - VOICES_KEPT);
     void putRunValue("mindFeed", [projectId, "voices", "history"], voices.current).catch(() => {});
@@ -117,16 +119,19 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
     const output = prepare(replyOfRecord(recorded));
     showProfileReplay(output);
     setReplayTick(project.current, tick);
+    showIndoors(project.current, tick);
     setView({ tick, output, previous, entries: logAt(log.current, tick) });
   };
   // Closes the replay at once, so a step already due before the next render finds it closed.
   const backToLive = (): void => {
     token.current++;
     setUnrecorded("");
-    if (viewRef.current) clearVoices();
+    const viewed = viewRef.current;
+    if (viewed) clearVoices();
     showProfileReplay(null);
     viewRef.current = null;
     setReplayTick(project.current, undefined);
+    if (viewed) showIndoors(project.current);
     setView(null);
   };
   // Opening the world builder edits the live run, at now: the replay of the past gives way to it.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { captureEyeCamera } from "./street-view-adapters.ts";
+import { actorPose, captureEyeCamera } from "./street-view-adapters.ts";
 
 describe("captureEyeCamera", () => {
   const pompeiiBounds = [-276, 274, -155, 154] as const;
@@ -32,4 +32,10 @@ describe("captureEyeCamera", () => {
     expect(streetCam.perspective!.far).toBe(240);
     expect(streetCam.perspective!.near).toBe(0.08);
   });
+});
+
+it("only an awake reclining actor can still show speech while in the bed pose", () => {
+  const pose = { posture: "sleeping", rest: { kind: "bed" } };
+  expect(actorPose(pose)?.awake).toBeUndefined();
+  expect(actorPose({ ...pose, rest: { ...pose.rest, awake: true } })?.awake).toBe(true);
 });

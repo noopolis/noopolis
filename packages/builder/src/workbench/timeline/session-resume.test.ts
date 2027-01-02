@@ -46,6 +46,9 @@ test("only a saved observation from the same world and recording can preview a r
   assert.equal(await preview("world-a", { ...frame, frame: { ...frame.frame, tick: 11 } }), null);
   assert.equal(await preview("world-a", frame), frame);
   assert.deepEqual(shown, [12]);
+  const rows = new Map([11, 12].map((tick) => [tick, { ...frame, frame: { ...frame.frame, tick } }]));
+  const back = await checkpointFrame(saved, Promise.resolve("world-a"), async (tick) => rows.get(tick) ?? null, () => {});
+  assert.equal(back?.before?.tick, 11, "the step before tells who walks ahead of whom");
 });
 
 test("a saved session opens with its crowd where it came in, and one saved before that keeps its project's start", () => {
@@ -164,5 +167,19 @@ test.each([
   ["berlin-zehlendorf", "b93d1d210dfb54b68ab1e1e5218a3b15f18a3ddb9884c4344861937e89dbb0ec"],
 ])("a save of %s from before inputs were stored still finds its session", async (id, stamp) => {
   const project = validateSociety(structuredClone(registryDocument("society/" + id)));
+  assert.equal(await checkpointSource((await prepareLoadedSession(project, true, undefined, undefined, true)).key), stamp);
+}, 60_000);
+
+// The same build's stamps for a flat with inner parts and children, and for two people steered by their minds.
+test.each([
+  ["scene-covid-couple", 0, "1d384c62e3b6a04c8d5670c263ce649db886104b7abde039e63c08f247af7431"],
+  ["scene-covid-couple", 2, "88120cec646d6a60a78dfd80874c4efe027876393a56af4ce701480b693b5ef6"],
+  ["scene-office-day", 2, "44f49c119c3ccf455fe9297903cc8d03aee8f36fbbb74788601e1d85c6d32710"],
+  ["scene-clank-and-slop", 2, "cca298cc04f8c4810750fcee2c5b020edde628357264feab0657aaa757fd416a"],
+  ["amsterdam-ndsm", 2, "d4b882b3cfae8e2d21c9947b908fd8f6b90b14d3c07e904cbff953c555eeef14"],
+  ["paris", 2, "54634f3cf61bff4f5cad1e257699736607b618315f4aff8f263e46df6f5081eb"],
+])("such a save of %s with %i steered people still finds its session", async (id, steered, stamp) => {
+  const project = validateSociety(structuredClone(registryDocument("society/" + id)));
+  if (steered) project.liveSession = { ...project.liveSession, agents: project.people.slice(0, steered).map((person) => person.id) };
   assert.equal(await checkpointSource((await prepareLoadedSession(project, true, undefined, undefined, true)).key), stamp);
 }, 60_000);

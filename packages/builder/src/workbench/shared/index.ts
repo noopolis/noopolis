@@ -118,8 +118,15 @@ export { useTechnicalDetails } from "./technical-details.ts";
 export { conversation, onLines, openedLine, recentDeeds, type MindDeed, type SaidLine } from "./agent-lines.ts";
 export { insideTrail, moveInside, type InsideView } from "./inside-view.ts";
 export { innerTalks, momentOf, onInnerTalk, type InnerMoment, type InnerStep, type InnerTalk } from "./inner-talk.ts";
+export {
+  clearCognition, cognitionOf, noteCognition, onCognition, type CognitionEntry, type CognitionEvent, type CognitionKind, type MindCognition,
+} from "./mind-cognition.ts";
+export { seenAct } from "./seen-act.ts";
 
 export { onReplayTick, replayTick, setReplayTick } from "./replay-tick.ts";
+export { showIndoors } from "./indoor-tape.ts";
+export { OWN_CHOICE_STEP_SECONDS } from "./personal-run.ts";
+export { thoughtThrough } from "./thought-gate.ts";
 export { chatPlace, hasChat } from "./chat-place.ts";
 export { chatMessages, noteMessage, onChat, restoreChat } from "./org-chat.ts";
 export { noteInWorld } from "./world-notes.ts";

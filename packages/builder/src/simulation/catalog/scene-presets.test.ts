@@ -101,6 +101,14 @@ test("Covid couple opens on Mara and Julián in Almagro, each one person whose m
   assert.doesNotMatch([julian!.story, julian!.goal, julian!.seed ?? "", julian!.instructions].join(" "), /rent|brother|loan/i);
   // Ready on the first chat model in Providers: no part and no person needs a model picked by hand.
   assert.ok(project.people.every((person) => person.mind?.body !== "llm" && !person.mind?.model));
+  assert.equal(project.people.length, 13);
+  for (const person of project.people)
+    assert.ok((person.seed ?? "").split("\n").filter((line) => line.trim().startsWith("- ")).length >= 5, person.id + " has deep memories");
+  // Nobody lives at work: each person has one household, and a bed in it.
+  for (const person of project.people)
+    assert.equal(project.teams.filter((team) => team.groupType === "Household" && person.teamIds.includes(team.id)).length, 1, person.id);
+  assert.ok(project.teams.some((team) => team.id === "same-post"), "SAME Health Post stands in Almagro");
+  assert.ok(project.contagion && project.contagion.initialInfected.includes("nico") && project.contagion.responders.includes("elena"));
 });
 
 test("Clank & Slop works on one floor of the Leipziger Straße tower, in the middle of its area: a walled room per desk, an office per editor and the conference room", () => {
@@ -144,12 +152,42 @@ test("Almagro neighbours coordinate Dia trips together with zero stray cohorts a
   assert.deepEqual(Object.keys(world.cohorts ?? {}), [], "lockdown scene spawns zero stranger cohorts");
   const residentIds = project.people.map(p => p.id).sort();
   assert.deepEqual(Object.keys(world.presence ?? {}).sort(), residentIds, "only real flat residents exist in presence");
+  const flat = project.teams.find(t => t.id === "home-vega");
+  assert.ok(flat);
+  const doorway = teamSetup(project, flat);
+  assert.deepEqual(doorway.entryItems, ["spray bottle of diluted alcohol", "cloth shopping tote"]);
+  assert.deepEqual(doorway.placedItems, [{ at: "fridge", label: "Alma's colored pencils" }]);
+  assert.ok(!doorway.signs.some(s => /tote|pencils/.test(s.text)), "a sign cannot keep promising portable items already taken");
+  const supplies = (id: string) => {
+    const team = project.teams.find(t => t.id === id);
+    assert.ok(team);
+    return teamSetup(project, team).placedItems;
+  };
+  assert.deepEqual(supplies("home-sosa"), ["Bruno's colored pencils", "large cardboard box", "roll of tape"]
+    .map(label => ({ at: "table", label })));
+  assert.deepEqual(supplies("home-rosa"), Array(2).fill({ at: "sewing table", label: "cotton mask" }));
   const party = world.groups?.["dia-morning-run"];
   assert.ok(party && party.members.includes("lucia") && party.members.includes("tomas"), "Lucia and Tomas walk to Dia together");
   const routes = Object.values(world.routes ?? {});
   const visitors = project.people.filter(p => (p.trips?.length ?? 0) > 0);
-  assert.deepEqual(visitors.map(p => p.id).sort(), ["lucia", "nico", "tomas", "vale"]);
-  for (const person of visitors) {
+  assert.deepEqual(visitors.map(p => p.id).sort(), ["elena", "lucia", "nico", "tomas", "vale"]);
+  const lucia = visitors.find(person => person.id === "lucia");
+  const tomas = visitors.find(person => person.id === "tomas");
+  assert.ok(lucia?.trips && tomas?.trips);
+  const [out, back, drop, home] = lucia.trips;
+  assert.ok(out && back && drop && home && drop.to === "home-rosa" && home.to === out.from);
+  assert.equal(out.departure, tomas.trips[0]?.departure);
+  assert.equal(back.departure, tomas.trips[1]?.departure);
+  assert.ok(lucia.seed?.includes(drop.departure) && project.prompt?.includes(drop.departure),
+    "the delivery time must agree with Lucía’s memory and the scene brief");
+  for (const [index, trip] of lucia.trips.entries()) {
+    const next = lucia.trips[index + 1];
+    if (!next) continue;
+    const route = routes.find(r => r.from === trip.from && r.to === trip.to);
+    assert.ok(route?.travel_ticks && trip.to === next.from);
+    assert.ok(minute(trip.departure) + route.travel_ticks * tickMinutes(world.clock) < minute(next.departure));
+  }
+  for (const person of visitors.filter((person) => person.id !== "elena")) {
     const [out, back] = person.trips!;
     assert.ok(out && back && out.to === "dia-market" && out.from === back.to && out.to === back.from);
     for (const trip of [out, back]) {

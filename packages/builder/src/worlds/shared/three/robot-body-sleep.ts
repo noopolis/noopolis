@@ -8,6 +8,8 @@ import { alloy, finishTintedMesh, graphite, instanceEnamel } from "./robot-body-
 import { robotPillowHeight, robotPillowOffset } from "../layout/index.ts";
 const bedCenter = .944 - robotPillowOffset;
 const torsoBack = .163, helmetBack = .191;
+// Under the helmet, where the duvet begins.
+const chin = .17;
 const reclined = new WeakMap<CityMesh, CityMesh>(), tucked = new WeakMap<CityMesh, CityMesh>(), assemblies = new WeakMap<readonly CityMesh[], readonly CityMesh[]>();
 const silhouettes = new Map<string, CityMesh>();
 const clamp = (n: number): number => Math.max(0, Math.min(1, n));
@@ -47,14 +49,14 @@ export function tuckedSleepingRobot(source: CityMesh): CityMesh {
   if (!fit) {
     let below = false;
     for (const face of source.faces) {
-      for (const point of face.points) if ((point[0] ?? 0) < .14) { below = true; break; }
+      for (const point of face.points) if ((point[0] ?? 0) < chin) { below = true; break; }
       if (below) break;
     }
     if (!below) { tucked.set(source, source); return source; }
     const mesh = cityMesh();
     for (const face of source.faces) {
       const points = face.points.map(([x = 0, y = 0, z = 0]): Point => {
-        const u = clamp((.14 - x) / .06);
+        const u = clamp((chin - x) / .06);
         return [x, y * (1 - .65 * u), z * (1 - .70 * u)];
       });
       mesh.surface(points, face.paint, null, null);

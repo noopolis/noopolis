@@ -1,7 +1,7 @@
 // V33 Person / Agent Docked Sheet: live activity pulse strip, compact 2-column tile grid
 // (Mind, Phone, Needs, Wallet, Today, Live activity), Configure tile hub, and focused sub-sheets.
 import * as React from "react";
-import { innerParts, isSimulation, memoryEntries, personTitle, worksAt, type Person, type Relation, type Society } from "@noopolis/model";
+import { agentBody, innerParts, isSimulation, memoryEntries, personTitle, worksAt, type Person, type Relation, type Society } from "@noopolis/model";
 import type { IconName } from "@noopolis/ui";
 import { Card, Icon, PanelBody, Row, Section } from "@noopolis/ui/react";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
@@ -11,6 +11,7 @@ import { AgentPovPanel } from "./AgentPovPanel.tsx";
 import { DecisionSheet } from "./DecisionSheet.tsx";
 import type { AgentPovSnapshot } from "./agent-pov.ts";
 import { LiveHoldingSection } from "./LiveHolding.tsx";
+import { MindCognitionFeed } from "./MindCognitionFeed.tsx";
 import { PlaceBranch } from "./PlaceBranch.tsx";
 import { PersonConfigureDetail, PersonProfileBanner } from "./PersonConfigureDetail.tsx";
 import { RecentLines } from "./RecentLines.tsx";
@@ -179,22 +180,24 @@ function MindSubSheet({ society, person, pov, onNavigate }: {
   const iconFor = (kind: string): IconName => (kind === "speech" ? "chat" : kind === "feeling" ? "vitals" : kind === "tool" ? "layers" : "clock");
   return (
     <div className="v33-mind-wrap">
-      {recent.length > 0 && (
-        <div className="v33-flow-card">
-          {recent.map((entry) => (
-            <div key={entry.id} className="v33-flow-row">
-              <i><Icon name={iconFor(entry.kind)} /></i>
-              <span className="t-clip" title={entry.text}>{entry.text}</span>
-              <small>{entry.time}</small>
-            </div>
-          ))}
-          <button type="button" className="v33-row v33-inline-action" data-action="tab" data-id="memory" onClick={() => onNavigate("cfg-model")}>
-            <i><Icon name="settings" /></i>
-            <span><b>Decision settings</b><small>Rules, AI model &amp; inner parts</small></span>
-            <Icon name="right" />
-          </button>
-        </div>
-      )}
+      <div className="v33-flow-card">
+        {recent.map((entry) => (
+          <div key={entry.id} className="v33-flow-row">
+            <i><Icon name={iconFor(entry.kind)} /></i>
+            <span className="t-clip" title={entry.text}>{entry.text}</span>
+            <small>{entry.time}</small>
+          </div>
+        ))}
+        <button type="button" className="v33-row v33-inline-action" data-action="tab" data-id="memory" onClick={() => onNavigate("cfg-model")}>
+          <i><Icon name="settings" /></i>
+          <span><b>Decision settings</b><small>Rules, AI model &amp; inner parts</small></span>
+          <Icon name="right" />
+        </button>
+        {agentBody(society, person) === "llm" && innerParts(person).length > 0 && (
+          <div className="v33-links"><button type="button" data-action="inside" data-id={"enter:" + person.id}>Inner parts ›</button></div>
+        )}
+      </div>
+      <MindCognitionFeed society={society} person={person} />
       <React.Suspense fallback={loading("conversations")}>
         <TalkTab society={society} person={person} />
       </React.Suspense>

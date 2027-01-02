@@ -6,13 +6,15 @@ import { loadMindModule } from "./mind-payload.ts";
 import { societyModule, type MoltnetMessage } from "./society-payload.ts";
 import { VERBS, verbTools } from "./society-verbs.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
+import { REVIEW_SPEECH, turnOutcome } from "./society-turn-evidence.ts";
+import { isTerminalRound } from "./society-models.ts";
 import { networkRoom } from "./society-networks.ts";
 
 const mind = societyModule(await loadMindModule() as unknown as Record<string, unknown>);
 const agent = (id: string, name: string, items: AgentMindSpec["items"] = []): AgentMindSpec => ({ id, name, body: "llm", rules: "deterministic", voice: false, home: "home", items });
 
 /** Brewed: Max behind the counter, Dev in front of it with cash and a phone, Gus on the terrace; a far park. */
-function cafe() {
+function cafe(handed?: (from: string, to: string, item: string) => void, round?: () => number) {
   const clock = { time: "16:00", minute: 960 };
   const where: Record<string, Whereabouts> = { max: { place: "cafe", moving: false }, dev: { place: "cafe", moving: false }, gus: { place: "cafe", moving: false } };
   const view: WorldView = { get time() { return clock.time; }, get minute() { return clock.minute; }, places: [], where: (id) => where[id] ?? { moving: false } };
@@ -28,7 +30,7 @@ function cafe() {
     ] }),
     worldPlace({ id: "park", name: "Park", kind: "park" }),
   ];
-  const woken: string[] = [], log: string[] = [], gone: string[] = [];
+  const woken: string[] = [], log: string[] = [], gone: string[] = [], sections: string[] = [];
   const world = createWorld({ seed: "run-1", agents, places, view, wake: (id, why) => woken.push(id + ": " + why) });
   const rooms = new Map<string, MoltnetMessage[]>();
   const transport = {
@@ -40,7 +42,8 @@ function cafe() {
   };
   const networks = [{ id: "internet", recipe: "internet" as const, name: "Internet", places: ["cafe"], members: null }];
   const tools = (id: string) => verbTools({
-    mind, world, transport, networks, phoneRoom: (a, b) => [a, b].sort().join("--"),
+    onSpot: (who, place, spot) => sections.push(who + "@" + place + ":" + spot),
+    mind, world, transport, networks, ...(round && { modelRound: round }), ...(handed && { handed }), phoneRoom: (a, b) => [a, b].sort().join("--"),
     goPlace: (who, to) => gone.push(who + " -> " + to), board: (who, line) => gone.push(who + " boards " + line), leave: (who, stop) => gone.push(who + " off at " + stop), acted: (who, text) => log.push(who + " " + text), said: (who, _place, text, manner) => log.push(who + " " + (manner?.verb ?? "says") + (manner?.spot ? " at the " + manner.spot : "") + ": “" + text + "”"), wake: (who, why) => woken.push(who + ": " + why),
   }, id);
   const call = async (id: string, verb: string, params: object = {}): Promise<string> => {
@@ -49,9 +52,15 @@ function cafe() {
     return (await tool.execute("call", params)).content.map((part) => part.text ?? "").join("");
   };
   world.settle(new Map());
-  return { world, call, clock, woken, log, gone, tools, rooms, where };
+  return { world, call, clock, woken, log, gone, tools, rooms, where, sections };
 }
 
+it("cannot look up the destination of someone who is out of sight by asking to follow", async () => {
+  const { call, gone, where } = cafe();
+  where.gus = { moving: true, from: "elsewhere", to: "park", nearby: [] };
+  expect(await call("dev", "go", { to: "with @gus" })).toContain("not heading anywhere from here");
+  expect(gone).toEqual([]);
+});
 async function scene() {
   const run = cafe();
   const { call, world, clock } = run;
@@ -70,6 +79,23 @@ async function scene() {
 }
 
 describe("the eight verbs in a cafe", () => {
+  it("accepts the advertised street exit, leaves the body outside, and needs reentry to reach indoor objects", async () => {
+    const { world, call, sections } = cafe();
+    expect(world.wakeInput("dev", { reach: [], posts: [], messages: 0 }).leaveTo).toBe("the street");
+    expect(await call("dev", "go", { to: "the street" })).toContain("step out");
+    expect(world.record.at(-1)).toMatchObject({ kind: "verb", verb: "go", ok: true });
+    expect(world.record.at(-2)).toMatchObject({ kind: "spot", room: "outside" });
+    expect(world.of("dev").outside).toBe(true);
+    expect(world.inSight("dev", "max")).toBe(false);
+    expect(world.targets("dev").fields["use.thing"]).not.toContain("espresso machine");
+    expect(await call("dev", "use", { thing: "espresso machine", action: "make flat white" })).toContain("outside");
+    expect(await call("dev", "leave")).toMatch(/already outside/);
+    expect(await call("dev", "go", { to: "counter" })).toContain("at the counter");
+    expect(sections).toEqual(["dev@cafe:outside", "dev@cafe:counter"]);
+    expect(world.inSight("dev", "max")).toBe(true);
+    expect(world.of("dev").outside).toBe(false);
+  });
+
   it("sends no speech, phone messages or network posts during sleep", async () => {
     const { call, where, log, rooms, world } = cafe();
     where["dev"]!.sleeping = true;
@@ -93,7 +119,7 @@ describe("the eight verbs in a cafe", () => {
 
   it("orders at the counter, pays cash, makes a flat white that the customer takes and drinks", async () => {
     const { order, paid, took, made, served, drank, world, woken } = await scene();
-    expect(order).toBe("Said aloud. Within earshot: Max Weber, Gus.");
+    expect(order).toBe("Said aloud. Within earshot: Max Weber. Farther away: Gus. Your words might not carry that far.");
     expect(woken).toContain("max: called");
     expect(paid).toBe("You hold out cash 4 to Max Weber.");
     expect(took).toBe("You take cash 4 from Dev Rao.");
@@ -133,10 +159,17 @@ describe("the eight verbs in a cafe", () => {
     expect(await call("gus", "say", { text: "hi", on: "phone", to: "@dev" })).toBe("You have no phone.");
   });
 
-  it("sends a phone message over Moltnet, the network everyone knows, and reads it back as such", async () => {
-    const { call } = cafe();
-    expect(await call("dev", "say", { text: "Running late", on: "phone", to: "@gus" })).toBe("Sent to Gus on Moltnet.");
-    expect(await call("gus", "read")).toContain("To your phone, on Moltnet:\n- Dev Rao: “Running late”");
+  it("holds a Moltnet message until its recipient has a phone, with one presentation even on reread", async () => {
+    const { call, world, woken } = cafe();
+    expect(await call("dev", "say", { text: "Running late", on: "phone", to: "@gus" })).toBe("Sent to Gus on Moltnet (text only, no attachments).");
+    expect(await call("gus", "read")).not.toContain("Running late");
+    expect(woken).not.toContain("gus: a message");
+    world.addItem("gus", { id: "g", kind: "tool", label: "phone", count: 1 });
+    expect(await call("gus", "read")).toContain("To your phone, on Moltnet:\n- Dev Rao: “Running late” (text only, no attachments)");
+    expect(await call("gus", "read", { from: "phone" })).toContain("Running late");
+    expect(world.record.filter(e => e.kind === "phone-presented")).toHaveLength(1);
+    expect(world.record.at(-1)).toMatchObject({ verb: "read", ok: true, readStatus: "content" });
+    expect(turnOutcome(world.record.slice(-1), "")).toBe("observed");
   });
 
   it("prints the wake with fixed headings and the line that named the agent", async () => {
@@ -158,7 +191,11 @@ describe("the eight verbs in a cafe", () => {
     const { world, tools } = await scene();
     const chat = tools("max").map((tool) => ({ type: "function" as const, function: { name: tool.name, description: tool.description, parameters: tool.parameters } }));
     const decisions = decisionTools(chat, world.targets("max"));
-    expect(decisions.find((tool) => tool.name === "go")?.fields).toEqual([{ name: "to", options: ["table 1", "terrace 1", "Park"] }]);
+    expect(decisions.find((tool) => tool.name === "go")?.fields).toEqual([{ name: "to", options: ["table 1", "terrace 1", "Park", "with @dev", "Park with @dev"] }]);
+    const go = (to: string) => readDecision(JSON.stringify({ name: "go", arguments: { to } }), decisions);
+    expect(go("Park with @dev")).not.toBeNull();
+    expect(go("Park with @gus")).toBeNull();
+    expect(go("table 1 with @dev")).toBeNull();
     expect(decisions.find((tool) => tool.name === "hand")?.fields).toEqual([{ name: "item", options: ["cash 1", "cash 2", "cash 3", "cash 4"] }, { name: "to", options: ["@dev"] }]);
     expect(readDecision("{\"name\":\"use\",\"arguments\":{\"thing\":\"espresso machine\",\"action\":\"make flat white\"}}", decisions)).not.toBeNull();
     expect(readDecision("{\"name\":\"use\",\"arguments\":{\"thing\":\"chair\",\"action\":\"make flat white\"}}", decisions)).toBeNull();
@@ -170,4 +207,191 @@ describe("the eight verbs in a cafe", () => {
     expect(second.world.record).toEqual(first.world.record);
     expect(first.world.record.filter((entry) => entry.kind === "heard").map((entry) => entry["agent"] + ":" + entry["band"])).toEqual(["max:clear", "gus:gist"]);
   });
+
+  it("lets an agent leave a held item at the door for contactless drop-off and lets a neighbor take it", async () => {
+    const { call, world } = cafe();
+    expect(await call("dev", "hand", { item: "cash 2", to: "door" })).toBe("You leave cash 2 here.");
+    expect(world.of("dev").items.find((item) => item.label === "cash")?.count).toBe(10);
+    expect(await call("max", "take", { item: "cash" })).toBe("You take the cash 2.");
+    expect(world.record.findLast(e => e.kind === "take")).toMatchObject({ agent: "max", item: "cash 2", count: 2 });
+    expect(world.of("max").items.find((item) => item.label === "cash")?.count).toBe(2);
+  });
+
+  it("lets home residents walk room-to-room via go, enforces single-occupancy bathroom, and guards stale speech", async () => {
+    const where: Record<string, Whereabouts> = {
+      mara: { place: "home", moving: false, activity: "bath" },
+      julian: { place: "home", moving: false, activity: "kitchen" },
+    };
+    const view: WorldView = { time: "07:20", minute: 440, places: [{ id: "home", name: "Flat", kind: "home" }], where: (id) => where[id] ?? { moving: false } };
+    const agents = [agent("mara", "Mara"), agent("julian", "Julián")];
+    const places = [worldPlace({ id: "home", name: "Flat", kind: "home", bundles: [{ bundle: "room-with-rules", params: { spots: ["dining table", "bathroom mirror"] } }] })];
+    const spots: string[] = [], wakes: string[] = [];
+    const stale: { reason?: string } = {};
+    const world = createWorld({ seed: "home-go", agents, places, view, wake: (id, why) => wakes.push(id + ":" + why) });
+    const transport = { roomMessages: async () => ({ messages: [] }), send: async () => {} };
+    const tools = (id: string) => verbTools({
+      mind, world, transport, networks: [], phoneRoom: (a, b) => a + "--" + b,
+      goPlace: () => {}, board: () => {}, leave: () => {}, acted: () => {}, said: () => {},
+      wake: (who, why) => wakes.push(who + ":" + why),
+      onSpot: (who, place, room) => spots.push(who + "@" + place + ":" + room),
+      staleSay: () => stale.reason,
+    }, id);
+    const call = async (id: string, verb: string, params: object = {}) =>
+      (await tools(id).find((t) => t.name === verb)!.execute("c", params)).content.map((p) => p.text ?? "").join("");
+    world.settle(new Map());
+
+    // Mara is in the bathroom. Julián cannot know that before he stands at the door.
+    let second = 440 * 60;
+    const pass = (seconds: number) => { second += seconds; Object.assign(view, { simTimeSec: second, tick: second }); world.clock(second); };
+    pass(0);
+    const destinations = () => world.targets("julian").fields["go.to"];
+    const doors = ["bathroom mirror", "bathroom"];
+    expect(destinations()).toEqual(expect.arrayContaining(doors));
+    for (const to of doors) {
+      expect(await call("julian", "go", { to })).toBe("You start walking to the bathroom. About 10s to get there.");
+      pass(9);
+      expect(world.of("julian").notes).toEqual([]);
+      pass(1);
+      const [reply = ""] = world.of("julian").notes.splice(0);
+      expect(reply).toContain("The bathroom door is shut.");
+      expect(reply).not.toContain("Mara");
+      for (const spot of doors) expect(destinations()).not.toContain(spot);
+      expect(destinations()).toContain("dining table");
+      expect(world.roomOf("julian")).toBe("kitchen");
+    }
+    expect(await call("julian", "wait", { for: "bathroom" })).toBe("You wait for bathroom.");
+    const previous = new Map(agents.map(a => [a.id, "home"]));
+    world.settle(previous);
+    expect(world.of("julian").notes).toEqual([]);
+    // Mara walks into the kitchen: emits onSpot, reports Julián is there, and wakes Julián.
+    expect(await call("mara", "go", { to: "kitchen" })).toBe("You walk into the kitchen. Here: Julián.");
+    expect(spots).toEqual(["mara@home:kitchen"]);
+    expect(destinations()).toEqual(expect.arrayContaining(doors));
+    expect(wakes).toContain("julian:entered room");
+    world.settle(previous);
+    world.settle(previous);
+    expect(world.of("julian").notes).toEqual(["You heard the bathroom door open."]);
+    expect(world.of("julian").waitingFor).toBeUndefined();
+    expect(world.of("mara").notes).toEqual([]);
+    world.of("julian").spot = "kitchen";
+    expect(await call("julian", "go", { to: "dining table" })).toBe("You are at the dining table.");
+    expect(world.roomOf("julian")).toBe("kitchen");
+    expect(await call("julian", "go", { to: "dining table" })).toBe("You are already at the dining table.");
+    expect(await call("julian", "go", { to: "kitchen" })).toBe("You are already in the kitchen.");
+    // A fresh wake may act at a local spot but cannot also leave that spot in the same instant.
+    world.log("wake", { agent: "julian" });
+    world.of("julian").spot = "kitchen";
+    expect(await call("julian", "go", { to: "nowhere" })).toContain("No place or spot");
+    expect(world.targets("julian").unavailable).toBeUndefined();
+    expect(await call("julian", "go", { to: "dining table" })).toBe("You are at the dining table.");
+    expect(world.targets("julian").unavailable).toEqual(["go", "leave"]);
+    expect(await call("julian", "say", { text: "Here." })).toContain("Said aloud");
+    expect(await call("julian", "go", { to: "bedroom" })).toContain("just moved");
+    expect(await call("julian", "leave")).toContain("just moved");
+    expect(world.of("julian").spot).toBe("dining table");
+    world.log("decided", { agent: "julian" });
+    expect(world.targets("julian").unavailable).toBeUndefined();
+    expect(await call("julian", "go", { to: "bedroom" })).toContain("You walk into");
+    // Stale speech guard drops delayed aloud speech after fast-forward.
+    stale.reason = "The moment passed.";
+    expect(await call("mara", "say", { text: "Morning" })).toBe("The moment passed.");
+  });
+});
+
+it("does not apply a handoff effect when something is just offered or offered twice", async () => {
+  const receipts: string[][] = [];
+  const { call, world } = cafe((...args) => receipts.push(args));
+  await call("max", "go", { to: "counter" });
+  await call("dev", "go", { to: "counter" });
+  expect(await call("dev", "hand", { item: "cash 4", to: "@max" })).toContain("hold out");
+  expect(await call("dev", "hand", { item: "cash 4", to: "@max" })).toContain("already");
+  expect(world.offers).toHaveLength(1);
+  expect(receipts).toEqual([]);
+  expect(await call("max", "take", { item: "cash 4" })).toContain("You take cash 4");
+  expect(receipts).toEqual([["dev", "max", "cash"]]);
+});
+
+it("lets a model see a failed attempt before speaking about it without failing the next round", async () => {
+  let round = 1;
+  const { tools, world, log } = cafe(undefined, () => round);
+  const actions = tools("dev");
+  const run = async (verb: string, params: object) => {
+    const tool = actions.find(t => t.name === verb);
+    if (!tool) throw Error("No " + verb);
+    return (await tool.execute("call", params)).content.map(c => c.text ?? "").join("");
+  };
+  const message = { text: "I have it." };
+  const [, result] = await Promise.all([run("take", { item: "umbrella" }), run("say", message)]);
+  expect(result).toBe(REVIEW_SPEECH);
+  expect(log).toEqual([]);
+  expect(world.record.some(e => e.kind === "say" || JSON.stringify(e).includes(message.text))).toBe(false);
+  expect(world.record.filter(e => e.kind === "reconsider")).toMatchObject([{ agent: "dev", round: 1 }]);
+  expect(isTerminalRound([
+    { role: "assistant", content: "", tool_calls: [
+      { id: "first", type: "function", function: { name: "use", arguments: "{}" } },
+      { id: "second", type: "function", function: { name: "say", arguments: "{}" } },
+    ] },
+    { role: "tool", tool_call_id: "first", content: "You start to eat at the table." },
+    { role: "tool", tool_call_id: "second", content: result },
+  ])).toBe(false);
+  round++;
+  expect(await run("say", { text: "Can't find it!" })).toContain("Said aloud.");
+  expect(world.record.filter(e => e.kind === "say")).toMatchObject([{ text: "Can't find it!" }]);
+  // Speech before a refusal is an observation, not evidence of knowing its outcome.
+  round++;
+  await run("say", { text: "Let me check." });
+  await run("hand", { item: "umbrella", to: "@gus" });
+  expect(world.record.filter(e => e.kind === "say")).toHaveLength(2);
+});
+
+it("allows speech after a successful action from one response", async () => {
+  const set = cafe(undefined, () => 4).tools("dev");
+  const hand = set.find(t => t.name === "hand"), say = set.find(t => t.name === "say");
+  if (!hand || !say) throw Error("Missing tool");
+  await hand.execute("1", { item: "cash 2", to: "@max" });
+  const result = await say.execute("2", { text: "Here." });
+  expect(result.content[0]?.text).toMatch(/^Said aloud/);
+});
+
+it("separates unknown sources, a missing phone and a reachable empty source", async () => {
+  const { world, call, woken } = cafe();
+  const start = world.record.length;
+  const before = woken.length;
+  expect(await call("dev", "read", { from: "kitchen" })).toContain("here");
+  expect(await call("max", "read", { from: "phone" })).toContain("no phone");
+  expect(await call("dev", "read", { from: "phone" })).toBe("Nothing in phone.");
+  expect(await call("dev", "read", { from: "Internet" })).toBe("Nothing in internet.");
+  const checks = world.record.slice(start).filter(r => r.kind === "verb");
+  expect(checks.map(r => [r.ok, r.readStatus])).toEqual([
+    [false, "unavailable"], [false, "unavailable"], [true, "empty"], [true, "empty"]]);
+  expect(turnOutcome(checks.slice(0, 1), "")).toBe("refused");
+  expect(turnOutcome(checks.slice(2), "")).toBe("empty-read");
+  expect(woken).toHaveLength(before);
+  await call("dev", "wait");
+  expect(turnOutcome(world.record.slice(start).filter(r => r.agent === "dev"), "")).toBe("wait");
+  await call("dev", "take", { item: "nothing" });
+  expect(turnOutcome([...checks.slice(2), ...world.record.slice(-1)], "")).toBe("refused");
+});
+
+it("keeps a fresh offer reachable through follow-up rounds, then releases it on acceptance or a new decision", async () => {
+  const { call, world } = cafe();
+  for (const id of ["max", "dev"]) await call(id, "go", { to: "counter" });
+  world.log("wake", { agent: "dev" });
+  expect(await call("dev", "hand", { item: "phone", to: "@max" })).toContain("hold out");
+  expect(world.targets("dev").unavailable).toEqual(["go", "leave"]);
+  expect(await call("dev", "hand", { item: "phone", to: "table" })).toContain("holding out");
+  expect(await call("dev", "go", { to: "terrace" })).toContain("holding out");
+  expect(await call("dev", "leave")).toContain("holding out");
+  expect(await call("dev", "say", { text: "Here." })).toContain("Said aloud");
+  expect(await call("max", "take", { item: "phone" })).toContain("You take");
+  expect(world.targets("dev").unavailable).toBeUndefined();
+  expect(await call("dev", "hand", { item: "cash 4", to: "@max" })).toContain("hold out");
+  expect(await call("dev", "hand", { item: "cash 9", to: "here" })).toContain("holding out");
+  expect(await call("dev", "hand", { item: "cash 8", to: "here" })).toContain("You leave");
+  expect(world.offers).toHaveLength(1);
+  world.log("decided", { agent: "dev" });
+  world.log("wake", { agent: "dev" });
+  expect(world.targets("dev").unavailable).toBeUndefined();
+  expect(await call("dev", "hand", { item: "cash 4", to: "table" })).toContain("You leave");
+  expect(world.offers).toHaveLength(0);
 });

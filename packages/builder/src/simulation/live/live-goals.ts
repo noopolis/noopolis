@@ -2,7 +2,7 @@
 // planner instrument when a society runs real transit lines, so residents dynamically choose between
 // walking, cycling and riding/transferring across the real network instead of following fixed scripts.
 import {
-  DEFAULT_STREET_LEAD_MINUTES, DEFAULT_STREET_TICK, personModePreferences, physicalTravelTicks,
+  DEFAULT_STREET_LEAD_MINUTES, DEFAULT_STREET_TICK, ownChoice, personModePreferences, physicalTravelTicks,
   tickMinutes, tripPlace, tripSites, worldUnitsPerMeter,
   type Person, type SimActor, type SimPolicy, type Society, type Trip,
 } from "@noopolis/model";
@@ -89,14 +89,15 @@ export function prepareGoalWorld(
   return { startMinute, ticks: Math.max(30, Math.ceil(1440 / step)) };
 }
 
-export function bindAllPlaceWalkNodes(world: LiveWorld, session: SessionSettings, streets: LiveStreets | undefined): void {
+export function bindAllPlaceWalkNodes(world: LiveWorld, session: SessionSettings, streets: LiveStreets | undefined, legacy = false): void {
   const nav = world.navigation;
   const nodes = nav && Array.isArray(nav.nodes) ? (nav.nodes as number[][]) : undefined;
   const links = nav?.links;
   if (!nodes?.length || !links?.length || !streets) return;
-  const component = walkReach(nodes, links, ferryPiers(world.services));
+  const component = walkReach(nodes, links, ferryPiers(world.services), { indoors: legacy });
   if (!component.length) return;
   const used = new Set<number>();
+  const entrances = new Map<string, number>();
   for (const place of Object.values(world.places ?? {})) {
     if (typeof place.at === "number") used.add(place.at);
   }
@@ -108,6 +109,15 @@ export function bindAllPlaceWalkNodes(world: LiveWorld, session: SessionSettings
     const target = located.door ?? located.at ?? building?.entrance ?? building?.stay ?? building?.anchor;
     if (!Array.isArray(target) || target.length < 3) continue;
     const [tx = 0, ty = 0, tz = 0] = target;
+    // Flats at the same entrance share one sidewalk exit. A stop may have snapped to
+    // a node beside that door from another street, so proximity alone is insufficient.
+    // A save from before inputs were kept gave each flat its own exit.
+    const door = !legacy && located.siteId && Array.isArray(located.door) ? JSON.stringify([located.siteId, tx, ty, tz]) : undefined;
+    const shared = door === undefined ? undefined : entrances.get(door);
+    if (shared !== undefined) {
+      place.at = shared;
+      continue;
+    }
     let bestNode: number | undefined, bestDist = Infinity;
     for (const nodeIdx of component) {
       if (used.has(nodeIdx)) continue;
@@ -120,6 +130,7 @@ export function bindAllPlaceWalkNodes(world: LiveWorld, session: SessionSettings
     if (bestNode !== undefined) {
       place.at = bestNode;
       used.add(bestNode);
+      if (door !== undefined) entrances.set(door, bestNode);
     }
   }
 }
@@ -162,6 +173,7 @@ export function installResidentGoals(
   /** Each person's trips before the rulebook reshaped their day. A resident's opening wake is read from these, so a
    *  rule that changes a day later on (a What if arm's rule from its moment) leaves the opening the same. */
   unruled?: ReadonlyMap<string, readonly Trip[] | undefined>,
+  legacy = false,
 ): boolean {
   if (!project.people.length) return false;
   const streets = getStreets();
@@ -169,7 +181,7 @@ export function installResidentGoals(
   const speedScale = worldUnitsPerMeter(streetScale);
   const stepSeconds = tickMinutes(world.clock) * 60;
 
-  bindAllPlaceWalkNodes(world, session, streets);
+  bindAllPlaceWalkNodes(world, session, streets, legacy || !ownChoice(project));
   if (world.navigation?.links?.length) {
     world.navigation.foot_spacing ??= DEFAULT_FOOT_DIAMETER * streetScale;
     world.navigation.foot_detail ??= "adaptive";

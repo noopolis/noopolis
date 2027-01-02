@@ -172,10 +172,10 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
     const speakers: Speaking[] = [];
     const where = (id: string): { inView: boolean; px: number; x: number; y: number; face: Occupied } | null => {
       const pose = agentPose?.(id);
-      if (!pose?.at || pose.offstage || pose.posture === "sleeping") return null;
+      if (!pose?.at || pose.offstage || (pose.posture === "sleeping" && !pose.awake)) return null;
       const scale = pose.scale ?? 1, [px = 0, py = 0, pz = 0] = pose.at;
-      const top = camera.project([px, py + HEAD_TOP * scale, pz]);
-      const chin = camera.project([px, py + FACE_BOTTOM * scale, pz]);
+      const top = camera.project([px, py + (pose.awake ? .65 : HEAD_TOP) * scale, pz]);
+      const chin = camera.project([px, py + (pose.awake ? .2 : FACE_BOTTOM) * scale, pz]);
       const robotPx = 1.2 * scale * camera.scale;
       const inView = !pose.inside || Boolean(inside && pose.inside.id === inside.id && pose.inside.floor === inside.index);
       const half = Math.max(5, robotPx * 0.3);

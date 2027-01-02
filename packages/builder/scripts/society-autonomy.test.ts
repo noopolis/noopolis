@@ -1,0 +1,377 @@
+import { describe, expect, it } from "vitest";
+import { wakeParts } from "@noopolis/model";
+import { createSleepBridge } from "./society-sleep-bridge.ts";
+import { logWake } from "./society-turn-evidence.ts";
+import { useThing } from "./society-use.ts";
+import { physicalContext, recentExperience } from "./society-continuity.ts";
+import { mind, setup } from "./society-autonomy-fixture.ts";
+
+describe("decoupled autonomous perception and wake rhythm", () => {
+  it("recognizes real first names with accents, avoids interrupting directed remarks, staggers ambient bystanders, and ignores ambient noise while reading", () => {
+    const { where, world, autonomy, wakes } = setup();
+    world.speak("lucia", "Diego, pass the butter?", "normal");
+    expect(wakes).toEqual(["diego:called?"]);
+    const first = autonomy.selectWakes(2, new Set()).map((a) => a.id);
+    expect(first).toContain("diego");
+    expect(first).not.toContain("alma");
+
+    // Open ambient speech wakes at most one bystander per room per beat (serialized room floor, variable 1-3 beat lag).
+    wakes.length = 0;
+    world.speak("lucia", "Toast is almost done.", "normal");
+    const seen = new Set<string>();
+    for (let beat = 2; beat <= 6; beat += 1) {
+      const flatWakes = autonomy.selectWakes(beat, new Set()).map((a) => a.id).filter((id) => id === "diego" || id === "alma");
+      expect(flatWakes.length).toBeLessThanOrEqual(1);
+      for (const id of flatWakes) seen.add(id);
+    }
+    expect(seen).toEqual(new Set(["diego", "alma"]));
+
+    where["diego"] = { place: "flat", moving: false, activity: "read" };
+    where["alma"] = { place: "flat", moving: false, activity: "read" };
+    autonomy.noteOutcome("diego", 6, false, false);
+    autonomy.noteOutcome("alma", 6, false, false);
+    world.speak("lucia", "Hmm, forgot my glasses.", "normal");
+    for (let beat = 7; beat <= 10; beat += 1) {
+      expect(autonomy.selectWakes(beat, new Set()).filter((a) => a.id === "diego" || a.id === "alma")).toEqual([]);
+    }
+  });
+
+  it("delivers clear room speech and arrivals directly into the wake and honors voluntary wait silences", async () => {
+    const { where, agents, world, autonomy, wakes } = setup();
+    const prev = new Map([...world.state].map(([id, st]) => [id, st.place]));
+    where["lucia"] = { place: "shop", moving: false };
+    world.settle(prev);
+    expect(wakes).toContain("nico:neighbor arrived");
+
+    world.speak("lucia", "Got any flour left?", "normal");
+    expect(autonomy.selectWakes(5, new Set()).some((a) => a.id === "nico")).toBe(true);
+    const parts = wakeParts(world.wakeInput("nico", { reach: [], posts: [], messages: 0 }));
+    await autonomy.enrichWake(agents[3]!, parts, "", "");
+    expect(parts.news.some((line) => line.includes("Got any flour left?"))).toBe(true);
+    expect(parts.news.some((line) => line.includes("Use read"))).toBe(false);
+
+    // Voluntary wait keeps an agent peacefully silent across subsequent quiet beats, but symptoms wake immediately.
+    autonomy.noteOutcome("nico", 5, false, false);
+    expect(autonomy.selectWakes(6, new Set()).some((a) => a.id === "nico")).toBe(false);
+    expect(autonomy.selectWakes(7, new Set()).some((a) => a.id === "nico")).toBe(false);
+    autonomy.wake("nico", "early symptoms", 7);
+    expect(autonomy.selectWakes(8, new Set()).some((a) => a.id === "nico")).toBe(true);
+  });
+
+  it("wakes parents immediately when a child calls Mom/Mamá or Dad/Papá at home", () => {
+    const { where, world, wakes } = setup();
+    where["lucia"] = { place: "flat", moving: false, activity: "read" };
+    where["alma"] = { place: "flat", moving: false, activity: "read" };
+    world.speak("alma", "Where is the string, Mamá?", "normal");
+    expect(wakes).toContain("lucia:called?");
+  });
+
+  it("emits compact anchor wakes on room entry and tiny delta wakes on subsequent same-room turns", async () => {
+    const { agents, where, world, autonomy } = setup();
+    const parts1 = wakeParts(world.wakeInput("diego", { reach: [], posts: [], messages: 0 }));
+    await autonomy.enrichWake(agents[1]!, parts1, "", "");
+    const anchor = autonomy.formatDeltaWake(agents[1]!, parts1, "", true);
+    expect(anchor).toContain("Vega Flat");
+    expect(anchor).toContain("Exits:");
+
+    world.speak("lucia", "Pass the salt.", "normal");
+    const parts2 = wakeParts(world.wakeInput("diego", { reach: [], posts: [], messages: 0 }));
+    await autonomy.enrichWake(agents[1]!, parts2, "", "");
+    const delta = autonomy.formatDeltaWake(agents[1]!, parts2, "", true);
+    expect(delta).toContain("Pass the salt.");
+    expect(delta).not.toContain("Exits:");
+    expect(delta.length).toBeLessThan(anchor.length / 2);
+    autonomy.recordTurn("diego", 9, [{ kind: "verb", verb: "go", ok: false, tick: 9, time: "07:00", minute: 420 }]);
+    expect(autonomy.formatDeltaWake(agents[1]!, parts2, "", true)).toContain("Exits:");
+    expect(autonomy.formatDeltaWake(agents[1]!, parts2, "", true)).not.toContain("Exits:");
+
+    where["diego"] = { place: "shop", moving: false };
+    const parts3 = wakeParts(world.wakeInput("diego", { reach: [], posts: [], messages: 0 }));
+    await autonomy.enrichWake(agents[1]!, parts3, "", "");
+    const moved = autonomy.formatDeltaWake(agents[1]!, parts3, "", true);
+    expect(moved).toContain("Exits:");
+  });
+
+  it("wakes roommates on whispered (partial) speech and suppresses low-priority wakes while walking between places", () => {
+    const { where, world, autonomy, wakes } = setup();
+    world.speak("diego", "Madrid put you on hold? Since when?", "whisper");
+    expect(wakes.some((w) => w.startsWith("lucia:heard"))).toBe(true);
+
+    // While walking mid-street, organic/low-priority wakes pause until arrival, while urgent phone texts still wake.
+    where["lucia"] = { moving: true, to: "shop" };
+    autonomy.wake("lucia", "arrived", 10);
+    expect(autonomy.selectWakes(20, new Set()).some((a) => a.id === "lucia")).toBe(false);
+    autonomy.wake("lucia", "a message", 20);
+    expect(autonomy.selectWakes(30, new Set()).some((a) => a.id === "lucia")).toBe(true);
+  });
+
+  it("blocks normal-voice chat across closed home rooms (kitchen/bathroom/bedroom) unless shouting", () => {
+    const { where, world, wakes } = setup();
+    where["diego"] = { place: "flat", moving: false, activity: "stove" };
+    where["alma"] = { place: "flat", moving: false, activity: "bath" };
+    where["lucia"] = { place: "flat", moving: false, activity: "read" };
+    wakes.length = 0;
+    world.speak("diego", "Coffee is almost ready, Alma.", "normal");
+    // Closed bedroom & bathroom doors muffle normal kitchen speech to gist only, so neither Alma nor Lucía wakes to chat.
+    expect(wakes).toEqual([]);
+    // Calling out loudly across the flat (`shout`) carries clearly and wakes them.
+    world.speak("diego", "Alma, breakfast!", "shout");
+    expect(wakes.some((w) => w.startsWith("alma:called"))).toBe(true);
+  });
+
+  it("keeps independent decisions and ordinary attention on simulated time at any playback speed", () => {
+    const run = (rate: (t: number) => number | undefined, cue = false) => {
+      const { clock, autonomy, view } = setup();
+      const times: number[] = [], busy = new Set(["lucia", "diego", "alma"]);
+      for (let t = 0; t <= 950; t++) {
+        view.simTimeSec = 480 * 60 + t;
+        view.simRate = rate(t);
+        clock.minute = 480 + Math.floor(t / 60);
+        if (!t && cue) autonomy.wake("nico", "heard", t);
+        if (autonomy.selectWakes(t, busy).some(a => a.id === "nico")) {
+          times.push(t);
+          autonomy.noteOutcome("nico", t, false, true);
+        }
+      }
+      return times;
+    };
+    const headless = run(() => undefined);
+    expect(headless.length).toBeGreaterThanOrEqual(3);
+    const withCue = run(() => 1, true);
+    expect(withCue[0]).toBeLessThan(20);
+    for (const rate of [1, 30, 60]) {
+      expect(run(() => rate)).toEqual(headless);
+      expect(run(() => rate, true)).toEqual(withCue);
+    }
+    expect(run(t => t < 2 || t > 480 ? 60 : 1, true)).toEqual(withCue);
+  });
+
+  it("keeps a direct greeting on the original clock across a speed change", () => {
+    const { view, autonomy, world } = setup();
+    view.simRate = 60;
+    view.simTimeSec = 480 * 60;
+    world.speak("diego", "Morning, Lucía.", "normal");
+    view.simRate = 1;
+    view.simTimeSec += 2;
+    expect(autonomy.selectWakes(1, new Set())).toEqual([]);
+    view.simTimeSec += 7;
+    expect(autonomy.selectWakes(2, new Set()).map(a => a.id)).toContain("lucia");
+  });
+
+  it("sees a sleeper only in the bedroom and keeps acoustics and reach room-specific", () => {
+    const { where, world } = setup();
+    where["diego"] = { place: "flat", moving: false, activity: "kitchen" };
+    where["lucia"] = { place: "flat", moving: false, sleeping: true };
+    where["alma"] = { place: "flat", moving: false, activity: "living" };
+    const input = world.wakeInput("diego", { reach: [], posts: [], messages: 0 });
+    expect(input.people).toEqual([]);
+    expect(world.nextTo("diego", "alma")).toBe(false);
+    expect(input.spots).toEqual(["living room", "bedroom", "bathroom"]);
+    world.of("diego").spot = "bedroom";
+    expect(world.wakeInput("diego", { reach: [], posts: [], messages: 0 }).people.map(p => p.at)).toEqual(["bedroom, asleep"]);
+  });
+});
+
+it("holds a bathroom task until its simulated deadline despite early completion signals", () => {
+  const { autonomy, view, world } = setup();
+  view.simTimeSec = 100;
+  world.of("lucia").spot = "bathroom";
+  useThing(world, "lucia", "sink", "wash hands", () => {}, {
+    onHomeAction({ agent: id, place, room, prop, action, durationSec: duration }) {
+      expect([id, place, room, prop, action, duration]).toEqual(["lucia", "flat", "bathroom", "sink", "wash hands", 30]);
+      autonomy.startTask(id, action, duration);
+    },
+  });
+  autonomy.wake("lucia", "finished task");
+  view.simTimeSec = 129;
+  expect(autonomy.selectWakes(1, new Set())).toEqual([]);
+  view.simTimeSec = 130;
+  expect(autonomy.selectWakes(2, new Set()).map(a => a.id)).toEqual(["lucia"]);
+});
+
+it.each(["called", "called?", "heard?", "bumped into Joe", "a message", "woke up", "Joe just woke up", "emergency", "107", "health", "arrived"])(
+  "%s can get attention without losing the physical completion", (reason) => {
+    const { autonomy, view } = setup();
+    view.simTimeSec = 0;
+    view.simRate = 60;
+    const readingAgent = (beat: number) => autonomy.selectWakes(beat, new Set()).filter(a => a.id === "nico");
+    autonomy.startTask("nico", "read", 180);
+    autonomy.wake("nico", reason);
+    view.simTimeSec = reason.includes("woke up") ? 6 : 30;
+    expect(readingAgent(1)).toHaveLength(1);
+    expect(autonomy.tasks.current("nico")?.action).toBe("read");
+    view.simTimeSec = 180;
+    expect(readingAgent(2)).toHaveLength(1);
+    expect(autonomy.tasks.current("nico")).toBeUndefined();
+    expect(readingAgent(3)).toEqual([]);
+  },
+);
+
+it("syncs the initial bedroom and alerts only awake housemates on waking", () => {
+  const { view, world, agents, where } = setup();
+  where["lucia"]!.activity = "bath";
+  where["alma"]!.sleeping = true;
+  const spots: string[] = [], wakes: string[] = [], seated: string[] = [];
+  const sleep = createSleepBridge({
+    mind, agents, seed: "test", view, world: () => world, track: p => p, askDream: () => null,
+    onFailed: error => { throw error; }, onSleep: () => {},
+    onSpot: (id, place, room, onBed) => { spots.push([id, place, room].join("/")); if (onBed) seated.push(id); },
+    onWake: (id, why) => { wakes.push(id + "/" + why); },
+  });
+  sleep.step();
+  sleep.step();
+  expect(world.record.filter(e => e.kind === "sleep")).toMatchObject([{ agent: "alma", reason: "asleep at start", room: "bedroom" }]);
+  expect(world.record.filter(e => e.kind === "spot")).toHaveLength(3);
+  expect(spots).toContain("lucia/flat/bedroom");
+  sleep.goToSleep("diego", true);
+  expect(seated).toHaveLength(0);
+  sleep.arouse("diego", "alarm", 1);
+  expect(seated).toEqual(["diego"]);
+  expect(world.propContext("diego").onBed).toBe(true);
+  expect(wakes.filter(w => w.includes("just woke up"))).toEqual(["lucia/Diego Ruiz just woke up"]);
+});
+
+it("a silent wake in the bedroom can catch a roommate's attention but cannot signal through the bathroom door", () => {
+  const { view, world, agents } = setup();
+  const wakes: string[] = [];
+  const sleep = createSleepBridge({
+    mind, agents, seed: "test", view, world: () => world, track: p => p, askDream: () => null,
+    onFailed: error => { throw error; }, onSleep: () => {},
+    onWake: (id, why) => { if (why.includes("just woke up")) wakes.push(id); },
+  });
+  sleep.step();
+  world.of("lucia").spot = "bathroom";
+  world.of("alma").spot = "bedroom";
+  sleep.goToSleep("diego", true);
+  sleep.arouse("diego", "natural", 1);
+  expect(world.inSight("lucia", "diego")).toBe(false);
+  expect(world.inSight("alma", "diego")).toBe(true);
+  expect(wakes).toEqual(["alma"]);
+});
+
+it("wakes a waiting resident for meals without a day trip and caps quiet waits", () => {
+  const { autonomy, agents, view, world } = setup();
+  view.simTimeSec = 0;
+  agents[3]!.meals = [{ kind: "breakfast", start: 480, end: 490 }];
+  autonomy.noteOutcome("nico", 0, false, false, "breakfast");
+  autonomy.selectWakes(0, new Set());
+  view.simTimeSec = 16;
+  expect(autonomy.selectWakes(1, new Set())).toContain(agents[3]);
+  expect(world.of("nico").notes).toContain("It is breakfast time at home.");
+  autonomy.noteOutcome("nico", 1, false, false, "someone");
+  view.simTimeSec += 360;
+  expect(autonomy.selectWakes(2, new Set())).toContain(agents[3]);
+});
+
+it("delivers normal speech verbatim within one room even across different furniture", () => {
+  const { world } = setup();
+  world.of("lucia").spot = "sewing table";
+  world.of("diego").spot = "sofa";
+  for (let i = 0; i < 20; i++) {
+    const text = "I'll get the kettle going.";
+    expect(world.speak("lucia", text, "normal").heardDetails).toContainEqual(expect.objectContaining({ agent: "diego", band: "clear", text }));
+  }
+});
+
+it("a physical interruption cancels just that task even if the agent is busy", () => {
+  const { autonomy, view, world } = setup();
+  view.simTimeSec = 100;
+  view.simRate = 60;
+  autonomy.startTask("lucia", "make mate", 75);
+  world.of("lucia").spot = "bathroom";
+  view.simTimeSec = 120;
+  autonomy.advanceTasks();
+  view.simTimeSec = 175;
+  expect(autonomy.selectWakes(2, new Set())).toEqual([]);
+  expect(world.record.filter(e => e.kind === "task_end")).toMatchObject([{ agent: "lucia", status: "interrupted", reason: "left the room" }]);
+});
+
+it("preserves an addressed question before a burst of unrelated speech while reading", async () => {
+  const { autonomy, view, world, agents, where } = setup();
+  view.simTimeSec = 0;
+  for (const id of ["lucia", "diego", "alma"]) where[id] = { place: "flat", moving: false, activity: "read" };
+  autonomy.startTask("lucia", "read", 170);
+  world.speak("alma", "Mom, can you see this?", "normal", "lucia");
+  expect(world.of("diego").heard).toHaveLength(0);
+  for (let i = 0; i < 6; i++) world.speak("diego", "Comment " + i, "normal");
+  view.simTimeSec = 8;
+  expect(autonomy.selectWakes(1, new Set()).map(a => a.id)).toContain("lucia");
+  expect(world.of("diego").heard.at(-1)?.called).toBe(false);
+  const parts = wakeParts(world.wakeInput("lucia", { reach: [], posts: [], messages: 0 }));
+  const lucia = agents[0];
+  if (!lucia) throw Error("Missing Lucía");
+  const delivered = await autonomy.enrichWake(lucia, parts, "", "");
+  expect(delivered.map(s => s.text)).toContain("Mom, can you see this?");
+  expect(parts.news.join(" ")).toContain("Underway: read");
+  expect(autonomy.tasks.current("lucia")?.action).toBe("read");
+});
+
+it("retains a person's own decisions across a room change without sharing someone else's private history", () => {
+  const { world, view, where } = setup();
+  world.speak("diego", "I'll stay in with her.", "normal", "lucia");
+  world.log("leave-item", { agent: "lucia", place: "flat", item: "milk", spot: "doorway" });
+  world.log("deliberation", { agent: "diego", thought: "private worry" });
+  world.log("phone", { agent: "lucia", to: "nico", text: "quiet favor" });
+  where["diego"] = { moving: true, to: "shop" };
+  const own = recentExperience(world, "diego", view.minute + 18);
+  expect(own).toContain("I'll stay in with her.");
+  expect(own).not.toMatch(/private worry|quiet favor|milk/);
+  expect(recentExperience(world, "lucia", view.minute + 18)).toContain("left milk");
+  expect(recentExperience(world, "diego", view.minute + 61)).toBe("");
+  expect(physicalContext(world, "diego", view)).toContain("Already walking");
+});
+
+it("shows an occupied kettle to the same room, wakes someone waiting for it and restores the action on release", () => {
+  const { world, view, autonomy } = setup();
+  view.simTimeSec = 0;
+  world.of("alma").spot = "bedroom";
+  autonomy.startTask("diego", "make coffee", 75, 0, { place: "flat", room: "kitchen", prop: "kettle", taskId: "one" });
+  expect(world.workInSight("lucia").notes[0]).toContain("Diego Ruiz is using the kettle");
+  expect(world.workInSight("alma").notes).toEqual([]);
+  expect(world.workInSight("nico").notes).toEqual([]);
+  expect(world.targets("lucia").fields["use.thing"]).not.toContain("kettle");
+  expect(world.wakeInput("lucia", { reach: [], posts: [], messages: 0 }).things.join(" ")).not.toContain("kettle:");
+  autonomy.noteOutcome("lucia", 0, false, false, "kettle");
+  view.simTimeSec = 75;
+  expect(autonomy.selectWakes(1, new Set()).map(p => p.id)).toEqual(["diego"]);
+  expect(world.targets("lucia").fields["use.thing"]).toContain("kettle");
+  expect(world.of("lucia").notes).toContain("Diego Ruiz stopped using the kettle.");
+  expect(world.of("alma").notes).not.toContain("Diego Ruiz stopped using the kettle.");
+  view.simTimeSec = 95;
+  expect(autonomy.selectWakes(2, new Set(["diego"])).some(p => p.id === "lucia")).toBe(false);
+  expect(autonomy.selectWakes(3, new Set()).some(p => p.id === "lucia")).toBe(true);
+});
+
+it("hears a conversational partner while boiling water without losing the task", () => {
+  const { world, view, autonomy } = setup();
+  view.simTimeSec = 20;
+  world.of("alma").spot = "bedroom";
+  autonomy.startTask("diego", "make coffee", 75);
+  world.speak("lucia", "Coffee's nearly gone. I'm going to Día later.", "normal");
+  view.simTimeSec = 30;
+  expect(autonomy.selectWakes(1, new Set()).map(p => p.id)).toContain("diego");
+  expect(autonomy.tasks.current("diego")?.action).toBe("make coffee");
+});
+
+it("can notice a third person joining a meal without interrupting a reader or ending the meal", () => {
+  const { view, autonomy } = setup();
+  view.simTimeSec = 20;
+  autonomy.startTask("diego", "eat", 180);
+  autonomy.startTask("lucia", "read", 180);
+  for (const id of ["diego", "lucia"]) autonomy.wake(id, "entered room");
+  view.simTimeSec = 36;
+  expect(autonomy.selectWakes(1, new Set()).map(a => a.id)).toEqual(["diego"]);
+  expect(autonomy.tasks.current("diego")?.action).toBe("eat");
+});
+
+it("only records a bystander's visual task cue if rendered for them", () => {
+  const { autonomy, world } = setup();
+  for (const id of ["alma", "lucia"]) world.of(id).spot = "kitchen";
+  autonomy.startTask("alma", "eat", 180, 0, { taskId: "breakfast", prop: "table", place: "flat", room: "kitchen" });
+  const cue = world.workInSight("lucia").notes.join(" ");
+  expect(cue).toContain("table to eat");
+  logWake(world, "lucia", 1, cue, []);
+  logWake(world, "lucia", 2, "Only a name", []);
+  logWake(world, "nico", 3, cue, []);
+  expect(world.record.filter(e => e.kind === "wake").map(e => e.visibleTasks)).toEqual([["breakfast"], [], []]);
+});

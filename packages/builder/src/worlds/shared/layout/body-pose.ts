@@ -150,3 +150,16 @@ export function skinMatrices(rest: RestSkeleton, solved: SolvedPose, out = new F
 /** Where a hand's wrist and a foot's ankle end up in a solved pose, for contact checks. */
 export const wristOf = (solved: SolvedPose, side: 0 | 1): Vec3 => solved.at[bone.hand[side]!]!;
 export const ankleOf = (solved: SolvedPose, side: 0 | 1): Vec3 => solved.at[bone.foot[side]!]!;
+
+// A point and a direction given in the chest's frame of a pose, in the body's: so a stretch goes up over the head and a
+// hand to the face finds the face however the body leans.
+export function chestFrame(rest: RestSkeleton, p: BodyPose): (offset: readonly number[]) => Vec3 {
+  const j = rest.joints, pelvis = euler(p.pelvis), turn = mul(pelvis, euler(p.chest));
+  const pivot = apply(pelvis, [j[bone.chest]![0] - j[bone.pelvis]![0], j[bone.chest]![1] - j[bone.pelvis]![1], j[bone.chest]![2] - j[bone.pelvis]![2]]);
+  const base: Vec3 = [j[bone.pelvis]![0] + p.root[0] + pivot[0], j[bone.pelvis]![1] + p.root[1] + pivot[1], j[bone.pelvis]![2] + p.root[2] + pivot[2]];
+  return (o) => { const v = apply(turn, o); return [base[0] + v[0], base[1] + v[1], base[2] + v[2]]; };
+}
+export const turned = (rest: RestSkeleton, p: BodyPose): ((d: readonly number[]) => Vec3) => {
+  const turn = mul(euler(p.pelvis), euler(p.chest));
+  return (d) => apply(turn, d);
+};

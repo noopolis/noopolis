@@ -60,8 +60,12 @@ test("The evening edition requires a trip to the press and time to print", async
   assert.ok(inTransit.every((s) => s.transit.some((trip) => trip.agent === "kit") && !s.occupancy.press?.includes("kit")));
   assert.ok(present(first.samples[arrived]).occupancy.press?.includes("kit"));
 
+  // The printer notifies its operator. The reader only sees the published edition.
   const signals = first.events.filter((e) => e.kind === "world.dm");
-  assert.deepEqual(signals.map((e) => [e.actor, e.target]), [["@world", "agent:kit"], ["@world", "agent:mara"]]);
+  const ready = "The evening edition is ready.";
+  assert.deepEqual(signals.map((e) => [e.actor, e.target, e.payload.content]), [
+    ["@world", "agent:kit", "Please print the evening edition."], ["@world", "agent:kit", ready],
+  ]);
   assert.equal(present(signals[0]).payload.tick, departed);
   const finished = present(signals[1]).payload.tick;
   // The arrival rule writes at the end of its tick. The two-minute hold begins on the next tick.
@@ -82,14 +86,14 @@ test("The evening edition requires a trip to the press and time to print", async
   assert.ok(stalled.events.some((e) => e.kind === "world.dm" && e.target === "agent:kit"), "The brief must still be sent");
   assert.ok(stalled.samples.every((s) => s.occupancy.desk?.includes("kit") && s.variables.printed === 0),
     "An operator who stays at the desk cannot print");
-  assert.ok(!stalled.events.some((e) => e.kind === "world.dm" && e.target === "agent:mara"));
+  /** @param {RunRecord} record */
+  const completion = (record) => record.events.find((e) => e.kind === "world.dm" && e.target === "agent:kit" && e.payload.content === ready);
+  assert.equal(completion(stalled), undefined);
 
   /** @type {unknown} */
   let delivery;
   if (process.argv.includes("--delivery")) {
     const { checkDelivery } = await import("./newsroom-delivery.mjs");
-    /** @param {RunRecord} record */
-    const completion = (record) => record.events.find((e) => e.kind === "world.dm" && e.target === "agent:mara");
     delivery = await checkDelivery(compiled, work, present(completion(first)), completion(stalled));
     t.diagnostic("Moltnet refused the reader's write, accepted the publisher and returned one public bulletin after a retry.");
   }

@@ -1,8 +1,7 @@
 // A square can contain tens of thousands of candidate spots. Keep one completed
 // grid per square and let the view spread its first placement across frames.
 import { liveNoise, type WorkSteps } from "../../../core/index.ts";
-import { pointInRing } from "./city-map-plane.ts";
-import type { CrowdPlaceArea } from "./street-crowd-index.ts";
+import { openSquarePoint, type CrowdPlaceArea } from "./street-crowd-index.ts";
 
 const TAU = Math.PI * 2;
 const SLOT_SPACING = 1.7;
@@ -38,7 +37,7 @@ export function* squareSlotSteps(area: CrowdPlaceArea, seed: string, scale: numb
       const jx = (liveNoise(seed, area.id, "slot-x", r, c) - 0.5) * 0.35, jz = (liveNoise(seed, area.id, "slot-z", r, c) - 0.5) * 0.35;
       const x = area.x + (nx + jx / cols) * 2 * w;
       const z = area.z + (nz + jz / rows) * 2 * d;
-      if (area.ring && !pointInRing([x, z], area.ring) || area.closed?.(x, z) || area.obstructed?.(x, z) || blocked?.(x, z)) continue;
+      if (!openSquarePoint(area, x, z, blocked)) continue;
       slots.push({ x, z, angle: liveNoise(seed, area.id, "slot-angle", r, c) * TAU });
     }
   }

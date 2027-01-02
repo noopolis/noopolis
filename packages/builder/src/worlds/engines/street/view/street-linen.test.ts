@@ -4,7 +4,7 @@ import { readDesign, validateSociety, writeDesign } from "@noopolis/model";
 import { projectFromTemplate, registryDocument, registryTemplate } from "../../../../simulation/catalog/index.ts";
 import { realHome, setRenderLook, type NormalizedLiveFrame } from "../../../core/index.ts";
 import { standInCanvas } from "../../../core/canvas-test-support.ts";
-import { eyeCamera, floorInWorld, linenFrame, streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
+import { clearMindHomeSpots, noteMindControlled, noteMindHomeAction, noteMindSimTime, eyeCamera, floorInWorld, linenFrame, streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
 import { loadStreetData, streetContext } from "../layout/street-paths-context.ts";
 import { streetLive } from "./street-live.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
@@ -12,6 +12,59 @@ import { coupleFlat } from "./street-home-range.ts";
 import { linenView } from "./street-linen-view.ts";
 import { sleepPartners, streetLinen } from "./street-linen.ts";
 import type { StreetCut } from "./street-playback-types.ts";
+
+async function watchedFlat() {
+  const project = validateSociety(registryDocument("society/scene-covid-couple"));
+  await loadStreetData(project);
+  const city = streetContext(project)()!.city, home = city.places.get("home-mara-julian");
+  assert.ok(home && home.floor !== undefined);
+  const schedule = streetLocator(city, project, streetNavigation(city, project).resolve);
+  const { beds, fixtures } = floorInWorld(home.building, home.floor);
+  const bed = beds[0];
+  assert.ok(bed);
+  const cut: StreetCut = { layers: [], inside: { index: home.floor, beds, fixtures } };
+  const camera = eyeCamera(bed.at, 0, .45, 54, 640, 480), observer = streetLinen(project, schedule);
+  setRenderLook("detailed");
+  return { home, cut, observer, look: (minute: number) =>
+    observer.open(cut, camera, { localMinute: minute, tickSeconds: 60, tick: minute - 420, renderTick: minute - 420 } as NormalizedLiveFrame) };
+}
+
+test("looking into a flat cannot pull a mind-controlled cook back to make a bed", async ({ onTestFinished }) => {
+  onTestFinished(() => { clearMindHomeSpots(); setRenderLook("current"); });
+  const { home, cut, observer, look } = await watchedFlat();
+  look(455);
+  assert.equal(observer.housePhase(home.id, 455, "mara"), "linen");
+  noteMindControlled(["mara", "julian"]);
+  noteMindHomeAction("mara", home.id, "kitchen", "kettle", "boil water");
+  look(455);
+  assert.equal(observer.housePhase(home.id, 455, "mara"), "kitchen");
+  assert.equal(observer.houseSpot(home.id, "mara", 455)?.room, "kitchen");
+  assert.notEqual(observer.housePhase(home.id, 455, "julian"), "linen");
+  assert.notEqual(cut.flat?.beds[0]?.stage, "making");
+  noteMindControlled(["mara"]);
+  look(455);
+  assert.equal(observer.housePhase(home.id, 455, "julian"), "linen");
+  assert.equal(observer.housePhase(home.id, 455, "mara"), "kitchen");
+});
+
+test("whoever decides alone eats for as long as their own act, not at the hours of the household", async ({ onTestFinished }) => {
+  onTestFinished(() => { clearMindHomeSpots(); setRenderLook("current"); });
+  const { home, cut, look } = await watchedFlat();
+  noteMindControlled(["mara", "julian"]);
+  noteMindSimTime(600 * 60);
+  noteMindHomeAction("mara", home.id, "kitchen", "table", "eat", 540, 60);
+  noteMindHomeAction("julian", home.id, "kitchen", "table", "sit down", 540);
+  look(600);
+  assert.deepEqual([...cut.flat!.meals!], [["mara", { elapsed: 60, duration: 600 }]]);
+  look(604);
+  assert.equal(cut.flat!.meals!.get("mara")?.elapsed, 300);
+  // At the breakfast of the household nobody eats who did not choose to.
+  look(497);
+  noteMindSimTime(497 * 60);
+  noteMindHomeAction("mara", home.id, "kitchen", "table", "sit down", 540);
+  look(497);
+  assert.equal(cut.flat!.meals!.size, 0);
+});
 
 test("the couple share one clock, keeper and basket across visits, observers and looks", async () => {
   const project = validateSociety(registryDocument("society/scene-covid-couple"));

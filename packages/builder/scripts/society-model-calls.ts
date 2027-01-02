@@ -4,11 +4,10 @@
 // tick its answer landed on, and any error. Nothing else keeps a call's reply, usage or timing; Daimon's raw training
 // captures keep only the request an LLM body's provider was sent. It never joins the world record: inner parts and
 // prompts reach only the observer, never the world or another agent.
-import type { RunModel } from "../src/workbench/shared/index.ts";
 import { chatRequest, currentWake, type ChatMessage, type PiContext } from "./chat-adapter.ts";
-import type { StreamFn } from "./society-payload.ts";
+import type { RunModel, StreamFn } from "./society-payload.ts";
 
-export type ModelPurpose = "body" | "narrator" | "talk" | "council";
+export type ModelPurpose = "words" | "body" | "narrator" | "talk" | "council" | "dream" | "deliberation";
 /** Why a call was made: an agent's own turn, its narrator, its line in a room, or one inner part of its council. */
 export interface ModelCallWho { purpose: ModelPurpose; agent: string; part?: string | undefined }
 
@@ -22,8 +21,9 @@ export interface ModelCallFields {
   provider: string;
   model: string;
   asked: number;
+  round?: number;
   ms: number;
-  tokens?: { input: number; output: number; total: number };
+  tokens?: { input: number; output: number; total: number; cacheRead?: number; cacheWrite?: number };
   stop: string;
   error?: string;
   system: string;
@@ -36,7 +36,7 @@ export interface ModelCallFields {
   calls: { name: string; arguments: unknown }[];
 }
 
-interface Usage { input?: number; output?: number; totalTokens?: number }
+interface Usage { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; totalTokens?: number }
 interface Finished { content?: unknown; provider?: string; model?: string; usage?: Usage; stopReason?: string; errorMessage?: string }
 interface Part { type?: string; text?: string; name?: string; arguments?: unknown }
 
@@ -48,11 +48,11 @@ export function modelCallFields(who: ModelCallWho, run: RunModel, context: PiCon
   const finished = isFinished(done) ? done : { stopReason: "error", errorMessage: String(done) };
   const all = chatRequest(context).messages, wake = currentWake(all).filter((message) => message.role !== "system");
   const parts = partsOf(finished.content), usage = finished.usage;
-  const input = usage?.input ?? 0, output = usage?.output ?? 0;
+  const input = usage?.input ?? 0, output = usage?.output ?? 0, cacheRead = usage?.cacheRead ?? 0, cacheWrite = usage?.cacheWrite ?? 0;
   return {
     call, agent: who.agent, purpose: who.purpose, ...(who.part && { part: who.part }), source: run.source,
     provider: finished.provider || run.provider, model: finished.model || run.model, asked, ms: Math.round(ms),
-    ...(input + output > 0 && { tokens: { input, output, total: usage?.totalTokens || input + output } }),
+    ...(input + output > 0 && { tokens: { input, output, total: usage?.totalTokens || input + output, ...(cacheRead > 0 && { cacheRead }), ...(cacheWrite > 0 && { cacheWrite }) } }),
     stop: finished.stopReason ?? "stop", ...(finished.errorMessage && { error: finished.errorMessage }),
     system: context.systemPrompt ?? "", messages: wake, earlier: Math.max(0, all.length - wake.length - (context.systemPrompt ? 1 : 0)),
     tools: (context.tools ?? []).map((tool) => tool.name),
@@ -64,10 +64,14 @@ export function modelCallFields(who: ModelCallWho, run: RunModel, context: PiCon
 /** Wraps a run's stream functions so each call lands in the observer record once it finishes, or fails. */
 export function modelCalls(log: (kind: string, fields: Record<string, unknown>) => void, tick: () => number, now: () => number = () => performance.now()) {
   let count = 0;
-  return (stream: StreamFn, who: ModelCallWho, run: RunModel): StreamFn => (model, context, options) => {
+  return (stream: StreamFn, who: ModelCallWho, run: RunModel, bodyRound?: () => number): StreamFn => (model, context, options) => {
     count += 1;
     const call = "model-" + count, asked = tick(), started = now();
-    const record = (done: unknown): void => { log("model", { ...modelCallFields(who, run, context as PiContext, done, call, asked, now() - started) }); };
+    const round = who.purpose === "body" ? bodyRound?.() : undefined;
+    const record = (done: unknown): void => {
+      if (done && typeof done === "object" && (done as { skipped?: boolean }).skipped) return;
+      log("model", { ...modelCallFields(who, run, context as PiContext, done, call, asked, now() - started), ...(round !== undefined && { round }) });
+    };
     let out;
     try { out = stream(model, context, options); } catch (error) { record({ stopReason: "error", errorMessage: error instanceof Error ? error.message : String(error) }); throw error; }
     void out.result?.().then(record, (error: unknown) => record({ stopReason: "error", errorMessage: error instanceof Error ? error.message : String(error) }));

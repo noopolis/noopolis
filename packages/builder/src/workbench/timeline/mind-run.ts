@@ -12,7 +12,7 @@ export type { MindLine, MindRun } from "./mind-run-state.ts";
 // minds already awake go on instead of waking for the first time again.
 const awake = new Map<string, { key: string; stop?: ReturnType<typeof setTimeout> }>();
 
-/** Wakes the society's minds while `playing`. The city clock never waits for them. */
+/** Wakes the society's minds while `playing`. The city clock never waits for a model. */
 export function useProfileMinds(project: Society, playing: boolean, restored: boolean, tick?: number): MindRun {
   const minded = project.people.filter(runsInWorld(project));
   const key = mindRunKey(project, minded, useConfiguredModels()[0]?.ref ?? "");
@@ -45,7 +45,8 @@ export function useProfileMinds(project: Society, playing: boolean, restored: bo
     }
     if (current?.stop !== undefined) { clearTimeout(current.stop); delete current.stop; }
     if ((playing || restored) && current?.key !== key) {
-      const { started: count, missing, quiet } = startProfileRun(projectRef.current, !playing);
+      // The first wake of a saved run goes on with the day its people lived; a later change wakes them anew.
+      const { started: count, missing, quiet } = startProfileRun(projectRef.current, !playing, restored && !current ? tickRef.current : undefined);
       awake.set(id, { key });
       const warning = wakeWarning(missing, quiet);
       setRun((old) => ({ ...old, phase: count ? "running" : "idle", note: count ? "started" : "", warning }));

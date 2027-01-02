@@ -2,7 +2,7 @@
 // which talks nonsense in a scene. It never blocks: the clock plays on while it asks. It offers each bigger chat
 // model set up here (an endpoint such as Ollama among them), connecting an endpoint, or keeping the tiny one.
 import * as React from "react";
-import type { Society } from "@noopolis/model";
+import { ownChoice, type Society } from "@noopolis/model";
 import { Action, Icon } from "@noopolis/ui/react";
 import { editProject, openProvidersAt, preferChatModel, readProviders, saveProviders, talkOn, tinyTalk, useConfiguredModels } from "../shared/index.ts";
 
@@ -12,7 +12,7 @@ export function TinyModelNotice({ project }: { project: Society }): React.JSX.El
   useConfiguredModels();
   const [, setShown] = React.useState(0);
   const done = (): void => { answered.add(project.id); setShown((n) => n + 1); };
-  const talk = answered.has(project.id) ? null : tinyTalk(project);
+  const talk = answered.has(project.id) || ownChoice(project) ? null : tinyTalk(project);
   if (!talk) return null;
   const tiny = talk.tiny.split("/").pop() ?? talk.tiny;
   const names = talk.people.slice(0, 2).map((person) => person.name).join(" and ") + (talk.people.length > 2 ? " and " + (talk.people.length - 2) + " more" : "");

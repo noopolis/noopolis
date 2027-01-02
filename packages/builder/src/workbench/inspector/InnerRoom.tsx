@@ -1,11 +1,13 @@
 // Inside one person's head: their inner parts sit in a ring, each its own character, and speak in turn as the
 // council happens (the one thinking now pulses, its line comes up in the middle), then the person follows one and says
 // a line aloud. The council shown follows the live run, or the moment the timeline replays; an earlier one can be
-// pinned from the list below. A face opens what that part said over time.
+// pinned from the list below. A mind that holds no council shows its latest private thought in the middle and its
+// stream of thoughts below. A face opens what that part said over time.
 import * as React from "react";
-import { innerParts, type MindPart, type Person, type Society } from "@noopolis/model";
+import { agentBody, innerParts, type MindPart, type Person, type Society } from "@noopolis/model";
 import { Empty, Icon } from "@noopolis/ui/react";
-import { Avatar, innerTalks, momentOf, onInnerTalk, onReplayTick, type InnerMoment, type InnerStep, type InnerTalk } from "../shared/index.ts";
+import { Avatar, innerTalks, momentOf, onInnerTalk, onReplayTick, type InnerMoment, type InnerStep, type InnerTalk, type CognitionEvent } from "../shared/index.ts";
+import { CognitionStream, quietMind, useMindCognition } from "./MindCognitionFeed.tsx";
 import { PartFace, roleOf } from "./mind-faces.tsx";
 
 /** A person's councils at the moment the timeline shows, kept current as steps arrive and the timeline moves. */
@@ -23,6 +25,13 @@ const quote = (text = ""): string => "“" + text + "”";
 
 // Who holds the floor: the part thinking or speaking last while the council runs, the followed part once it ended.
 const floorOf = (moment: InnerMoment): string | undefined => moment.said?.part ?? moment.thinking?.part ?? moment.voices.at(-1)?.part;
+
+/** A private thought as a moment of the ring: the part its lens names speaks it, else the person. */
+function thoughtMoment(person: Person, parts: readonly MindPart[], thought: CognitionEvent): InnerMoment {
+  const lens = thought.lens?.toLowerCase();
+  const part = parts.find((each) => each.id.toLowerCase() === lens || each.name.toLowerCase() === lens);
+  return { voices: [{ kind: "voice", part: part?.name ?? person.name, text: thought.text || thought.title, tick: thought.tick }] };
+}
 
 function Ring({ person, parts, moment }: { person: Person; parts: readonly MindPart[]; moment: InnerMoment }): React.JSX.Element {
   const floor = floorOf(moment);
@@ -115,20 +124,24 @@ export function InnerRoom({ society, person, paired }: { society: Society; perso
   const parts = innerParts(person);
   const [pinned, setPinned] = React.useState<number | null>(null);
   const talk = (pinned === null ? undefined : talks.find((each) => each.beat === pinned)) ?? talks.at(-1);
-  const moment: InnerMoment = talk ? momentOf(talk) : { voices: [] };
+  // Body notes are vitals, shown in the Mind panel; everything else passes through the head.
+  const inner = useMindCognition(society.id, person.id).entries.filter((entry) => entry.kind !== "body");
+  const thought = inner.find((entry) => entry.kind === "s2") ?? inner[0];
+  const moment: InnerMoment = talk ? momentOf(talk) : thought ? thoughtMoment(person, parts, thought) : { voices: [] };
   return (
     <section className="inner-room" data-inner-room={person.id} data-council-beat={talk?.beat ?? ""} data-council-tick={talk?.tick ?? ""} aria-label={"Inside " + person.name + "'s head"}>
       <header className="inner-room-head">
         <Avatar society={society} agent={person} />
         <div>
           <b>{"Inside " + person.name + "'s head"}</b>
-          <small>{talk ? (talk.time ? talk.time + " · " : "") + (moment.said || moment.dropped ? "council ended" : "council in session") : parts.length + " inner parts"}</small>
+          <small>{talk ? (talk.time ? talk.time + " · " : "") + (moment.said || moment.dropped ? "council ended" : "council in session") : thought ? thought.time + " · thinking privately" : parts.length + " inner parts"}</small>
         </div>
         {paired && <button type="button" className="icon-btn" data-action="inside" data-id={"unpair:" + person.id} aria-label={"Close " + person.name + "'s head"} title="Close this head"><Icon name="x" /></button>}
       </header>
       <Ring person={person} parts={parts} moment={moment} />
       {talk ? <Transcript person={person} parts={parts} talk={talk} moment={moment} />
-        : <Empty icon="people">{"No council yet. " + person.name + "'s parts meet before each line once the session plays with a chat model."}</Empty>}
+        : inner.length ? <CognitionStream person={person} entries={inner} />
+          : <Empty icon="people">{agentBody(society, person) === "llm" ? quietMind(society, person) : "No council yet. " + person.name + "'s parts meet before each line once the session plays with a chat model."}</Empty>}
       <History talks={talks} current={talk} live={pinned === null} onPick={setPinned} />
     </section>
   );

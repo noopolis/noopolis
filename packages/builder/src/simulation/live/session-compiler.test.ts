@@ -77,6 +77,33 @@ test("idle compilers release maps and restart, keeping queued layout and compile
   } finally { vi.unstubAllGlobals(); }
 });
 
+test("a worker that laid a world out stays for the compile that follows, and leaves when none comes", async () => {
+  vi.resetModules();
+  vi.useFakeTimers();
+  const { compileSession: compile, layOutWorld: layOut } = await import("./session-compiler.ts");
+  const { workers } = workerHarness();
+  const open = async () => {
+    const layout = layOut(emptySociety("Town"), false), worker = workers.at(-1)!;
+    worker.send({ type: "laid-out", id: worker.requests.find(r => r.type === "lay-out")!.id });
+    await layout;
+    worker.send({ type: "idle" });
+    expect(worker.terminate).not.toHaveBeenCalled();
+    return worker;
+  };
+  try {
+    const first = await open(), compiling = compile(emptySociety("Town"));
+    expect(workers).toHaveLength(1);
+    vi.advanceTimersByTime(10_000);
+    expect(first.terminate).not.toHaveBeenCalled();
+    first.complete();
+    await compiling;
+    expect(first.terminate).toHaveBeenCalledOnce();
+    const second = await open();
+    vi.advanceTimersByTime(10_000);
+    expect(second.terminate).toHaveBeenCalledOnce();
+  } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
+});
+
 test("the page can release its compiler while the crowd still awaits a fresh clock", async () => {
   const { workers } = workerHarness();
   try {
