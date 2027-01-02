@@ -88,7 +88,7 @@ export class FlatRoom {
   private trim!: RawShaderMaterial;
   private readonly fittings = new Fittings();
   readonly tasks = new FlatTasks();
-  readonly people = new FlatPeople();
+  readonly people: FlatPeople;
   private ornaments: ReturnType<typeof keepsakes> = [];
   private readonly beds = new Map<string, Bed>();
   private readonly asleep = new Map<string, SleeperMotion>();
@@ -107,6 +107,8 @@ export class FlatRoom {
   private roster?: ReadonlyMap<string, HomeResident> | undefined;
   private joints?: readonly string[] | undefined;
   private seconds = 0;
+
+  constructor(read?: typeof import("#real-heads").loadHeadFile) { this.people = new FlatPeople(read); }
 
   prepare(flat: OpenFlat, roster?: ReadonlyMap<string, HomeResident>, joints?: readonly string[]): void {
     if (this.flat && this.flat.fixtures !== flat.fixtures) this.releaseFixtures();
@@ -140,9 +142,7 @@ export class FlatRoom {
   get ready(): boolean {
     const peopled = !!(this.flat.lockdown || this.flat.residents);
     if (!this.live) return !peopled || this.people.readyFor(this.flat);
-    // A distant figure can enter the view later. Its fade program can warm behind the visible room.
-    const fadeReady = this.fade.near.value === 1 || !this.fade.warming;
-    return this.stage >= 4 && !this.warmQueue.length && (!peopled || (this.people.readyFor(this.flat) && fadeReady));
+    return this.stage >= 4 && !this.warmQueue.length && (!peopled || this.people.readyFor(this.flat));
   }
 
   /** Its own programs wait: for the end of a pause, or for one that hangs. That one is not asked for again, it would be
@@ -151,7 +151,7 @@ export class FlatRoom {
     const head = this.warmQueue[0], now = nowMs();
     return !!head && (head.state === "compiling" ? now - head.since >= PATIENCE_MS : now < this.again);
   }
-  /** The old room stays, and nobody paints on for this one. */
+  /** A failed exit program can rest while the close room stays visible. */
   get resting(): boolean { return this.people.failed || this.stuck || this.fade.stuck; }
   /** Whether the next painted frame gets something on, in the order of `buildStep` and `prime`. */
   private get busy(): boolean {

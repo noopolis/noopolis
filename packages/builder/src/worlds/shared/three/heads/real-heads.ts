@@ -48,13 +48,13 @@ class Kept {
   /** Its first pictures are drawn, so showing it costs no more than any later frame. */
   private primed: boolean;
   private readonly pending: Set<Kept>;
-  constructor(file: string, near: boolean, renderer: WebGLRenderer, pending: Set<Kept>) {
+  constructor(file: string, near: boolean, renderer: WebGLRenderer, pending: Set<Kept>, read = loadHeadFile) {
     this.pending = pending;
     this.primed = typeof renderer.compileAsync !== "function";
-    void this.load(file + (near ? "-near" : "-middle"), near, renderer).catch(() => null).then(head => this.end(head));
+    void this.load(file + (near ? "-near" : "-middle"), near, renderer, read).catch(() => null).then(head => this.end(head));
   }
-  private async load(name: string, near: boolean, renderer: WebGLRenderer): Promise<Head | null> {
-    const bytes = await loadHeadFile(name);
+  private async load(name: string, near: boolean, renderer: WebGLRenderer, read: typeof loadHeadFile): Promise<Head | null> {
+    const bytes = await read(name);
     if (!bytes || this.head === null) return null;
     const head = new Head(renderer, await headModel(await readHead(bytes)), near);
     const probe = new Scene();
@@ -109,9 +109,9 @@ class RealHead {
   }
 
   /** Asks for a level; it is held for a while after its last use. */
-  hold(level: 1 | 2, renderer: WebGLRenderer): Kept {
+  hold(level: 1 | 2, renderer: WebGLRenderer, read?: typeof loadHeadFile): Kept {
     let kept = this.levels.get(level);
-    if (!kept) this.levels.set(level, kept = new Kept(this.cast.file, level === 2, renderer, this.pending));
+    if (!kept) this.levels.set(level, kept = new Kept(this.cast.file, level === 2, renderer, this.pending, read));
     kept.used = performance.now();
     return kept;
   }
@@ -192,7 +192,7 @@ export class RealHeads {
   }
 
   /** Asks for the middle heads of these people before anybody sees them. */
-  load(characters: Iterable<string>): void { for (const character of characters) this.of(character)?.hold(1, this.renderer); }
+  load(characters: Iterable<string>, read?: typeof loadHeadFile): void { for (const character of characters) this.of(character)?.hold(1, this.renderer, read); }
 
   /** Whether this person will never have a real head. */
   failed(character: string): boolean { return !cast.has(character) || this.heads.get(character)?.standing(this.renderer).head === null; }

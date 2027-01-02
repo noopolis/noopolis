@@ -45,8 +45,8 @@ async function open(bytes: Uint8Array, colour: boolean): Promise<Texture> {
 }
 
 /** The own body of a resident, or undefined where the page has none. */
-export async function residentClothes(file: string, uniforms: Record<string, IUniform>, phone: boolean): Promise<NearResident | undefined> {
-  const [bytes, { nearResident, readNear }] = await Promise.all([loadHeadFile(file + (phone ? "-home-small" : "-home")), import("./library/near.ts")]);
+export async function residentClothes(file: string, uniforms: Record<string, IUniform>, phone: boolean, read = loadHeadFile): Promise<NearResident | undefined> {
+  const [bytes, { nearResident, readNear }] = await Promise.all([read(file + (phone ? "-home-small" : "-home")), import("./library/near.ts")]);
   if (!bytes) return;
   const data = await readNear(bytes), body = nearResident(data, uniforms, { open: (part) => open(part, part === data.picture), dispose() {} });
   const { part } = openPack(bytes);
