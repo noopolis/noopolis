@@ -35,6 +35,8 @@ import { idleStreetWork } from "./street-idle-prepare.ts";
 import { trafficStage } from "./street-traffic-stage.ts";
 import { trafficEntities, vehicleStates } from "./street-vehicle-states.ts";
 import { streetActivity } from "./street-activity.ts";
+import { captureStreetTraffic } from "./street-traffic-capture.ts";
+import { openingTileTraffic } from "./street-opening-tiles.ts";
 // The view state the playback reads and the map layers picker writes.
 export interface PlaybackUi extends DistrictUi {
   showTraffic?: boolean | undefined;
@@ -128,6 +130,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   const pixelRatio = streetPixelRatio(queue, hoverAbort.signal);
   const stage = trafficStage(live, queue, hoverAbort.signal, painter.moveCamera), prepare = idleStreetWork(canvas, hoverAbort.signal);
   let stationStands = false, labelsPending = false, opening = !!city.mesh.backdrop;
+  const openingTiles = openingTileTraffic(!!city.mapCity && opening && !!painter.moveCamera, hoverAbort.signal);
   const move = touchView(space, hoverAbort.signal, painter, () => queue(true), function* (view) {
     const drawn = yield* live.trafficSteps(2, undefined, view, ui.selected, stationStands, queue);
     yield;
@@ -159,26 +162,10 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     if (hoveredAgent) { hoveredAgent = null; if (ui.showVitals) labels?.(districts.reserved, true); }
   }, { signal: hoverAbort.signal });
   let hiddenCaptureActors: Set<string> | undefined;
-  if (new URLSearchParams(location.search).get("capture") === "landing") {
-    window.addEventListener("noopolis:capture-traffic", (event) => {
-      if (!(event instanceof CustomEvent) || !camera) return;
-      const view = camera;
-      const items = entities.flatMap((item) => {
-        if (!item.at || item.underground || item.parked) return [];
-        const { x, y, depth } = view.project(item.at);
-        if (x < 0 || y < 0 || x >= view.w || y >= view.h) return [];
-        return [{ id: item.id, mode: item.mode, x, y, depth, at: item.at, heading: item.heading, stopped: typeof item.stop === "string",
-          ...(typeof item.surface === "string" && { surface: item.surface }),
-          ...(typeof item.service === "string" && { service: item.service }) }];
-      });
-      (event.detail as { items: typeof items }).items = items;
-    }, { signal: hoverAbort.signal });
-    window.addEventListener("noopolis:capture-hide-actors", (event) => {
-      if (!(event instanceof CustomEvent)) return;
-      hiddenCaptureActors = Array.isArray(event.detail) ? new Set<string>(event.detail) : undefined;
-      paint();
-    }, { signal: hoverAbort.signal });
-  }
+  captureStreetTraffic(hoverAbort.signal, () => camera, () => entities, (hidden) => {
+    hiddenCaptureActors = hidden;
+    paint();
+  });
   function paint(changedCamera = false): void {
     paintWithBodyBudget(() => paintScene(changedCamera), queue);
   }
@@ -193,7 +180,9 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const ready = (owner: string): boolean => landmarkModels.some(m => m.owner === owner && painter.landmarkReady?.(m.id)), hbfGlbReady = ready("hauptbahnhof");
     const replacedKeys = [...(hbfGlbReady && cityMap ? hbfReplacedKeys(cityMap) : []), ...stationsReplacedKeys(cityMap, ready), ...stoneReplacedKeys(cityMap, ready, city.mesh.backdrop?.partsOf)];
     const slice = !!city.mapCity && !!live.frame && !ui.cityTourPlaying;
-    const drawn = stage.draw(slice, cut, camera, ui.selected, stationStands = hbfGlbReady, changedCamera, opening);
+    const openingMode = openingTiles.mode(changedCamera || !!cut || !!camera.perspective);
+    stationStands = hbfGlbReady;
+    const drawnView = camera, drawn = openingTiles.draw(openingMode, () => stage.draw(slice, cut, drawnView, ui.selected, hbfGlbReady, changedCamera, opening));
     if (!drawn) { labelsPending ||= changedCamera; return; }
     changedCamera ||= labelsPending;
     labelsPending = false;
@@ -273,7 +262,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const paintOverlay = overlay && hbfGlbReady && cut?.id === "hauptbahnhof" && cut?.inside?.index === 0
       ? { ...overlay, layers: [] }
       : overlay;
-    const idle = painter.paint({ again: queue, camera, ratio, mesh: city.mesh, ...(paintOverlay && { overlay: paintOverlay }),
+    const idle = painter.paint({ again: queue, camera, ratio, mesh: city.mesh, openingTiles: openingMode, ...(paintOverlay && { overlay: paintOverlay }),
       ...(activeFocus !== undefined && { focus: activeFocus }), ...(activeGhostSpans?.length ? { ghostSpans: activeGhostSpans } : {}),
       sections, traffic: extras, ...(drawn.dots && { dots: drawn.dots }), ...(drawn.people && { people: hall ? { ...drawn.people, far: [...drawn.people.far, ...hall.figures] } : drawn.people }), lighting: live.lighting,
       atmosphere: live.atmosphere(camera, !!ui.cityTourPlaying), districts: names, selected: ui.selected, motion: live.motion,
@@ -287,6 +276,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     if (pane.dataset.drawnCharacters !== characters) pane.dataset.drawnCharacters = characters;
     const mapTiles = painter.tiles();
     if (mapTiles) {
+      openingTiles.report(pane, mapTiles);
       if (!mapTiles.pending) opening = false;
       const held = String(mapTiles.resident), pending = String(mapTiles.pending);
       if (pane.dataset.mapTiles !== held) pane.dataset.mapTiles = held;

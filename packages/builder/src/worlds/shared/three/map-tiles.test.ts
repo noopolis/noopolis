@@ -352,3 +352,18 @@ it("a roof survey keeps ground buffers and replaces only the changed buildings",
   for (let frame = 0; frame < 4; frame++) expect(tiles.frame(view, 100).tiles[0]).toBe(road);
   expect(built).toEqual(["road:0,0", "plain:0,0", "survey:0,0"]);
 });
+
+it("reports visible tiles complete after a missing page fails and its fallback tile is shown", () => {
+  let awaitingPage = true;
+  const def = level("fallback", 100, 0, [], 10, { pending: () => awaitingPage });
+  const tiles = new MapTiles(square([def]), { now: () => 10 });
+  const view = plan(2, 50, 50);
+  const draw = () => tiles.frame(view, 18, undefined, true, undefined, false, "prioritize");
+  draw();
+  expect(tiles.stats().visiblePending).toBe(true);
+  awaitingPage = false;
+  draw();
+  expect(tiles.stats().visiblePending).toBe(true);
+  expect(draw().tiles).toHaveLength(1);
+  expect(tiles.stats().visiblePending).toBe(false);
+});

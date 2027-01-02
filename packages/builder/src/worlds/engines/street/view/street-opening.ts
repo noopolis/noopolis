@@ -26,6 +26,7 @@ import { streetFocus } from "./street-focus-lock.ts";
 import { streetMapVisits } from "./street-map-visits.ts";
 import { floorCamera } from "./street-view-adapters.ts";
 import type { StreetUi } from "./street-view-types.ts";
+import { primeOpeningTileIndex } from "./street-opening-tiles.ts";
 
 // Only layouts and art sets that furnish their streets use these models.
 // Amsterdam's Detailed street props and tiled index load strictly in Detailed look (0 bytes in Default look).
@@ -115,6 +116,7 @@ export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElem
   const painter = scenePainter(canvas);
   const roofs = realRoofs(sceneLayout(project));
   let playback: ReturnType<typeof streetLive> | undefined, ready = false;
+  let stopPriming: (() => void) | undefined;
   try {
     yield;
     painter.prepare(space.clientWidth, space.clientHeight, renderRatio());
@@ -122,6 +124,7 @@ export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElem
     const faces = chosenLook() ? roofs.load() : undefined;
     if (layoutReady) yield layoutReady;
     const city = yield* scene;
+    stopPriming = primeOpeningTileIndex(city.mesh.backdrop?.tiles);
     if (faces) yield* roofs.dressInSteps(city);
     const navigation = streetNavigation(city, project);
     openingDaylight(project);
@@ -133,6 +136,8 @@ export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElem
     ready = true;
     return { ...floor, city, navigation, playback, painter, roofs, releaseCity };
   } finally {
+    // The playback view takes over tile work and touch handling after this handoff.
+    stopPriming?.();
     if (!ready) { playback?.dispose(); painter.dispose(); releaseCity(); }
   }
 }

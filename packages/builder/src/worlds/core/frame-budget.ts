@@ -3,9 +3,9 @@
 import { renderLook } from "./look.ts";
 import { finishSteps, type WorkSteps } from "./steps.ts";
 
-type Work = "tiles" | "stillTiles" | "bodies" | "labels" | "decode" | "prepare" | "firstFrame" | "phoneOpening" | "houseAtlas";
-const limits = { tiles: 4, stillTiles: 9, bodies: 3, labels: 2, decode: 4, prepare: 4, firstFrame: 8, phoneOpening: 8, houseAtlas: 3 };
-const softwareLimits = { tiles: 250, stillTiles: 250, bodies: 60, labels: 16, decode: 150, prepare: 150, firstFrame: 150, phoneOpening: 150, houseAtlas: 150 };
+type Work = "tiles" | "stillTiles" | "bodies" | "labels" | "decode" | "prepare" | "firstFrame" | "phoneOpening" | "houseAtlas" | "openingTiles";
+const limits = { tiles: 4, stillTiles: 9, bodies: 3, labels: 2, decode: 4, prepare: 4, firstFrame: 8, phoneOpening: 8, houseAtlas: 3, openingTiles: 18 };
+const softwareLimits = { tiles: 250, stillTiles: 250, bodies: 60, labels: 16, decode: 150, prepare: 150, firstFrame: 150, phoneOpening: 150, houseAtlas: 150, openingTiles: 250 };
 const SOFTWARE_ROOM = 500, SOFTWARE_ROOM_MAX = 4000;
 
 export class FrameBudget {
@@ -17,7 +17,7 @@ export class FrameBudget {
   private software = false;
   private lastGap = 0;
   private pace = 1;
-  private readonly used = { tiles: 0, stillTiles: 0, bodies: 0, labels: 0, decode: 0, prepare: 0, firstFrame: 0, phoneOpening: 0, houseAtlas: 0 };
+  private readonly used = { tiles: 0, stillTiles: 0, bodies: 0, labels: 0, decode: 0, prepare: 0, firstFrame: 0, phoneOpening: 0, houseAtlas: 0, openingTiles: 0 };
 
   setSoftware(enabled: boolean): void {
     this.software = enabled;
@@ -45,7 +45,7 @@ export class FrameBudget {
     this.opening = this.used.phoneOpening > 0;
     this.spent = 0;
     this.used.tiles = this.used.stillTiles = this.used.bodies = this.used.labels = 0;
-    this.used.decode = this.used.prepare = this.used.firstFrame = this.used.phoneOpening = this.used.houseAtlas = 0;
+    this.used.decode = this.used.prepare = this.used.firstFrame = this.used.phoneOpening = this.used.houseAtlas = this.used.openingTiles = 0;
   }
 
   allowance(work: Work): number {
@@ -63,7 +63,8 @@ export class FrameBudget {
     // Once the first simulation frame is waiting, floor placement is on its critical path. It may use up to
     // half a refresh interval, counting all work already charged to this frame.
     // A stationary map may also finish a longer slice, shared across every repaint of the same frame.
-    const room = !this.software && (work === "firstFrame" || work === "stillTiles") ? limits[work] : this.room;
+    const room = !this.software && (work === "firstFrame" || work === "stillTiles" || work === "openingTiles")
+      ? limits[work] : this.room;
     return Math.max(0, Math.min(room - this.spent - hold, active[work] * this.pace - this.used[work]));
   }
 

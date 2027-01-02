@@ -184,3 +184,15 @@ it("gives the color atlas a bounded slice after tile work has used the ordinary 
   budget.begin(32, "current");
   expect(budget.allowance("houseAtlas")).toBe(3);
 });
+
+it("shares the opening tile allowance across redraws and restores the normal allowance on touch", () => {
+  const budget = new FrameBudget();
+  budget.begin(10, "current");
+  expect(budget.allowance("openingTiles")).toBe(18);
+  budget.charge("openingTiles", 12);
+  budget.begin(10, "current");
+  expect(budget.allowance("openingTiles")).toBe(6);
+  expect(budget.allowance("tiles")).toBe(0);
+  budget.begin(26, "current");
+  expect(budget.allowance("tiles")).toBeLessThanOrEqual(4);
+});
