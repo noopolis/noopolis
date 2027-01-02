@@ -9,9 +9,17 @@ export function sameWalk(a: LanePoint, b: LanePoint, distance: number): boolean 
   // Allow for sway, the outside of a bend and a companion stepping aside.
   const reach = 1.5 * (b.tick - a.tick) * b.speed + .4;
   if (along < 0 || along > reach || distance > reach) return false;
-  const { nodes, step } = a.room;
+  const { nodes, step, closed } = a.room;
   const first = Math.round(Math.min(a.along, b.along) / step), last = Math.round(Math.max(a.along, b.along) / step);
-  for (let i = first; i <= last; i++) if (nodes[i * ROOM_STRIDE + 9]) return false;
+  for (let i = first; i <= last; i++) {
+    const p = i * ROOM_STRIDE;
+    if (nodes[p + 9]) return false;
+    if (!closed || !along) continue;
+    const t = (i * step - a.along) * b.dir / along;
+    if (t <= 0 || t >= 1) continue;
+    const side = a.side + (b.side - a.side) * t;
+    if (closed(i, side)) return false;
+  }
   return true;
 }
 

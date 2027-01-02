@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { StreetEdge } from "../../../shared/layout/index.ts";
+import { placeLanes } from "./street-crowd-lanes.ts";
 import { buildCrowdWalkIndex, placeVisibleCrowd } from "./street-crowd-placement.ts";
 import { CrowdRoom, type CrowdGround } from "./street-crowd-room.ts";
 import { unitsPerCrowdStep } from "./street-walk-pace.ts";
@@ -125,4 +126,23 @@ it("resumes a pavement after a slow frame and reuses the finished path until the
     expect(room.of(walk)).not.toBe(done);
     expect(room.settled).toBe(true);
   } finally { clock.mockRestore(); }
+});
+
+it("keeps a temporary walk out of a building while the pavement is still being measured", () => {
+  const paths = buildCrowdWalkIndex([way([0, 0], [60, 0])], []);
+  const house = (x: number) => x > 20 && x < 40;
+  const check = vi.fn(house);
+  const room = new CrowdRoom(paths, { ...ground, house: check, blocked: house, wall: house });
+  room.begin(0);
+  const drawn: number[] = [];
+  const place = () => placeLanes({ room, bounds: [-1, 61, -2, 2], seedHash: 1, renderTick: 0, baseSpeed: 1, groups: ["blue"],
+    bands: [], busy: 1, emit: pose => drawn.push(pose[0]!) }, paths.polylines[0]!, 200, undefined, 200);
+  place();
+  expect(room.settled).toBe(false);
+  expect(drawn.some(x => x < 20)).toBe(true);
+  expect(drawn.some(x => x > 40)).toBe(true);
+  expect(drawn.filter(house)).toEqual([]);
+  check.mockClear();
+  place();
+  expect(check).not.toHaveBeenCalled();
 });

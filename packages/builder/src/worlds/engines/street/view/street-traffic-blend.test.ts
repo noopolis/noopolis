@@ -58,6 +58,8 @@ it("follows a bend and rejects closed ground, a different path, or a skipped wal
   expect([...motion(b)!(.5).dots!.data.slice(0, 3)]).toEqual([1, 0, 0]);
   expect(motion({ ...b, room: { ...room } })).toBeUndefined();
   expect(motion({ ...b, tick: .01 })).toBeUndefined();
+  const strip = { ...room, closed: (node: number) => node === 1 };
+  expect(trafficBlend(walk({ ...a, room: strip }), walk({ ...b, room: strip }), 1)).toBeUndefined();
   room.nodes[19] = 1;
   expect(motion(b)).toBeUndefined();
 });
