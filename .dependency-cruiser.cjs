@@ -29,6 +29,9 @@ const ENTRY_POINTS = [
   `${SRC}simulation/(live/engine|export/check)-payload-browser\\.ts$`, // #engine-payload and #check-payload under the browser condition
   "^packages/model/src/export/export-payload-browser\\.ts$", // #export-payload under the browser condition
   `${SRC}worlds/engines/street/layout/city-maps-browser\\.ts$`, // #city-maps under the browser condition
+  `${SRC}worlds/engines/street/layout/city-landmark-builders-browser\\.ts$`, // #city-landmark-builders and #load-city-landmarks under the browser condition
+  `${SRC}worlds/engines/street/layout/city-map-patches-browser\\.ts$`, // #city-map-patches under the browser condition
+  `${SRC}worlds/engines/street/layout/ancient-painting-kit-worker\\.ts$`, // painting provider resolved by the Vite worker plugin
   `${SRC}worlds/shared/three/body-files-browser\\.ts$`, // #body-models under the browser condition
   `${SRC}worlds/shared/three/person-files-browser\\.ts$`, // #person-characters under the browser condition
   `${SRC}worlds/shared/three/venue-files-browser\\.ts$`, // #venue-models under the browser condition

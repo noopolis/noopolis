@@ -50,12 +50,15 @@ export default defineConfig({
   worker: {
     format: "es",
     plugins: () => [{
-      name: "noopolis-worker-narrow-barrel",
+      name: "noopolis-worker-imports",
       enforce: "pre",
       // society-wallets.ts reads only IndexedDB holdings helpers from the live barrel; resolving straight to
       // session-holdings.ts keeps mind-session-worker from transforming the full live barrel and spawning
       // recursive compile/record worker builds inside itself.
       resolveId(source, importer) {
+        // Paintings are loaded on the page. A layout worker never needs their lazy drawing code.
+        if (source === "#ancient-paintings" || source === "./ancient-painting-kit-browser.ts")
+          return path.join(import.meta.dirname, "src/worlds/engines/street/layout/ancient-painting-kit-worker.ts");
         if (source.endsWith("/simulation/live/index.ts") && importer?.endsWith("/scripts/society-wallets.ts"))
           return path.resolve(path.dirname(importer), "../src/simulation/live/session-holdings.ts");
       },

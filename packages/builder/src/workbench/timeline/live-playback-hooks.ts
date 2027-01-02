@@ -4,7 +4,7 @@
 import * as React from "react";
 import { ownChoice, type Society } from "@noopolis/model";
 import { compileSession, findCachedSessionBySource, loadEngine, openWorldWorker, recordedInput, restartSession, type CrowdStart } from "../../simulation/live/index.ts";
-import { hasCityTransitLines, OLD_STOPS_EVENT, sessionUsesOldStops, setOldStopsProject } from "../../worlds/contract/index.ts";
+import { hasCityTransitLines, OLD_STOPS_EVENT, sessionUsesOldStops, setOldStopsProject, streetOnMap } from "../../worlds/contract/index.ts";
 import { afterLayers, mindRunFiles, offerRunDownload, trackLayer, useIncomingLink, withIncomingLink, worldsSettled } from "../shared/index.ts";
 import { captureMode } from "./capture-lighting.ts";
 import { hasSession, startSessionRecording, type PreparedInput } from "./live-log.ts";
@@ -106,13 +106,16 @@ export function usePreparedSession(world: Society, revision: number, clock: Reac
     const compile = async (): Promise<PreparedInput> => {
       const saved = early && !link ? await readCheckpoint(world.id).catch(() => undefined) : undefined;
       const start = (): CrowdStart | undefined => link ? undefined : saved ? savedCrowdStart(saved) : early || misses > came.current.misses ? now() : { from: came.current.from };
-      const result = await prepareWorldSessionInput(world, saved, early, start);
+      const beforeSend = !starts && streetOnMap(world) ? afterLayers(["world"]) : undefined;
+      const result = await prepareWorldSessionInput(world, saved, early, start, {
+        compile: (project, first, clock, legacy) => compileSession(project, first, clock, legacy, beforeSend),
+      });
       if (open && !saved && !document.hidden) await drawn;
       return result;
     };
     // A link that starts or stops while this world plays does so at the tick it shows; an edit keeps the run's spans.
     const starts = played.current === world.id;
-    void afterLayers(["layout"]).then(compile).then((input) => withIncomingLink(world, input, () => open, starts)).then(async (input) => {
+    void afterLayers(["layout"]).then(() => open ? compile() : {}).then((input) => withIncomingLink(world, input, () => open, starts)).then(async (input) => {
       const old = open && await sessionUsesOldStops(world, input.input?.settings.transitStopPoses).catch(() => false);
       if (!open) return;
       if (reset.current === world.id) { input = restartSession(input); reset.current = ""; }
@@ -139,15 +142,35 @@ export function usePreparedSession(world: Society, revision: number, clock: Reac
 const likelyBuild = (project: Society): { steeredWalking: true } | undefined =>
   ownChoice(project) && !hasCityTransitLines(project) ? { steeredWalking: true } : undefined;
 
-// The engines download once the world's own chunk is in, and a worker starts reading them while the main
-// thread compiles the input; the session then opens on that worker. Once a session (`spare`, its key) plays with
+/** The city shows its static meshes before the live engine takes bandwidth or CPU. */
+export async function afterCityPicture(project: Society): Promise<void> {
+  if (!streetOnMap(project)) return;
+  await afterLayers(["layout", "world"]);
+  if (document.hidden) return;
+  await new Promise<void>((done) => {
+    let second = 0;
+    const finish = (): void => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+      document.removeEventListener("visibilitychange", finish);
+      done();
+    };
+    const first = requestAnimationFrame(() => { second = requestAnimationFrame(finish); });
+    document.addEventListener("visibilitychange", finish);
+  });
+}
+
+// After the city has a picture, an engine worker warms while the session input compiles.
+// Once a session (`spare`, its key) plays with
 // nothing catching up, a worker warms for the next one to catch up on, so an edit starts no engine beside the clock.
 export function useWarmWorker(project: Society, worker: React.RefObject<Worker | null>, spare: string | null): React.MutableRefObject<Worker | null> {
   const warm = React.useRef<Worker | null>(null);
   React.useEffect(() => {
     let open = true;
     if (!hasSession(project)) return;
-    void worldsSettled().then(() => loadEngine(likelyBuild(project))).then(() => {
+    void worldsSettled().then(() => afterCityPicture(project)).then(() => {
+      if (open) return loadEngine(likelyBuild(project));
+    }).then(() => {
       if (open && !worker.current && !warm.current) warm.current = openWorldWorker(likelyBuild(project));
     }, () => {});
     return () => { open = false; warm.current?.terminate(); warm.current = null; };

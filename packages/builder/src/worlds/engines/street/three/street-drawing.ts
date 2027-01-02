@@ -18,7 +18,7 @@ import { withRealRoofsInSteps } from "../layout/city-map-real-roofs.ts";
 import type { RoofedScene } from "./street-real-roofs.ts";
 import { hasLandmarkNightEffects, mapLandmark } from "../layout/city-map-landmarks.ts";
 import { mapVisits, type MapVisits } from "../layout/city-map-visit.ts";
-import { withPompeiiDomusVisits } from "../layout/pompeii-house-cutaway.ts";
+import { pompeiiVisitFixtures } from "#pompeii-visit-fixtures";
 import { streetMesh } from "../layout/city-blocks.ts";
 import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";
 import { streetFamily, type StreetDressing } from "../layout/street-dressing.ts";
@@ -140,7 +140,10 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
         drawn.sheds = trainShedBodies(map);
       };
     }
-    drawn.visits = withPompeiiDomusVisits(map, mapVisits(map, drawn.mapSkip, (b) => shellPaint(b, map.city)), (b) => !!mapLandmark(map, b));
+    const visits = mapVisits(map, drawn.mapSkip, (b) => shellPaint(b, map.city));
+    drawn.visits = map.city === "pompeii"
+      ? pompeiiVisitFixtures().withPompeiiDomusVisits(map, visits, (b) => !!mapLandmark(map, b))
+      : visits;
     yield;
     drawn.sheds = yield* trainShedBodiesInSteps(map);
     const venues = collectVenueMeshes(map);

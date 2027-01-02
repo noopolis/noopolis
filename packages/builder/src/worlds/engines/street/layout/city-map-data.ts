@@ -1,7 +1,9 @@
 // A real city's baked map, decoded once into shapes in scene units. Browsers fetch each city's file as a lazy chunk:
 // await loadCityMap(id) before laying out a world on it; in Node it is there at once.
 import { decodeSteps } from "../../../core/index.ts";
-import { cityMapFiles, loadCityMapFiles, releaseCityMapFiles } from "#city-maps";
+import { loadLandmarkBuilders } from "#load-city-landmarks";
+import { cityMapPatches, loadCityMapPatches } from "#city-map-patches";
+import { cityMapFiles, cityMapFilesSynchronous, loadCityMapFiles, releaseCityMapFiles } from "#city-maps";
 import {
   CITY_UNIT, BARRIER_KINDS, BUILDING_STATUSES, BUILDING_USES, COVER_KINDS, FURNITURE_KINDS, type BarrierKind, type FurnitureKind, RAIL_KINDS, ROOF_SHAPES, STOP_KINDS, WAY_KINDS, decodeHorizon, decodeRuns, treeCodes,
   eachRingGroup, eachRun,
@@ -25,9 +27,7 @@ import { joinOpeningDetails, openingDetailParts, type CityDetailMode, type Openi
 import { fittedRoof } from "./city-map-fitted-roof.ts";
 import { readRoofModel, type CityRoofsFile } from "./city-map-roof-model.ts";
 import { decodeYardsInSteps, type CityYards, type CityYardsFile } from "./city-map-yards.ts";
-import { patchPompeiiAmphitheatreMap } from "./pompeii-amphitheatre-ways.ts";
 import { patchPompeiiHinterlandTrees } from "./pompeii-hinterland.ts";
-import { patchRomeAreaColossei } from "./rome-area-colossei.ts";
 
 export { boxOf };
 export type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
@@ -102,7 +102,9 @@ export function loadCityMap(id: string, prioritizeGround = false, mode?: CityDet
 const decoding = new Map<string, Promise<void>>();
 
 async function decodeSliced(id: string, prioritizeGround: boolean, mode?: CityDetailMode): Promise<void> {
-  await loadCityMapFiles(id, prioritizeGround, mode);
+  const city = findCityById(id);
+  const owners = [id, ...Object.values(city?.definition.landmarks ?? {}).map((builder) => builder.split("/")[0]!)];
+  await Promise.all([loadCityMapFiles(id, prioritizeGround, mode), loadLandmarkBuilders(owners), loadCityMapPatches(id)]);
   const files = cityMapFiles(id);
   if (!files) return;
   const map = await decodeCityMapSliced(id, files, () => decoded.get(id)?.file === files.map);
@@ -112,11 +114,12 @@ async function decodeSliced(id: string, prioritizeGround: boolean, mode?: CityDe
 /** Some baked files of a city decoded a few milliseconds a task on a browser's main thread (at once in a worker or Node),
  *  or undefined when `done` says another decoding got there first. */
 export async function decodeCityMapSliced(id: string, files: CityMapFiles, done: () => boolean = () => false): Promise<CityMap | undefined> {
+  await loadCityMapPatches(id);
   return decodeSteps(decodeInSteps(id, files.map, "kept", files.settled, files.roofs, files.yards, undefined, !!files.openingDetail), done);
 }
 export const cityMapLoaded = (id: string): boolean => {
   const files = cityMapFiles(id);
-  return (!!files && decoded.get(id)?.file === files.map) || (!!files && !decoding.has(id));
+  return !!files && (decoded.get(id)?.file === files.map || (cityMapFilesSynchronous && !decoding.has(id)));
 };
 
 const decoded = new Map<string, { file: CityMapFile; map: CityMap }>();
@@ -230,7 +233,8 @@ export function decodeCityMap(id: string, files: CityMapFiles, settling: Settlin
 
 // The map decoded in steps a few hundred shapes long.
 function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, kept: SettledMap, roofs?: CityRoofsFile, yards?: CityYardsFile, onBeforeSettle?: (buildings: readonly MapBuilding[]) => void, replaceableYards = false): Generator<void, CityMap, void> {
-  const file = id === "pompeii" ? patchPompeiiAmphitheatreMap(rawFile) : rawFile;
+  const patches = cityMapPatches(id);
+  const file = patches?.file?.(rawFile) ?? rawFile;
   const name = (index: number | undefined): string | undefined => index === undefined || index < 0 ? undefined : file.names[index];
   const metres = (decimetres: number): number => decimetres / 10 / CITY_UNIT;
   const named = new Map<number, string>();
@@ -310,7 +314,7 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
     const kind = COVER_KINDS[file.cover.kind[i] ?? 0] ?? "square", label = name(file.cover.name[i]);
     return (kind === "square" ? ringsOffWater(rings, banks) : [rings]).map((piece) => ({ kind, ...(label && { name: label }), rings: piece, box: boxOf(piece[0] ?? []) }));
   }, 8)).flat();
-  if (id === "rome") patchRomeAreaColossei(cover);
+  patches?.cover?.(cover);
   liftPlatformCanopies(buildings, cover);
   const ways = yield* paced(eachRun(file.ways.points), (points, i): MapWay => ({ kind: WAY_KINDS[file.ways.kind[i] ?? 0] ?? "footway",
     flags: file.ways.flags[i] ?? 0, layer: file.ways.layer[i] ?? 0, ...(name(file.ways.name[i]) && { name: name(file.ways.name[i])! }),

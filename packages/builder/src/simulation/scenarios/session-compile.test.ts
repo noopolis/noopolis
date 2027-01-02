@@ -11,7 +11,8 @@ import registry from "@noopolis/registry/registry.json" with { type: "json" };
 import { registryDocument } from "../catalog/index.ts";
 import { amsterdamSociety } from "../cities/index.ts";
 import type { CrowdStart } from "../live/crowd-start.ts";
-import { attachCompileWorker, prepareLoadedSession, prepareSession, restartSession, type CompileCache, type CompileReply, type CompileRequest, type PreparedInput } from "../live/session-compile.ts";
+import { prepareLoadedSession, prepareSession, restartSession, type CompileCache, type CompileReply, type CompileRequest, type PreparedInput } from "../live/session-compile.ts";
+import { attachCompileWorker } from "../live/session-compile-port.ts";
 
 const projects = parseRegistryIndex(registry).entries.filter((entry) => entry.kind !== "behavior" && entry.kind !== "layout" && entry.kind !== "blueprint" && entry.kind !== "population").map((entry) => entryRef(entry));
 

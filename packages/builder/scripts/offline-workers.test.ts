@@ -1,6 +1,7 @@
 // The workers of people who decide for themselves, bundled as the page's build does it. In the offline file each of them
 // stands alone, so a chunk it loads late may not import from it again. Otherwise only a whole page build shows that.
 import path from "node:path";
+import { runInNewContext } from "node:vm";
 import { build } from "vite";
 import { expect, test } from "vitest";
 import config from "../vite.config.ts";
@@ -24,3 +25,20 @@ test("the offline file can carry the workers of a living society with every chun
     expect(await classicWorker(read(file), name, read, async () => null)).not.toContain('import("./');
   }
 }, 120_000);
+
+test("the offline city worker inlines shared dependencies of its loaded city", async () => {
+  const chunks = new Map([
+    ["city.js", 'import { height } from "./shared.js"; export { height as skyline };'],
+    ["shared.js", "const height = 42; export { height };"],
+  ]);
+  const self = { location: { href: "blob:worker" }, result: undefined as Promise<number> | undefined };
+  const worker = await classicWorker('self.result = import("./city.js").then(({ skyline }) => skyline); export {};', "city-worker.js",
+    (name) => {
+      const chunk = chunks.get(name);
+      if (chunk === undefined) throw Error("Missing " + name);
+      return chunk;
+    }, async () => null);
+  runInNewContext(worker, { self });
+  expect(await self.result).toBe(42);
+  expect(worker).not.toContain('import("./');
+});

@@ -7,6 +7,8 @@ import { buildShippingNotices, THIRD_PARTY_NOTICES_FILE } from "./shipping-notic
 import { cityProjection, legacyPages, pagePaths } from "@noopolis/model";
 import { classicWorker } from "./offline-workers.ts";
 import { routePage, withShell } from "./vite-shell.ts";
+import { assertCityLandmarkIsolation } from "./city-landmark-import-graph.ts";
+import { assertOpeningPhaseBudget } from "./opening-phase-budget.ts";
 import { buildFastPicker, pickerEntryAssets, withFastPicker } from "./picker-assets.ts";
 
 const assetType: Record<string, string> = { ".avif": "image/avif", ".webp": "image/webp", ".woff2": "font/woff2" };
@@ -247,6 +249,8 @@ export function staticPages({ fastPicker = false } = {}): Plugin {
       base = config.base;
     },
     async generateBundle(_options, output) {
+      assertCityLandmarkIsolation(output);
+      assertOpeningPhaseBudget(output);
       const bundle = output as unknown as Bundle;
       const html = text(bundle["index.html"], "index.html");
       const files = Object.values(bundle);

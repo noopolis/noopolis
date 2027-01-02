@@ -1,11 +1,12 @@
 import { emptySociety } from "@noopolis/model";
 import { expect, test, vi } from "vitest";
-import { attachCompileWorker, type CompilePort, type CompileReply, type CompileRequest } from "./session-compile.ts";
+import { type CompilePort, type CompileReply, type CompileRequest } from "./session-compile.ts";
+import { attachCompileWorker } from "./session-compile-port.ts";
 import type { SessionInput } from "./live-types.ts";
 import { compileSession, layOutWorld } from "./session-compiler.ts";
 
 vi.mock("../../worlds/contract/index.ts", () => ({
-  chooseCityData() {}, detailedCityData: () => false, loadStreetData: async () => {},
+  chooseCityData() {}, detailedCityData: () => false, loadStreetData: async () => {}, streetLayoutParts: () => [],
   offlineStreetData: () => ({ city: "town", text: "{}" }), streetLayoutHeavy: () => true,
 }));
 
@@ -23,6 +24,20 @@ test("the compiler delivers the input before the cache write but becomes idle on
   expect(messages).toEqual(["compiled"]);
   save();
   await vi.waitFor(() => expect(messages).toEqual(["compiled", "idle"]));
+});
+
+test("the layout worker can answer before loading session compilation code", async () => {
+  const loadPreparation = vi.fn(() => import("./session-compile.ts"));
+  const messages: CompileReply[] = [];
+  const port: CompilePort = { onmessage: null, postMessage: (message) => { messages.push(message); } };
+  attachCompileWorker(port, undefined, loadPreparation);
+  const project = emptySociety("Town");
+  port.onmessage!({ data: { type: "lay-out", id: 1, project } });
+  await vi.waitFor(() => expect(messages).toEqual([{ type: "laid-out", id: 1 }, { type: "idle" }]));
+  expect(loadPreparation).not.toHaveBeenCalled();
+  port.onmessage!({ data: { type: "compile", id: 2, project } });
+  await vi.waitFor(() => expect(messages).toContainEqual({ type: "compiled", id: 2, prepared: {} }));
+  expect(loadPreparation).toHaveBeenCalledOnce();
 });
 
 function workerHarness() {
@@ -91,10 +106,15 @@ test("a worker that laid a world out stays for the compile that follows, and lea
     return worker;
   };
   try {
-    const first = await open(), compiling = compile(emptySociety("Town"));
+    let painted!: () => void;
+    const picture = new Promise<void>(done => { painted = done; });
+    const first = await open(), compiling = compile(emptySociety("Town"), undefined, undefined, false, picture);
     expect(workers).toHaveLength(1);
     vi.advanceTimersByTime(10_000);
     expect(first.terminate).not.toHaveBeenCalled();
+    expect(first.requests.map(request => request.type)).not.toContain("compile");
+    painted();
+    await picture;
     first.complete();
     await compiling;
     expect(first.terminate).toHaveBeenCalledOnce();

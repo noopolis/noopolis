@@ -19,7 +19,7 @@ import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
 import { useTransmissionBridge } from "./transmission-bridge.ts";
 import { useCivicSession } from "./civic-feed.ts";
 import { useMealFeed } from "./meal-feed.ts";
-import { playingClock, playsOnOpen, startsSky, useRememberedRunning, useRunDownload, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useRestartOnOwnChoice, useTourSeek, useWarmWorker, type PlayingClock } from "./live-playback-hooks.ts";
+import { afterCityPicture, playingClock, playsOnOpen, startsSky, useRememberedRunning, useRunDownload, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useRestartOnOwnChoice, useTourSeek, useWarmWorker, type PlayingClock } from "./live-playback-hooks.ts";
 import { useHandover } from "./live-handover.ts";
 import { useLiveReplay } from "./live-replay.ts";
 import { composeShownFrame, createPaintGate, createSeekProgressCoalescer, useComposedWorldSink, usePlaybackPaint, type Playback, type LiveView } from "./playback-paint.ts";
@@ -278,7 +278,10 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     };
     if (upgrade) engine = worker.current = upgrade;
     if (!upgrade && kept) start(kept);
-    else Promise.all([loadEngine(input.settings), restart || upgrade ? undefined : readCheckpoint(project.id).catch(() => undefined)]).then(([, checkpoint]) => {
+    else Promise.all([
+      afterCityPicture(project).then(() => open ? loadEngine(input.settings) : undefined),
+      restart || upgrade ? undefined : readCheckpoint(project.id).catch(() => undefined),
+    ]).then(([, checkpoint]) => {
       if (!open) return;
       try {
         if (checkpoint && prepared.crowdLater) return;

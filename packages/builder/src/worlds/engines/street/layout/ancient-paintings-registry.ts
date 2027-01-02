@@ -1,37 +1,22 @@
-// City-agnostic registry connecting the shared ancient paintings kit to per-city painting datasets.
-// Currently populated for Pompeii; Rome, Athens, and later cities register their own data here without changing controls.
+// Access to the selected city's paintings, shared by map and renderer.
+import { cityPaintingKit } from "#ancient-paintings";
 import type { CityMap } from "./city-map-data.ts";
-import type { CityPaintingsData, PaintingQuad } from "./ancient-paintings-types.ts";
-import { POMPEII_PAINTINGS_DATA } from "./pompeii-paintings-rooms.ts";
-import { resolvePompeiiPaintings, resolvePompeiiPaintingTier, type PlacedCityPaintings } from "./pompeii-paintings-placements.ts";
-import { ROME_PAINTINGS_DATA } from "./rome-paintings-data.ts";
-import { resolveRomePaintings, resolveRomePaintingTier } from "./rome-paintings-placements.ts";
+import type { CityPaintingsData, PaintingQuad, PlacedCityPaintings } from "./ancient-paintings-types.ts";
 
-const CITY_PAINTINGS: Readonly<Record<string, CityPaintingsData>> = {
-  pompeii: POMPEII_PAINTINGS_DATA,
-  rome: ROME_PAINTINGS_DATA,
-};
-
-/** Returns a city's registered painting dataset, or undefined when the city uses no ancient paintings. */
-export function cityPaintingsData(cityId: string): CityPaintingsData | undefined {
-  return CITY_PAINTINGS[cityId];
-}
-
-/** True when a city registers its own ancient paintings and inscriptions kit (replaces generic street signs). */
+/** A city with its own paintings and inscriptions uses them in place of generic street signs. */
 export function hasCityPaintings(cityId: string): boolean {
-  return cityId in CITY_PAINTINGS;
+  return cityId === "rome" || cityId === "pompeii";
 }
 
-/** Resolves all placed wall/floor paintings and inscriptions for `map`, or null if the city has none. */
+export function cityPaintingsData(cityId: string): CityPaintingsData | undefined {
+  return cityPaintingKit(cityId)?.data;
+}
+
 export function resolveCityPaintings(map: CityMap): PlacedCityPaintings | null {
-  if (map.city === "pompeii") return resolvePompeiiPaintings(map);
-  if (map.city === "rome") return resolveRomePaintings(map);
-  return null;
+  return cityPaintingKit(map.city)?.resolve(map) ?? null;
 }
 
-/** Resolves only one painting LOD tier ("street" or "room") on demand for lazy tile streaming. */
+/** Resolve one painting tier when the camera needs it. */
 export function resolveCityPaintingTier(map: CityMap, tier: "street" | "room"): readonly PaintingQuad[] {
-  if (map.city === "pompeii") return resolvePompeiiPaintingTier(map, tier);
-  if (map.city === "rome") return resolveRomePaintingTier(map, tier);
-  return [];
+  return cityPaintingKit(map.city)?.tier(map, tier) ?? [];
 }

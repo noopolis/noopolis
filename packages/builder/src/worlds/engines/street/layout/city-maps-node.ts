@@ -26,6 +26,7 @@ const files: Record<string, CityMapFiles> = {
   "buenos-aires-almagro": buenosAiresAlmagro,
 };
 
+export const cityMapFilesSynchronous = true;
 export const cityMapFiles = (id: string): CityMapFiles | undefined => files[cityFolder(id)];
 export const offlineCityMapText: (id: string) => string | null = () => null;
 export const provideCityMapFiles: (id: string, text: string) => void = () => {};
