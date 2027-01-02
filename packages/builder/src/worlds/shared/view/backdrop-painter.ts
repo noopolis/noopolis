@@ -70,7 +70,7 @@ export function backdropPainter(canvas?: EventTarget, redraw?: () => void): Back
   let trees: TreeSource | null = null, picked: TreeFrame | null = null, plant: Backdrop | null = null;
   let refining: Backdrop | null = null, settle = false;
   // A partial yard has nothing to display. Work between paints, then request one complete frame.
-  let planting: number | undefined;
+  let planting: number | undefined, plantingDay: number | undefined;
   const pauseTrees = () => {
     if (planting !== undefined) cancelAnimationFrame(planting);
     planting = undefined;
@@ -78,7 +78,11 @@ export function backdropPainter(canvas?: EventTarget, redraw?: () => void): Back
   const prepare = () => {
     planting = undefined;
     if (!plant?.prepareTrees) return;
-    if (frameWork(++still >= 3 ? "stillTiles" : "tiles", plant.prepareTrees)) redraw?.();
+    const step = plant.prepareTrees;
+    // The clock may advance between callbacks even with the camera at rest.
+    // Share up to 4 ms of the opening budget until the normal still slice applies.
+    const work = ++still >= 3 ? "stillTiles" : plantingDay === undefined ? "tiles" : "firstFrame";
+    if (frameWork(work, ms => step(work === "firstFrame" ? Math.min(ms, 4) : ms, plantingDay))) redraw?.();
     else planting = requestAnimationFrame(prepare);
   };
   return {
@@ -181,7 +185,9 @@ export function backdropPainter(canvas?: EventTarget, redraw?: () => void): Back
       }
       if (tiles?.pending) pauseTrees();
       if (planting === undefined && ((plant === backdrop && tiles && !tiles.pending) || (!plant && backdrop.tiles.generation && backdrop.trees))) {
-        if (!plant || !backdrop.prepareTrees || frameWork(settling ? "stillTiles" : "tiles", backdrop.prepareTrees)) {
+        const step = backdrop.prepareTrees;
+        plantingDay = plant && step && automaticPhone() && qualityChoice() === "auto" && (globalThis.navigator?.maxTouchPoints ?? 0) > 0 ? day : undefined;
+        if (!plant || !step || frameWork(settling ? "stillTiles" : "tiles", ms => step(ms, plantingDay))) {
           trees = backdrop.trees?.() ?? null;
           plant = null;
         } else if (redraw && typeof requestAnimationFrame === "function") {

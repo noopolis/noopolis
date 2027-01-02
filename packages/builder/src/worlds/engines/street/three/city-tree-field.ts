@@ -2,13 +2,13 @@
 // each tree planted once (city-tree-plan.ts) into square cells, its model by distance and its leaves' stage on a day
 // (city-tree-models.ts), and its 28 instance floats: place and height, turn, leaf colour, the tree flag, width, trunk
 // stretch and fork, lean, and its palette (bark, mottle, blossom, twigs, the sheet and row of its far pictures).
-import { renderLook } from "../../../core/index.ts";
+import { finishSteps, renderLook, type WorkSteps } from "../../../core/index.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { pointInBox } from "../layout/city-map-clip.ts";
 import { croppedMapInfo } from "../layout/city-map-crop.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { pointInRing } from "../layout/city-map-plane.ts";
-import { leafState, plantTrees, treeColor, TREE_VARIANTS, type PlantedTree } from "../layout/city-tree-plan.ts";
+import { leafState, plantTree, treeColor, TREE_VARIANTS, type PlantedTree } from "../layout/city-tree-plan.ts";
 import { TREE_FORMS, TREE_KINDS } from "../layout/city-tree-species.ts";
 import { TREE_CLOSE, TREE_FAR, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
@@ -42,8 +42,8 @@ const farPicture = (kind: TreeKind, blossom: boolean): number => { const look = 
 export const inBlossom = (instances: Float32Array, tree: number): boolean => instances[tree * trafficInstanceFloats + 18] !== instances[tree * trafficInstanceFloats + 20];
 
 /** The tree's 28 instance floats on a day, written at `at`; its leaf stage returned. */
-export function treeInstance(tree: PlantedTree, day: number, out: Float32Array, at: number): GrownStage {
-  const form = TREE_FORMS[tree.kind], fresh = renderLook() === "detailed", state = leafState(tree, day, fresh ? { fresh: FRESH[tree.kind] ?? FRESH_GREEN, early: EARLY[tree.kind] ?? 0 } : undefined);
+export function treeInstance(tree: PlantedTree, day: number, out: Float32Array, at: number, fresh = renderLook() === "detailed"): GrownStage {
+  const form = TREE_FORMS[tree.kind], state = leafState(tree, day, fresh ? { fresh: FRESH[tree.kind] ?? FRESH_GREEN, early: EARLY[tree.kind] ?? 0 } : undefined);
   const blossom = state.blossom && form.leaves.blossom ? treeColor(form.leaves.blossom) : null, share = ["blossom", "cherry", "lapacho", "jacaranda"].includes(tree.kind) ? .77 : .13;
   const leaf = blossom ? state.leaf.map((c, i) => c + (blossom[i]! - c) * share) : state.leaf;
   const base = kinds.indexOf(tree.kind) * layers, leafColor = packed(leaf);
@@ -85,19 +85,29 @@ export function remapReplanted(
 
 /** The map's trees as a field, or null for an empty page. `replanted` gives other places for some, from when it knows them. */
 export function cityTreeField(map: CityMap, skip?: ReadonlySet<number>, replanted?: () => ReadonlyMap<number, Point2 | null> | undefined): TreeSource | null {
-  if (!map.trees.length) return null;
-  const planted = plantTrees(map).map(tree => {
-    const width = birHakeimCrownWidth(map, tree);
-    return width === tree.width ? tree : { ...tree, width };
-  }), count = planted.length;
-  const cells: TreeCell[] = [], byCell = new Map<string, number[]>();
-  planted.forEach((tree, i) => {
-    if (skip?.has(i) || insideParisBirHakeimCanopy(map, tree.x, tree.z)) return;
+  return finishSteps(cityTreeFieldSteps(map, skip, replanted));
+}
+
+// For a phone, include the first day's instance data in the planting budget.
+// A direct call still builds the colours only when the view asks for them.
+export function* cityTreeFieldSteps(map: CityMap, skip?: ReadonlySet<number>, replanted?: () => ReadonlyMap<number, Point2 | null> | undefined, firstDay?: number): WorkSteps<TreeSource | null> {
+  const count = map.trees.length;
+  if (!count) return null;
+  const planted: PlantedTree[] = [], cells: TreeCell[] = [], byCell = new Map<string, number[]>();
+  for (let i = 0; i < count; i++) {
+    if (firstDay !== undefined && i && i % 128 === 0) yield;
+    const raw = plantTree(map, i), width = birHakeimCrownWidth(map, raw);
+    const tree = width === raw.width ? raw : { ...raw, width };
+    planted.push(tree);
+    if (skip?.has(i) || insideParisBirHakeimCanopy(map, tree.x, tree.z)) continue;
     const key = Math.floor(tree.x / TREE_CELL) + "," + Math.floor(tree.z / TREE_CELL), list = byCell.get(key);
     if (list) list.push(i);
     else byCell.set(key, [i]);
-  });
+  }
+  let indexed = 0;
   for (const trees of byCell.values()) {
+    if (firstDay !== undefined && indexed >= 128) { yield; indexed = 0; }
+    indexed += trees.length;
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, floor = Infinity, ceiling = -Infinity;
     for (const i of trees) {
       const t = planted[i]!, reach = t.height * (t.width * .6 + .012 + Math.hypot(t.lean[0], t.lean[1]));
@@ -107,14 +117,20 @@ export function cityTreeField(map: CityMap, skip?: ReadonlySet<number>, replante
     cells.push({ box: [x0, x1, z0, z1], floor, ceiling, trees });
   }
   let day = NaN, look = "", places: ReturnType<NonNullable<typeof replanted>>, stages: Uint8Array, instances: Float32Array;
-  const settle = (on: number): void => {
-    const moved = replanted?.();
-    if (on === day && moved === places && look === renderLook()) return;
+  function* fill(on: number, moved: typeof places): WorkSteps<void> {
     [day, places, look] = [on, moved, renderLook()];
     stages = new Uint8Array(count);
     instances = new Float32Array(count * trafficInstanceFloats);
-    planted.forEach((tree, i) => { stages[i] = STAGES.indexOf(treeInstance(tree, on, instances, i * trafficInstanceFloats)); });
+    for (let i = 0; i < count; i++) {
+      if (i % 128 === 0) yield;
+      stages[i] = STAGES.indexOf(treeInstance(planted[i]!, on, instances, i * trafficInstanceFloats, look === "detailed"));
+    }
     for (const [i, at] of moved ?? []) instances.set(at ? [at[0], planted[i]!.y, at[1]] : [planted[i]!.x, GONE, planted[i]!.z], i * trafficInstanceFloats);
+  }
+  if (firstDay !== undefined) yield* fill(firstDay, replanted?.());
+  const settle = (on: number): void => {
+    const moved = replanted?.();
+    if (on !== day || moved !== places || look !== renderLook()) finishSteps(fill(on, moved));
   };
   return {
     cells, count, stride: trafficInstanceFloats,

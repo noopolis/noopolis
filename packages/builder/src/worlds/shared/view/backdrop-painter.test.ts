@@ -172,6 +172,8 @@ it("gives a still phone time to finish a tile but keeps the normal slice for mot
 });
 
 it("prepares a complete yard without repainting each batch and pauses it while dragging", () => {
+  vi.stubGlobal("navigator", { maxTouchPoints: 5 });
+  vi.stubGlobal("innerWidth", 390);
   const calls = new Map<number, FrameRequestCallback>();
   let next = 0, ready = false;
   vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => { calls.set(++next, fn); return next; });
@@ -184,18 +186,28 @@ it("prepares a complete yard without repainting each batch and pauses it while d
   const redraw = vi.fn(), painter = backdropPainter(undefined, redraw);
   try {
     const camera = plan(2), trees = mockTrees(4);
-    const prepareTrees = vi.fn<(ms: number) => boolean>(() => ready);
+    const prepareTrees = vi.fn<(ms: number, day?: number) => boolean>(() => ready);
     const city = mockBackdrop(mockSource(1), trees, { prepareTrees });
-    const draw = () => painter.frame(city, camera, true);
+    const draw = () => painter.frame(city, camera, true, null, null, [], 173);
     for (let i = 0; i < 10 && !calls.size; i++) draw();
     expect(painter.stats()).toMatchObject({ pending: 1, asyncOnly: true });
-    step();
+    // Several slow frames reduce the ordinary tile allowance to 1 ms. The clock
+    // keeps moving even though the camera is fixed and the tiles have finished.
+    const timeline = { currentTime: 500000 };
+    vi.stubGlobal("document", { timeline });
+    for (let tick = 1; tick <= 5; tick++) {
+      timeline.currentTime += 50;
+      painter.frame(city, camera, true, null, null, [], 173, 0, undefined, [], tick);
+      step();
+      expect(prepareTrees.mock.lastCall).toEqual([4, 173]);
+    }
+    vi.stubGlobal("document", undefined);
     painter.pauseTrees();
     expect(calls.size).toBe(0);
     expect(painter.stats()?.asyncOnly).toBeFalsy();
     expect(draw()?.trees).toBeUndefined();
     for (let i = 0; i < 4; i++) step();
-    expect(prepareTrees.mock.lastCall![0]).toBe(9);
+    expect(prepareTrees.mock.lastCall).toEqual([9, 173]);
     expect(redraw).not.toHaveBeenCalled();
     ready = true;
     step();
