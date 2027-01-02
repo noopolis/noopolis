@@ -307,6 +307,7 @@ export interface LandmarkGlbDraw {
 }
 
 export interface SceneFrame {
+  enteringHome?: boolean;
   flat?: {
     mask(id: string, holder: Object3D): void;
     emit(list: Object3D[], base: RawShaderMaterial, renderer: WebGLRenderer): void;

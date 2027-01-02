@@ -88,3 +88,28 @@ test("idle loaded characters release immediately when leaving to city overview",
   assert.equal(internal.loaded.size, 0);
   layer.dispose();
 });
+
+test("the dressed bodies stay when a room overtakes a download, then the street can ask again", async () => {
+  const load = vi.fn<CharacterSource["load"]>().mockResolvedValue(new Uint8Array([0]));
+  const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const layer = new PersonLayer({ load, prepare: async () => undefined });
+  const pair = [body("mara", "almagro/mara"), body("julian", "almagro/julian")];
+  try {
+    layer.begin(true);
+    assert.equal(layer.others([pair[0]!]).length, 1);
+    layer.begin(true, true);
+    assert.equal(layer.others(pair), pair);
+    await vi.dynamicImportSettled();
+    await settle();
+    assert.equal(errors.mock.calls.length, 0);
+    assert.equal(load.mock.calls.length, 1);
+    assert.equal(layer.others(pair), pair);
+    assert.equal(layer.take(body("visitor", "almagro/lucia")), false);
+    assert.equal(load.mock.calls.length, 2);
+    layer.begin(true);
+    assert.equal(layer.others(pair), pair);
+    assert.deepEqual(load.mock.calls.flat(), ["almagro/mara", "almagro/lucia", "almagro/mara", "almagro/julian"]);
+    await vi.dynamicImportSettled();
+    await settle();
+  } finally { layer.dispose(); }
+});

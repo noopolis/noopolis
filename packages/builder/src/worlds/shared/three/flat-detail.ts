@@ -40,13 +40,14 @@ export class FlatLayer {
   private active = false;
   outgoing: TrafficItem[] = [];
   pending = false;
+  enteringHome = false;
 
   prepare(flat: OpenFlat | undefined, traffic: readonly BodyTraffic[] | undefined, bodies: Parts, seconds: number,
     roster?: ReadonlyMap<string, HomeResident>, joints?: readonly string[]): FlatRoom | undefined {
     this.hidden.clear();
     this.outgoing = [];
     this.pending = false;
-    this.active = false;
+    this.active = this.enteringHome = false;
     if (!flat || !flat.near && renderLook() !== "detailed") { this.dispose(); return; }
     const want = flat.near || !!flat.preload;
     const key = flat.beds[0]?.plan.berths[0]?.id;
@@ -59,6 +60,7 @@ export class FlatLayer {
       }
       this.pending = true;
     }
+    this.enteringHome = !!(flat.near && flat.lockdown && !this.failed && !this.room?.resting && phoneTier());
     if (flat.pending) { this.pending = bodies.pending = true; return; }
     // Let the floor plan finish its small imports before the four larger transfers use the connections.
     if (want && flat.lockdown && !this.failed && typeof window !== "undefined") this.arrival ??= new FlatArrival(phoneTier());
@@ -128,6 +130,6 @@ export class FlatLayer {
     delete this.home;
     delete this.awaySince;
     this.releasing = false;
-    this.active = false;
+    this.active = this.enteringHome = false;
   }
 }
