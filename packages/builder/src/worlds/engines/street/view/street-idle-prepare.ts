@@ -88,18 +88,25 @@ export function idleStreetWork(canvas: HTMLCanvasElement, signal: AbortSignal): 
   const space = canvas.parentElement;
   if (!space || !(globalThis.navigator?.maxTouchPoints > 0) || !automaticPhone() || qualityChoice() !== "auto") return;
   const fingers = new Set<number>(), started = new WeakSet<object>();
-  let idle: IdlePreparer | undefined, background: WorkSteps<void> | undefined;
-  let frame: number | undefined, visible: WorkSteps<void> | undefined;
+  const visible: WorkSteps<void>[] = [], background: WorkSteps<void>[] = [];
+  let idle: IdlePreparer | undefined, frame: number | undefined;
+  function* squares(): WorkSteps<void> {
+    while (background.length) {
+      yield* background[0]!;
+      background.shift();
+    }
+    idle = undefined;
+  }
   const resume = () => {
-    if (fingers.size || signal.aborted) return;
-    if (visible && frame === undefined) frame = requestAnimationFrame(advance);
-    if (background && !idle) idle = createIdlePreparer(background);
+    if (fingers.size || signal.aborted || globalThis.document?.hidden) return;
+    if (visible.length && frame === undefined) frame = requestAnimationFrame(advance);
+    if (background.length && !idle) idle = createIdlePreparer(squares());
   };
   function advance() {
     frame = undefined;
     frameWork("firstFrame", ms => {
       const until = performance.now() + Math.min(ms, 4);
-      while (visible && performance.now() < until) if (visible.next().done) visible = undefined;
+      while (visible.length && performance.now() < until) if (visible[0]!.next().done) visible.shift();
     });
     resume();
   }
@@ -111,22 +118,24 @@ export function idleStreetWork(canvas: HTMLCanvasElement, signal: AbortSignal): 
   const opts = { signal, passive: true, capture: true };
   const lift = (event: PointerEvent) => { fingers.delete(event.pointerId); resume(); };
   space.addEventListener("pointerdown", event => {
-    if (event.pointerType === "touch") { fingers.add(event.pointerId); pause(); }
+    if (event.pointerType !== "touch") return;
+    if (event.isPrimary) fingers.clear();
+    fingers.add(event.pointerId);
+    pause();
   }, opts);
   space.addEventListener("pointerup", lift, opts);
   space.addEventListener("pointercancel", lift, opts);
+  globalThis.document?.addEventListener("visibilitychange", () => {
+    if (document.hidden) { fingers.clear(); pause(); }
+    else resume();
+  }, { signal });
   signal.addEventListener("abort", () => { pause(); visibleWork.delete(canvas); }, { once: true });
-  visibleWork.set(canvas, (key, prepare) => {
+  const enqueue = (queue: WorkSteps<void>[]): PrepareOnce => (key, prepare) => {
     if (started.has(key) || signal.aborted) return;
     started.add(key);
-    visible = prepare();
-    resume();
-  });
-  if (!("requestIdleCallback" in globalThis)) return;
-  return (key, prepare) => {
-    if (started.has(key) || signal.aborted) return;
-    started.add(key);
-    background = (function* () { yield* prepare(); background = undefined; idle = undefined; })();
+    queue.push(prepare());
     resume();
   };
+  visibleWork.set(canvas, enqueue(visible));
+  return "requestIdleCallback" in globalThis ? enqueue(background) : undefined;
 }

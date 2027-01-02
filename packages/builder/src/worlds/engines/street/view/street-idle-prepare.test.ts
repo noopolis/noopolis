@@ -24,7 +24,7 @@ function phone() {
     idle.delete(key);
     fn({ timeRemaining: () => 0, didTimeout: true });
   };
-  const event = (type: string, pointerId: number) => panel.dispatchEvent(Object.assign(new Event(type), { pointerId, pointerType: "touch" }));
+  const event = (type: string, pointerId: number, isPrimary = false) => panel.dispatchEvent(Object.assign(new Event(type), { pointerId, pointerType: "touch", isPrimary }));
   const canvas = { parentElement: panel } as HTMLCanvasElement;
   const start = idleStreetWork(canvas, abort.signal)!;
   expect(visibleStreetWork(canvas)).toBeDefined();
@@ -57,6 +57,48 @@ it("resumes a single queue only after the last finger lifts and drops it on clos
   abort.abort();
   expect(visibleStreetWork(canvas)).toBeUndefined();
   expect(idle.size).toBe(0);
+});
+
+it.each(["visible", "background"])("finishes overlapping %s jobs once, in order, even after a pause", kind => {
+  const { canvas, abort, idle, event, next, start } = phone();
+  const add = kind === "visible" ? visibleStreetWork(canvas)! : start;
+  const calls: number[] = [];
+  function* first() { calls.push(1); yield; calls.push(2); }
+  function* second() { calls.push(3); yield; calls.push(4); }
+  add(first, first);
+  add(second, second);
+  event("pointerdown", 1);
+  event("pointerup", 1);
+  add(first, first);
+  for (let i = 0; i < 8 && idle.size; i++) next();
+  expect(calls).toEqual([1, 2, 3, 4]);
+  expect(idle.size).toBe(0);
+  abort.abort();
+});
+
+it.each(["primary touch", "hidden tab"])("recovers a lost release on a new %s", recovery => {
+  const page = Object.assign(new EventTarget(), { hidden: false });
+  vi.stubGlobal("document", page);
+  const { canvas, abort, idle, event, next } = phone();
+  const done = vi.fn();
+  event("pointerdown", 1, true);
+  event("pointerdown", 2);
+  visibleStreetWork(canvas)!({}, function* () { yield; done(); });
+  if (recovery === "primary touch") {
+    event("pointerdown", 3, true);
+    expect(idle.size).toBe(0);
+    event("pointerup", 3);
+  } else {
+    page.hidden = true;
+    page.dispatchEvent(new Event("visibilitychange"));
+    expect(idle.size).toBe(0);
+    page.hidden = false;
+    page.dispatchEvent(new Event("visibilitychange"));
+  }
+  expect(idle.size).toBe(1);
+  for (let i = 0; i < 3 && idle.size; i++) next();
+  expect(done).toHaveBeenCalledOnce();
+  abort.abort();
 });
 
 it("leaves the old crowd in place through a pinch and switches all seats together", async () => {
