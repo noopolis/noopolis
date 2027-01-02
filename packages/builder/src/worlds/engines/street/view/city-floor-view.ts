@@ -8,6 +8,7 @@ import {
 import type { LocalStairs } from "../../../shared/layout/index.ts";
 import type { BackdropFocus, Span } from "../../../shared/three/index.ts";
 import { floorLining } from "../three/city-floor-lining.ts";
+import { shotWorld } from "../layout/street-shot-world.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { colosseumOpened } from "./colosseum.ts";
 import type { StreetBuilding, StreetScene } from "../layout/street-scene.ts";
@@ -244,7 +245,11 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, cut: ReturnTy
   }
   return {
     cameraFloor, drawFloor,
-    landings: (...args: Parameters<typeof nav.landings>) => nav.landings(args[0], fixed(place) ? [] : args[1], args[2]),
+    indoors(camera: SceneCamera) {
+      const eye = camera.perspective?.eye;
+      return !!(eye && place && last && shotWorld(undefined, { building: place, floor: last.inside.index }).open(eye[0]!, eye[1]!, eye[2]!));
+    },
+    landings: (...args: Parameters<typeof nav.landings>) => nav.landings(args[0], fixed(place) ? [] : args[1], args[2], args[3]),
     open: (id: unknown) => !fixed(place) && nav.open(id),
   };
 }

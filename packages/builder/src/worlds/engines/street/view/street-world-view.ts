@@ -157,6 +157,9 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     } else Object.assign(ui, { cityTourSeen: true, cityTourAsked: false }); // The intro is a town's first view only: a world that opened on a place has had its own.
   }
   function visitUnit(building: StreetBuilding, index: number): void {
+    if (follow.active && camera && floors.indoors(camera)) {
+      follow.dismissInterior(); shots.shot("sky", true); go(building.id, null, building, false, index); return;
+    }
     if (building !== target) return;
     const unit = building.use === "apartments" ? building.unitSites.find(unit => unit.floor === index) : site;
     if (!unit || (site === unit && (!room || room.floor === index))) return;
@@ -172,9 +175,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     inspect(member && ui.selected ? ui.selected : unit.id, false, !!ui.inspectorOpen, true);
   }
   function floorIndex(building: StreetBuilding | null | undefined = target): number {
-    return building && ui.cityFloorPlace === building.id
-      ? Math.max(0, Math.min(ui.cityFloor || 0, building.plan.floors.length - 1))
-      : 0;
+    return building && ui.cityFloorPlace === building.id ? Math.max(0, Math.min(ui.cityFloor || 0, building.plan.floors.length - 1)) : 0;
   }
   function makeCamera(state: StreetUi, bounds: Bounds4, height: number, anchor: Point | null | undefined = state.cityAnchor): SceneCamera {
     const w = space.clientWidth, h = space.clientHeight;
@@ -222,8 +223,10 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     if (pane.dataset["openPlace"] !== openPlace) pane.dataset["openPlace"] = openPlace;
     if (pane.dataset["cutDepth"] !== String(overlay?.amount || 0)) pane.dataset["cutDepth"] = String(overlay?.amount || 0);
     live.draw(view, overlay ?? undefined, (reserved, vitalsOnly) => {
-      const occupied = positionLabels(view, labelInside(inside), district, overlay?.hidden, vitalsOnly ? reserved : [...reserved, ...collectHudObstacles(space)], vitalsOnly);
-      if (!vitalsOnly) floors.landings(view, [overlay?.stairs], occupied);
+      const edge = !vitalsOnly && floors.indoors(view), hud = vitalsOnly ? reserved : [...reserved, ...collectHudObstacles(space)];
+      if (edge) floors.landings(view, [overlay?.stairs], hud, true);
+      const occupied = positionLabels(view, labelInside(inside), district, overlay?.hidden, hud, vitalsOnly);
+      if (!vitalsOnly && !edge) floors.landings(view, [overlay?.stairs], occupied);
     }, !!target || !!landmark || follow.active || shots.firstPerson, activeFocus, occluders.spans, agentPt ? sections : undefined);
     if (moving) live.moveCamera();
     const zoom = zoomReadout(view.w * CITY_UNIT / view.scale, view.scale / worldFit);
@@ -242,11 +245,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     if (!camera || (!building && !destination && !area && id !== project.id)) return false;
     const next = building || destination?.building;
     const from = camera;
-    const before = space.getBoundingClientRect();
-    const focusOnMap = space.contains(document.activeElement);
-    flight.cancel();
-    tip.hide();
-    ui.cityPlan = false;
+    const before = space.getBoundingClientRect(), focusOnMap = space.contains(document.activeElement);
+    flight.cancel(); tip.hide(); ui.cityPlan = false;
     planToggle.setAttribute("aria-pressed", "false");
     tools.hidden = false;
     syncTools();

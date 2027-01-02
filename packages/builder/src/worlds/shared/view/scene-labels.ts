@@ -3,7 +3,7 @@ import { HEAD_GAP_PX, pickTagRise } from "./person-tags.ts";
 
 // A placed label's box in canvas pixels.
 export interface Occupied { x: number; y: number; w: number; h: number }
-export interface LabelOptions { person?: boolean; anchor?: number; room?: boolean; landing?: boolean; head?: boolean; focusedSeat?: boolean; padX?: number; padY?: number }
+export interface LabelOptions { person?: boolean; anchor?: number; room?: boolean; landing?: boolean; edge?: boolean; head?: boolean; focusedSeat?: boolean; padX?: number; padY?: number }
 
 // The transform each label was last given: a label that follows a body every frame writes its style only when it moves.
 const transforms = new WeakMap<HTMLElement, string>();
@@ -34,7 +34,7 @@ export function placeLabel(
   point: { x: number; y: number },
   view: Pick<SceneCamera, "w" | "h">,
   occupied: Occupied[],
-  { person = false, anchor = 0.82, room = false, landing = false, head = false, focusedSeat = false, padX = 3, padY = 2 }: LabelOptions = {},
+  { person = false, anchor = 0.82, room = false, landing = false, edge = false, head = false, focusedSeat = false, padX = 3, padY = 2 }: LabelOptions = {},
 ): void {
   const key = measureKey(el, view);
   let item = measurements.get(el);
@@ -58,6 +58,18 @@ export function placeLabel(
     occupied.push({ x, y, w, h });
     return true;
   };
+  if (edge) {
+    // Stay against the edge, outside the centre where the followed person stands.
+    // The toolbar and playback bar have already reserved their rectangles.
+    const inset = 10, left = inset + item.w / 2, right = view.w - left;
+    for (let gap = inset; gap < view.h / 3; gap += item.h + 6) {
+      for (const y of [gap, view.h - item.h - gap]) {
+        for (const x of [right, left]) if (tryAt(x - point.x, y - point.y + item.h * anchor)) return;
+      }
+    }
+    el.hidden = true;
+    return;
+  }
   if (person) {
     if (pickTagRise((rise) => tryAt(0, -rise * item.h)) >= 0) return;
     // In the chosen room each seat is a control. Keep crowded seat names centred and use the space above them.
