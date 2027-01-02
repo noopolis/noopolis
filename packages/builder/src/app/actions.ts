@@ -3,7 +3,7 @@
 import { entity, isPerson, kind, repairLeads, restoreSociety, sceneHash, setBehavior, setToolContext, type Society } from "@noopolis/model";
 import { toggleTheme } from "@noopolis/ui";
 import { behaviors } from "../worlds/contract/index.ts";
-import { availableProjectName, portableItems, projectFromTemplate, projectTemplates } from "../simulation/catalog/index.ts";
+import { availableProjectName, portableItems, projectFromTemplate, projectTemplates, societyPreset } from "../simulation/catalog/index.ts";
 import { hasLocalLauncher, restoreFolder } from "../simulation/export/index.ts";
 import { installWorldPackage, removeTransportPackage } from "../simulation/world/index.ts";
 import { togglePalette } from "../workbench/editor/index.ts";
@@ -205,7 +205,7 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         break;
       case "start-template":
       case "use-society": {
-        const preset = projectTemplates(session.data).find((p) => p.id === id);
+        const preset = societyPreset(id) ?? projectTemplates(session.data).find((p) => p.id === id);
         if (!preset) throw Error("Choose a project preset.");
         const create = (template: typeof preset): void =>
           openNew(projectFromTemplate(template, availableProjectName(session.data, options.name || template.name)));

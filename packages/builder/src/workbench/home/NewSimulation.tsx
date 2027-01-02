@@ -12,7 +12,8 @@ import {
 import { NewSimulationOptions } from "./NewSimulationOptions.tsx";
 import { NewSimulationRow } from "./NewSimulationRow.tsx";
 import { startClockLine, useSessionClock, type CreateProject } from "./setup-start.ts";
-import { cityStarts, defaultName, TEMPLATE } from "./start-choices.ts";
+import { cityStarts } from "./start-choices.ts";
+import { newSimulationLaunch } from "./new-simulation-launch.ts";
 
 export interface NewSimulationProps {
   data: LibraryWorkspace;
@@ -73,13 +74,9 @@ export function NewSimulation({ data, ui, onCreate }: NewSimulationProps): React
 
   const clock = useSessionClock(design);
 
-  const defaultTitle = active.id === "" || active.id.startsWith("empty-")
-    ? active.name
-    : active.city
-      ? (effectivePopulated && activePreset ? activePreset.name : activeArea?.name ?? active.city.name)
-      : active.templateId && effectivePopulated
-        ? active.name
-        : defaultName(active.worldId ? active.name : undefined, undefined);
+  const launch = newSimulationLaunch(active, { populated: effectivePopulated, preset: activePreset,
+    area: areaId ? { id: areaId, name: activeArea?.name ?? active.city?.name ?? active.name } : undefined });
+  const defaultTitle = launch.name;
 
   const activeDisplayTitle = active.city
     ? (effectivePopulated && activePreset ? activePreset.name : activeArea?.name ?? active.city.name)
@@ -214,14 +211,7 @@ export function NewSimulation({ data, ui, onCreate }: NewSimulationProps): React
 
   function launchFor(item: NewSimItem): void {
     if (openId !== item.id) return;
-    if (activePreset) {
-      const tpl = activePreset.id.startsWith(TEMPLATE) ? activePreset.id.slice(TEMPLATE.length) : activePreset.id;
-      onCreate(launchName, active.kind, "", tpl);
-    } else if (active.templateId && effectivePopulated) {
-      onCreate(launchName, active.kind, "", active.templateId);
-    } else {
-      onCreate(launchName, active.kind, active.worldId, undefined, areaId || undefined);
-    }
+    onCreate(launchName, active.kind, launch.world, launch.template, launch.area);
   }
 
   const summaryLine = `${shortWorldTitle(customName.trim() || activeDisplayTitle)} · ${population} · ${startClockLine(clock)}`;

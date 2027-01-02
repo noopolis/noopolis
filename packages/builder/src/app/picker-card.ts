@@ -16,6 +16,7 @@ export interface PickerCard {
   openingMap?: string | undefined;
   layout?: string | undefined;
   skin?: string | undefined;
+  launch?: { name: string; template: string } | undefined;
 }
 
 export const pickerGroups = [

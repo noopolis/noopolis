@@ -19,7 +19,8 @@ import type { Dispatch, Session, Shell } from "./shell.ts";
 import { bindWorkspace } from "./workspace-events.ts";
 import { browserPreferenceStorage, openWorkspaceData, workspaceStorage } from "./workspace-storage.ts";
 import { readCardData } from "./picker-boot.ts";
-import { clearOpeningEditor, handoffOpeningEditor, showOpeningEditor, warmOpeningFrame } from "./picker-opening.ts";
+import { clearOpeningEditor, handoffOpeningEditor, warmOpeningFrame } from "./picker-opening.ts";
+import { launchPublishedCard, projectLauncher } from "./project-launch.ts";
 
 const pageElement = <T extends Element>(selector: string, type: new () => T): T => {
   const el = document.querySelector(selector);
@@ -40,7 +41,7 @@ function loadSceneStarter(): Promise<SceneStarter> {
   if (!sceneLoading) void warmOpeningFrame();
   return sceneLoading ??= loadNewSimulation().then(({ NewSimulation }) => (sceneStarter = NewSimulation));
 }
-if (document.documentElement.dataset["openingScene"]) void loadSceneStarter().catch(() => {});
+if (document.documentElement.dataset["openingScene"] && !app.querySelector('[data-picker-intent="launch"]')) void loadSceneStarter().catch(() => {});
 await yieldToPage();
 setPreferenceStorage(browserPreferenceStorage);
 const opened = openWorkspaceData();
@@ -170,13 +171,9 @@ const action: Dispatch = async (name, id, options) => {
   if (name === "open-society") await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
   return handlers(await loadWorkbench())(name, id, options);
 };
-const createBlank = (name: string, type: string, world: string, template?: string, area?: string): void => {
-  const card = template && readCardData().find((card) => card.choiceId === "template:" + template && card.kind === "society" && card.layout);
-  if (card) showOpeningEditor(name, card);
-  void (template ? action("start-template", template, { name })
-    : loadWorkbench().then(({ startSimulation }) => projects.openNew(startSimulation(name, type, world, area))))
-    .catch((error: unknown) => { clearOpeningEditor(); report(error); });
-};
+const createBlank = projectLauncher((name, type, world, template, area) => template
+  ? action("start-template", template, { name })
+  : loadWorkbench().then(({ startSimulation }) => projects.openNew(startSimulation(name, type, world, area))), report);
 const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
   persist: projects.persist,
   visitScene,
@@ -270,6 +267,7 @@ function render(keepWorld = false): void {
   }
   const scene = page === "home" && isSceneStart(ui);
   const frame = scene && app.querySelector<HTMLElement>("[data-early-picker]");
+  if (frame && !frame.hasAttribute("data-boot-pending") && launchPublishedCard(frame, createBlank, session.data.favourites.length > 0)) return;
   if (scene && !sceneStarter) {
     void loadSceneStarter().then(() => render(keepWorld), () => sceneError());
     if (!readCardData().length || (frame && frame.closest("[data-shell=static]"))) return;
@@ -360,6 +358,7 @@ const prefetch = (event: Event): void => {
   }
   if (event.target.closest(intents)) loadWorlds().catch(() => {});
 };
+app.addEventListener("noopolis:picker-launch", () => render());
 app.addEventListener("pointerover", prefetch, { passive: true });
 app.addEventListener("focusin", prefetch);
 app.addEventListener("pointerdown", prefetch, { passive: true });

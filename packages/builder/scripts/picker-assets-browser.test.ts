@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
 import { emptyWorkspace } from "@noopolis/model";
 import { test } from "vitest";
-import { buildNewSimItems } from "../src/workbench/home/index.ts";
+import { buildNewSimItems, publishedPickerLaunch } from "../src/workbench/home/index.ts";
 import type { PickerCard } from "../src/app/index.ts";
 import { distFile } from "./dist-driver.ts";
 
@@ -26,6 +26,8 @@ test.skipIf(!process.env.NOOPOLIS_PLAYWRIGHT)("the built picker matches the ship
   assert.deepEqual(cards.map(({ choiceId, name, section, description, countLabel }) =>
     ({ choiceId, name, section, description, countLabel })), live.map(({ choiceId, name, section, description, countLabel }) =>
     ({ choiceId, name, section, description, countLabel })));
+
+  assert.deepEqual(cards.map(({ launch }) => launch), live.map(publishedPickerLaunch));
 
   const files = [...new Set(html.match(/assets\/picker-(boot|critical)-[a-f0-9]+\.(?:css|js)/g))];
   assert.equal(files.length, 2);

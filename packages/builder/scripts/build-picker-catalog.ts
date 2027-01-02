@@ -23,6 +23,7 @@ export async function buildPickerPackage(includeOpeningMap = false, includeOpeni
       contents: `
         import { emptyWorkspace, ownLayout, ownSkin } from "@noopolis/model";
         import { buildNewSimItems, formatKindCounts } from "./src/workbench/home/new-simulation-items.ts";
+        import { publishedPickerLaunch } from "./src/workbench/home/new-simulation-launch.ts";
         ${includeOpeningMap ? 'import { buildOpeningMap } from "./scripts/picker-opening-map.ts";' : ""}
         ${includeOpeningDetails ? 'import { bakeOpeningCityDetails } from "./src/worlds/contract/index.ts";' : ""}
         globalThis.location = new URL(${JSON.stringify(virtualOrigin)});
@@ -38,6 +39,7 @@ export async function buildPickerPackage(includeOpeningMap = false, includeOpeni
           cover: item.thumbSrc.replace(${JSON.stringify(virtualOrigin)}, ""),
           layout: ownLayout(item.design, item.design),
           skin: ownSkin(item.design, item.design),
+          launch: publishedPickerLaunch(item),
         })));
       `,
     },
