@@ -20,6 +20,8 @@ const TEST_CODE = [TEST, TEST_SUPPORT];
 const LEAF_SCRIPTS = "^packages/builder/scripts/([a-z-]+-driver\\.ts|verify-clearance\\.mjs)$";
 const REGISTRY_READER = "^packages/builder/scripts/marketplace(-source|-picks)?\\.js$";
 // Files that run on their own rather than being imported.
+// Blender invokes these two Node tools directly. Their mesh simplifier is a build dependency.
+const SERVICE_BAKES = `${SRC}worlds/shared/three/service-(crew|shell)\\.ts$`;
 const ENTRY_POINTS = [
   `${SRC}app/entry\\.ts$`, // index.html
   `${SRC}simulation/live/live-(runtime|input)\\.ts$`, // bundled into the live engine worker by scripts/build-browser-engines.ts
@@ -28,6 +30,7 @@ const ENTRY_POINTS = [
   "^packages/builder/scripts/mind-session-worker\\.ts$", // one worker per society, started when a mind run opens
   `${SRC}simulation/(live/engine|export/check)-payload-browser\\.ts$`, // #engine-payload and #check-payload under the browser condition
   `${SRC}worlds/engines/street/layout/city-maps-browser\\.ts$`, // #city-maps under the browser condition
+  SERVICE_BAKES,
   `${SRC}worlds/shared/three/body-files-browser\\.ts$`, // #body-models under the browser condition
   `${SRC}worlds/shared/three/person-files-browser\\.ts$`, // #person-characters under the browser condition
   `${SRC}worlds/shared/three/venue-files-browser\\.ts$`, // #venue-models under the browser condition
@@ -228,10 +231,17 @@ module.exports = {
       to: { couldNotResolve: true, pathNot: "^astro:" }, // Astro virtual modules
     },
     {
+      name: "service-bakes-are-entry-points",
+      comment: "Only Blender starts the service vehicle tools. No application module imports them.",
+      severity: "error",
+      from: {},
+      to: { path: SERVICE_BAKES },
+    },
+    {
       name: "not-to-dev-dep",
       comment: "Shipped code may not rely on a devDependency.",
       severity: "error",
-      from: { path: PRODUCTION, pathNot: [...TEST_CODE, "^packages/noopolis/bin/start\\.ts$"] },
+      from: { path: PRODUCTION, pathNot: [...TEST_CODE, SERVICE_BAKES, "^packages/noopolis/bin/start\\.ts$"] },
       to: { dependencyTypes: ["npm-dev"], dependencyTypesNot: ["type-only"] },
     },
     {

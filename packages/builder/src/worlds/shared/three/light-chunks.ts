@@ -20,15 +20,24 @@ uniform highp float lightRise;
 uniform highp vec2 lightSources;
 uniform vec3 lightAccent;
 uniform highp vec4 beacons[4];
-vec3 barLight(highp vec3 p,highp vec4 b,vec3 tint){
+vec3 barLight(highp vec3 p,highp vec4 b,vec4 tint){
   highp vec3 d=p-b.xyz;
-  float f=max(0.,1.-dot(d,d)*b.w);
-  return tint*f*f*.66;
+  float r2=dot(d,d)*b.w, f=max(0.,1.-r2);
+  if(tint.a>0.){
+    // The light bar shields the body below it. Only the paint beside the
+    // lenses catches a trace. The street and walls see the outward pulse.
+#ifdef AUTHORED_SURFACE
+    return tint.rgb*.027*(1.-smoothstep(.0008,.005,r2));
+#else
+    return tint.rgb*f*f*.105;
+#endif
+  }
+  return tint.rgb*f*f*.66;
 }
 vec3 responseLight(highp vec3 p){
   if(beacons[0].w==0.)return vec3(0.);
-  vec3 spill=barLight(p,beacons[0],beacons[1].rgb);
-  if(beacons[2].w>0.)spill+=barLight(p,beacons[2],beacons[3].rgb);
+  vec3 spill=barLight(p,beacons[0],beacons[1]);
+  if(beacons[2].w>0.)spill+=barLight(p,beacons[2],beacons[3]);
   return spill;
 }
 const vec3 LIGHT_LAMP=vec3(${lamplight.map(glsl).join(",")});

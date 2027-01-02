@@ -295,7 +295,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
     if (item.alpha === 0) continue;
     if (item.body?.bed) covered = true;
     if (item.body) consider(item.body, item, item, null);
-    if (item.riders?.length) for (const rider of item.riders) consider(rider, item, item, null, rider);
+    if (item.riders?.length) for (const rider of item.riders) if (!rider.fitted) consider(rider, item, item, null, rider);
   }
   function considerFurnishings(part: CityMesh, layer?: L): void {
     if (!part.robotBodies.length) return;

@@ -7,6 +7,7 @@ import { drivingDistance, type Vehicle } from "./street-car-range.ts";
 import { lookModel } from "./body-look-models.ts";
 import { carRider, type CarSpot } from "./car-riders.ts";
 import { paintOf, registeredPaint, type StreetCarId, type StreetCarPlacement } from "./street-car-catalog.ts";
+import { fleetPart } from "./vehicle-assets.ts";
 import { fleetNumbers } from "./city-road-vehicles.ts";
 import { vehicleOccupants } from "./vehicle-occupants.ts";
 import { phoneTier } from "./quality.ts";
@@ -40,15 +41,27 @@ export function drivingLook(city: string, model: string, id: string, road?: Road
 }
 
 export class StreetDrivers {
+  readonly contacts: { at: TrafficItem["at"]; yaw: number; width: number; length: number }[] = [];
   readonly vehicles = new Map<StreetCarPlacement, Vehicle>();
   readonly riders: BodyInstance[] = [];
 
   // The original vehicle stays on screen until its replacement has actually loaded.
   take(traffic: readonly TrafficItem[], city: string, view: SceneCamera, ready: (car: StreetCarPlacement, dist: number) => boolean): readonly TrafficItem[] {
     this.vehicles.clear();
+    this.contacts.length = 0;
     const eye = view.perspective?.eye;
     if (!eye || phoneTier()) return traffic;
     for (const item of traffic as readonly Vehicle[]) {
+      const service = item.fleet?.pose.response?.model ?? (!item.fleet && "riders" in item ? fleetPart(item.mesh)?.name : undefined);
+      if (service === "berlin-police" || service === "new-york-ambulance" || service === "flatbed") {
+        const { at, turn } = item;
+        if (Math.hypot(at[0]! - eye[0]!, at[1]! - eye[1]!, at[2]! - eye[2]!) < 26) {
+          this.contacts.push({ at, yaw: Math.atan2(turn[1]!, turn[0]!) - Math.PI / 2,
+            width: service === "berlin-police" ? 1.91 : 2.28,
+            length: service === "berlin-police" ? 4.65 : service === "flatbed" ? 9 : 6.05 });
+        }
+        continue;
+      }
       const dist = drivingDistance(item, view);
       if (!Number.isFinite(dist)) continue;
       const { at, turn } = item, fleet = item.fleet!, model = item.model!, taxi = model === "taxi";
