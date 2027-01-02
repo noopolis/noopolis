@@ -80,3 +80,19 @@ test("Follow selects a close-up only at home, cuts on room changes and respects 
   assert.ok(view()?.perspective);
   assert.equal(camera.mode, "closeup");
 });
+
+test("the phone lens refits on resize, rests between frames and keeps the viewer's zoom", () => {
+  const shots = cameraShots(), room = { building: {}, floor: 0 } as ShotRoom;
+  const subject: ShotSubject = { at: [0, 0, 0], height: 1, heading: 0, homePosture: "seated" };
+  let checks = 0;
+  const view = (w: number, zoom = 1) => shots.aim("closeup", subject, room, { ...NO_OFFSET, zoom }, 1,
+    () => { checks++; return { open: () => true }; }, () => {}, false, w, 720)!;
+  const desktop = view(1440), phone = view(360);
+  assert.ok(phone.fov > desktop.fov);
+  assert.deepEqual(phone.eye, desktop.eye);
+  assert.equal(view(360), phone);
+  assert.equal(checks, 2);
+  const closer = view(360, 2);
+  assert.equal(closer.fov, phone.fov);
+  assert.notDeepEqual(closer.eye, phone.eye);
+});

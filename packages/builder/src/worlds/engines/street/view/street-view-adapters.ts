@@ -27,6 +27,7 @@ interface PoseSource {
   interiorScale?: unknown;
   heading?: unknown;
   posture?: unknown;
+  sit?: ActorPose["sit"];
   rest?: unknown;
   inside?: unknown;
 }
@@ -40,6 +41,7 @@ export function actorPose(pose: PoseSource | null | undefined): ActorPose | unde
     ...(typeof offstage === "boolean" && { offstage }),
     ...(typeof scale === "number" && { scale }),
     ...(typeof interiorScale === "number" && { interiorScale }),
+    ...(pose.sit && { sit: pose.sit }),
     ...(typeof posture === "string" && { posture }),
     ...(posture === "sleeping" && typeof pose.rest === "object" && pose.rest !== null
       && "awake" in pose.rest && pose.rest.awake === true && { awake: true }),
