@@ -12,9 +12,10 @@ const flax: RGB = [111 / 255, 158 / 255, 156 / 255], selvedge: RGB = [.35, .50, 
 const tau = Math.PI * 2;
 const stitches = Array.from({ length: rows + 1 }, (_, j) => {
   const t = j / rows;
+  // Carry the dye over the roll so it reads against the white mattress from the foot of the bed.
   const stripeRow = j === 5 || j === 10 || j === rows - 3;
   return { t, band: j < bandRows, crest: 1 - smooth(.55, 1, t),
-    color: j === 0 || j === 6 ? binding : stripeRow ? stripe : j < 7 ? white : j === 8 ? selvedge : flax };
+    color: j === 0 || j === 8 ? selvedge : j < 3 ? flax : stripeRow ? stripe : j === 6 ? binding : j < 7 ? white : flax };
 });
 const looseness = Float64Array.from(stitches, ({ t }) => 1 - smooth(0, .23, t));
 const creases = new Float32Array((cols + 1) * (rows + 1) * 3);
