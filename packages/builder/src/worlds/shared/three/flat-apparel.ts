@@ -5,6 +5,7 @@ import { roomLightChunk } from "./room-light-chunks.ts";
 import { homeLight } from "./flat-light.ts";
 import { lidDeclare, lidFragment, lidVertex, measureLids, toneDeclare } from "./flat-lids.ts";
 import { nightFragment, nightVertex } from "./flat-night.ts";
+import { flatSock } from "./flat-socks.ts";
 import { Pieces } from "./flat-utensils.ts";
 import type { ResidentMetrics } from "./library/near.ts";
 import type { HomeResident } from "./library/split.ts";
@@ -131,7 +132,7 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
         if(inBed>.5 && normal.z>-.9) p-=unfold(normal.xy)*.008*(1.-smoothstep(.36,.42,abs(p.x)))*max(smoothstep(.08,.13,abs(p.x)),1.-smoothstep(1.12,1.2,p.y));` : ""}
         ${shut && face ? nightVertex(face) : ""}
         ${hatVert}
-        ${sockCond}
+        ${own && !tall ? flatSock : ""}${sockCond}
       // The soft sock follows the ankle and rounds off at the toes.
       float toe=smoothstep(.04,.19,p.z);
       float ankle=sign(p.x)*${ankleX};
@@ -163,6 +164,8 @@ ${shut ? lidFragment(shut) : ""}
   if(inBed>.5){
     vec3 nightshirt=${shirtCloth};
     vec3 leggings=vec3(.235,.176,.207);
+    // Only the heel spike occupies this pair of islands.
+    if(vKind==0 && vUv.y>.125 && vUv.y<.17 && abs(vUv.x-.5)>.20 && abs(vUv.x-.5)<.2355) discard;
     if(vUv.x<.012 && abs(vUv.y-.521)<.011 && local.y>1.36 && local.y<1.4) discard;
     // The leg islands flank the inside of the hem on both texture maps.
     if(vKind==0 && vUv.y>.752 && w.z>.5){

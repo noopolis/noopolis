@@ -7,6 +7,7 @@ import type { HomeResident } from "./library/split.ts";
 import { armTwist, residentClothes, updateHands } from "./flat-body.ts";
 import { clothes, fittedRims, giveWay, nightStyle, shareRoomLight, Spectacles } from "./flat-apparel.ts";
 import { primeRoom } from "./flat-fade.ts";
+import { sockDrop } from "./flat-socks.ts";
 import { mattressTop } from "./flat-furniture.ts";
 import { Attention, between, breathAt, heavyLids } from "./flat-life.ts";
 import { HeldProps, placeProp, propFrame } from "./flat-props.ts";
@@ -192,7 +193,7 @@ class Resident {
   show(item: TrafficItem, draw: ResidentDraw, sleeping: boolean, seconds: number, floor: number): Mesh | undefined {
     if (!this.ready()) return;
     this.air.value = draw.air = draw.sleep || this.build.home ? 0 : breathAt(seconds, draw.id);
-    const { at, turn, scale } = item, home = this.build.home, metrics = home ? this.body!.metrics : undefined;
+    const { turn, scale } = item, home = this.build.home, metrics = home ? this.body!.metrics : undefined;
     // On the way into the deep sofa the hands are still empty.
     if (draw.prop && (!draw.lounge || (draw.surfaces?.settled ?? 1) === 1)) this.held = { item, draw, floor };
     else delete this.held;
@@ -203,6 +204,9 @@ class Resident {
     this.foam.value = draw.targets?.palms ? smooth(3, 4, wash) - smooth(8.7, 10, wash) : 0;
     if (draw.sleep?.night) draw.outline = this.outline ??= pillowOutline(this.body!.rows.mesh, this.dressed ? this.build.tall : undefined);
     this.size = scale * poseResident(this.data, this.dressed ? { ...draw, fittedHands: true } : draw, this.build.tall, metrics, home?.choice.size);
+    const drop = this.dressed && sleeping && !this.build.tall && draw.rest.kind !== "seated"
+      ? sockDrop(draw.sleep?.exit ?? 1) * this.size : 0;
+    const at = drop ? [item.at[0]!, item.at[1]! - drop, item.at[2]!] as Triple : item.at;
     if (this.dressed) { this.twist.update(this.data); updateHands(this.body!, this.data, at, this.size); }
     this.contacts.update(this.data, at, turn, this.size, floor, this.build.tall, this.dressed, metrics?.ankleX);
     this.motion.needsUpdate = true;

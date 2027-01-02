@@ -6,6 +6,7 @@ import { bedMotion, restLegLength, sleeperMatrices, type BedCover } from "../lay
 import { lookModel } from "./body-look-models.ts";
 import { preloadBodyModels } from "./body-models.ts";
 import { cuffWrist } from "./flat-hand.ts";
+import { heelHeight, sockDrop } from "./flat-socks.ts";
 import { mattressTop } from "./flat-furniture.ts";
 import { poseResident, restJoints, tuckedIn } from "./flat-rig.ts";
 import { nightAt, type SleeperMotion } from "./sleep-poses.ts";
@@ -78,7 +79,8 @@ function checkMotion(tall: boolean, minute: number, entry: boolean, alone = fals
       }
       if (exit >= .73) {
         for (const z of [0, .16]) {
-          const sole = point(j + 2, new Vector3(heel.x, 0, heel.z + z));
+          const sole = point(j + 2, new Vector3(heel.x, tall ? 0 : heelHeight, heel.z + z));
+          if (!tall) sole.y -= sockDrop(exit);
           assert.ok(Math.abs(sole.y - floor) < .001, "sole " + label);
         }
       }

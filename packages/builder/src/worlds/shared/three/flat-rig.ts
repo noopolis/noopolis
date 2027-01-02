@@ -9,6 +9,7 @@ import { bone, sleeperMatrices, rigTargets, type PartFrame, type PersonCharacter
 import { applyHand, cuffWrist } from "./flat-hand.ts";
 import { closeHand, type Grip, type HandProp, type PropFrame } from "./flat-fingers.ts";
 import { followWrist, holdProp, holdTool, reachCounter, turnWithGrip, type ToolHold } from "./flat-holds.ts";
+import { heelHeight, sockDrop } from "./flat-socks.ts";
 import { mattressTop } from "./flat-furniture.ts";
 import { turnHead, type Heed } from "./flat-life.ts";
 import { aim, applySample, armFrames, limitWrist, sampleElbow, solveArm, type BodySample } from "./flat-limbs.ts";
@@ -318,7 +319,8 @@ function writePose(dst: Int16Array, draw: ResidentDraw, taller: boolean, metrics
     let foot = aim(heel, heel.clone().add(joint(0, -.048, .166)), f, toe);
     if (rise && draw.sleep) {
       const lapKnee = taller ? k.clone() : k;
-      riseLeg(rise, pelvis, thigh, knee, heel, h, k, f, floor);
+      const sole = draw.fittedHands && !taller ? heelHeight - sockDrop(rise) : 0;
+      riseLeg(rise, pelvis, thigh, knee, heel, h, k, f, floor - sole);
       facingProp = riseArm(draw.sleep, sign, pelvis, floor + mattressTop * metre / scale, h, lapKnee, s, w, tip, pole, !taller);
     }
     if (sample?.elbows) pole.copy(sample.elbows[i]);
