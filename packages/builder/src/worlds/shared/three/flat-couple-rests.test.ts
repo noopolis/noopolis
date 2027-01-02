@@ -50,15 +50,17 @@ function open(thing?: Thing, fault?: Fault, times = Infinity) {
     },
     render: ({ children }: Scene) => { const what = children.at(-1)!, of = kindOf(what); if (fails("drawing throws", of, what)) throw new Error("no drawing"); drawn[of].push(what); } });
   let next: ReturnType<typeof setTimeout> | undefined, room: FlatRoom | undefined;
+  const shares: number[] = [];
   const queue = (): void => { next ??= setTimeout(paint, 16); };
   const paint = (): void => {
     next = undefined; page.paints++;
     room = layer.prepare(flat, [], { pending: false }, 0);
+    shares.push(room?.fade.near.value ?? 0);
     try { if (room && !room.ready) { room.mask("guest", guest); room.emit([], base, card); room.prime(card, eye); } } catch (e) { cut.push(e); }
     if (layer.pending) queue();
   };
   const stops = [onLibraryLoaded(queue), onRetryWake(queue)];
-  const page = { paints: 0, asked, drawn, late, cut, get room() { return room!; }, close(): void { for (const stop of stops) stop(); clearTimeout(next); layer.dispose(); base.dispose(); } };
+  const page = { paints: 0, shares, asked, drawn, late, cut, get room() { return room!; }, close(): void { for (const stop of stops) stop(); clearTimeout(next); layer.dispose(); base.dispose(); } };
   pages.push(page); queue();
   return page;
 }
@@ -78,6 +80,15 @@ it("opens where all is well, and rests", async () => {
   const page = open(); await comes(() => !!page.room?.ready); await pass(1000);
   expect(page.cut).toEqual([]); expect(page.asked.keepsake).toHaveLength(1); expect(page.drawn.body).toHaveLength(2); expect(page.drawn.fade).toHaveLength(2);
   expect(await paintsIn(page, 30_000)).toBe(0);
+});
+
+it("changes from stand-ins to both residents in one frame on the first visit", async () => {
+  const page = open();
+  await comes(() => page.room?.fade.near.value === 1);
+  const first = page.shares.findIndex(share => share > 0);
+  expect(first).toBeGreaterThan(0);
+  expect(new Set(page.shares.slice(first))).toEqual(new Set([1]));
+  expect(page.cut).toEqual([]);
 });
 
 const things: readonly Thing[] = ["keepsake", "body", "fade"], faults: readonly Fault[] = ["compile throws", "drawing throws", "hangs"];

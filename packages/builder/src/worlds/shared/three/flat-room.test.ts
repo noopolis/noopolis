@@ -1,7 +1,7 @@
 // The things of a furnished room that get their programs ahead of the first visit, one after the other: whichever of them fails,
 // the room neither cuts a frame off nor stops at it for good. A room with a kitchen; its two people are always on their way.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { PerspectiveCamera, RawShaderMaterial, type Object3D, type Scene, type WebGLRenderer } from "three";
+import { Mesh, PerspectiveCamera, RawShaderMaterial, type Object3D, type Scene, type WebGLRenderer } from "three";
 import { clearRetryPause } from "../../core/index.ts";
 import { linenAt, type OpenFlat, type PlacedBed, type PlacedFixture } from "../layout/index.ts";
 import { FlatRoom } from "./flat-room.ts";
@@ -70,4 +70,45 @@ it("hears nothing of a thing that comes after the room was left", async () => {
   const { late, frames, leave } = visit(0, "hangs"); let news = 0;
   await frames(); await vi.advanceTimersByTimeAsync(15_000); leave(); const stop = onLibraryLoaded(() => { news++; });
   late[0]!(); await vi.advanceTimersByTimeAsync(60_000); stop(); expect(news).toBe(0);
+});
+
+it("a new floor mesh replaces the old table while the same room stays open", () => {
+  const room = new FlatRoom(), material = new RawShaderMaterial();
+  const figures = new Map([["galley/table", [[0, 3] as const]]]);
+  const draw = (vertices: Float32Array) => {
+    room.prepare({ ...flat });
+    room.dining.add(vertices, figures, flat);
+    const list: Object3D[] = [];
+    room.dining.emit(list, material);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toBeInstanceOf(Mesh);
+    return list[0] as Mesh;
+  };
+  const vertices = new Float32Array(18), first = draw(vertices);
+  const dropped = vi.fn();
+  first.geometry.addEventListener("dispose", dropped);
+  expect(draw(vertices)).toBe(first);
+  expect(draw(vertices.slice())).not.toBe(first);
+  expect(dropped).toHaveBeenCalledOnce();
+  room.dispose(); material.dispose();
+});
+
+it("applies the current chair slide on the first frame of a replacement floor mesh", () => {
+  const room = new FlatRoom(), material = new RawShaderMaterial();
+  const figures = new Map([["galley/chairs", [[0, 6] as const]]]);
+  const draw = () => {
+    room.prepare({ ...flat });
+    room.dining.move([]);
+    const vertices = new Float32Array(36);
+    for (let i = 0; i < 6; i++) vertices[i * 6] = i < 3 ? -1 : 1;
+    room.dining.add(vertices, figures, flat);
+    const list: Object3D[] = [];
+    room.dining.emit(list, material);
+    expect(list).toHaveLength(1);
+    const attr = (list[0] as Mesh).geometry.getAttribute("position");
+    expect(attr.getX(0)).toBeCloseTo(-1 - .3 * .71);
+    expect(attr.getX(3)).toBeCloseTo(1 + .3 * .71);
+  };
+  draw(); draw();
+  room.dispose(); material.dispose();
 });

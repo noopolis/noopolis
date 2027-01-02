@@ -110,6 +110,7 @@ export class FlatRoom {
 
   prepare(flat: OpenFlat, roster?: ReadonlyMap<string, HomeResident>, joints?: readonly string[]): void {
     if (this.flat && this.flat.fixtures !== flat.fixtures) this.releaseFixtures();
+    this.dining.begin();
     this.flat = flat;
     if (flat.lockdown && typeof window !== "undefined") void prepareDining().catch(() => {});
     this.roster = roster;

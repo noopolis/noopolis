@@ -52,10 +52,11 @@ export class RoomFade {
   /** Ready for a step that only a painted frame takes. */
   get busy(): boolean { return this.warming && !this.stuck && this.compiling?.done !== false; }
 
-  request(close: boolean, now = performance.now()): number {
+  request(close: boolean, now = performance.now(), immediate = false): number {
     const delta = Math.max(0, now - this.updated) / 220;
     this.updated = now;
-    if (this.active) this.near.value = Math.max(0, Math.min(1, this.near.value + (this.toward ? delta : -delta)));
+    if (immediate) this.near.value = Number(close);
+    else if (this.active) this.near.value = Math.max(0, Math.min(1, this.near.value + (this.toward ? delta : -delta)));
     this.toward = close;
     this.far.value = this.near.value - 1;
     if (!this.active) this.restore();

@@ -212,3 +212,22 @@ test("Palacio Raggio lifts its open-storey window glass so windows stay transpar
     }
   }
 });
+
+test("zooming across both detail thresholds keeps the open home's fixture placements", async () => {
+  const project = validateSociety(registryDocument("society/scene-covid-couple"));
+  await loadStreetData(project);
+  const scene = cityMapScene(project, false, false);
+  const home = need(scene.places.get("home-mara-julian"), "home").building;
+  const cut = cutawayBuilder(scene.mesh, () => 0);
+  const open = (scale: number) => {
+    assert.ok(cut.ready(home, [3], 0, false, scale));
+    return need(cut(home, 3, 1, 0), "open floor");
+  };
+  const front = open(42), above = open(26), side = open(37);
+  assert.deepEqual([front.detail, above.detail, side.detail], ["near", "far", "near"]);
+  assert.notEqual(front.mesh, above.mesh);
+  assert.ok(front.inside.fixtures?.length);
+  assert.ok(front.inside.fixtures === above.inside.fixtures && above.inside.fixtures === side.inside.fixtures);
+  cut.forget(home.id);
+  assert.ok(open(42).inside.fixtures !== front.inside.fixtures);
+});
