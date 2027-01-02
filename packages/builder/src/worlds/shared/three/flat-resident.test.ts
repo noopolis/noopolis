@@ -6,6 +6,7 @@ import { bedMotion, linenAt, restSkeleton, type OpenFlat, type PlacedBed } from 
 import type { BodyTraffic } from "./body-parts.ts";
 import type { TrafficItem } from "./scene-input.ts";
 import { FlatPeople } from "./flat-people.ts";
+import { FlatRoom } from "./flat-room.ts";
 import { crowdFragment, crowdVertex } from "./library/shader.ts";
 import { FlatTasks } from "./flat-tasks.ts";
 import { FlatLayer } from "./flat-detail.ts";
@@ -261,4 +262,47 @@ test("a resident's eyes really close: the shader of the body gets the shut lids 
     await vi.waitFor(() => assert.ok(people.ready));
     assert.deepEqual([lids(false), lids(true), lids(false), lids(true, bedMotion(bed.cover, bed.id, 180))], [0, 1, 0, 1]);
   } finally { people.dispose(); for (const mesh of made.values()) { mesh.geometry.dispose(); mesh.material.dispose(); } vi.restoreAllMocks(); }
+});
+
+test("both residents follow the room light across evening, sleep and daylight seeks", async () => {
+  const room = new FlatRoom(), base = new RawShaderMaterial(), { people } = room;
+  const measures = { armZ: .118, legZ: .051, legR: .049, tune: .095 };
+  const items = ["almagro/mara", "almagro/julian"].map(id => ({
+    id, at: [0, .31, 0], turn: [0, 1], scale: 1, roomLight: 4,
+    character: { id, character: id, measures, rest: restSkeleton("standing", measures), legs: .385, metre: .709, time: 0, blink: false, talk: 0 },
+  } as unknown as TrafficItem));
+  const plan = { keeper: bed, berths: [bed], start: 452, replace: 562, habit: "make" as const };
+  const floor: OpenFlat["floor"] = { ceiling: 2, partitions: [], passages: [], frame: {
+    x: 0, z: 0, yaw: 0, levels: [0, 2], rings: [[[-2, -2], [2, -2], [2, 2], [-2, 2]]],
+    layout: { scale: 1, room: [4, 4], rows: 1, hall: [-1, 1], hallRun: [-2, 2], stairX: -2 },
+  } };
+  const load = vi.mocked(loadResidentBody).mockReset();
+  load.mockImplementation(async (_, uniforms) => {
+    const layers = [0, 1].map(() => new RawShaderMaterial({ uniforms: { ...uniforms }, vertexShader: crowdVertex(true), fragmentShader: crowdFragment(true) }));
+    const mesh = new Mesh(new BufferGeometry(), layers);
+    return { ready: () => true, rows: { mesh, begin() {}, add() {}, send() {} },
+      dispose() { mesh.geometry.dispose(); layers.forEach(layer => layer.dispose()); } } as unknown as NonNullable<Awaited<ReturnType<typeof loadResidentBody>>>;
+  });
+  const before = heads.ready;
+  heads.ready = true;
+  try {
+    for (const [minute, lamps] of [[1200, 1], [180, 0], [545, 1], [1200, 1], [545, 1]] as const) {
+      const flat: OpenFlat = { beds: [linenAt(plan, minute)], fixtures: [], floor, near: true, lockdown: true };
+      room.prepare(flat);
+      room.emit([], base, {} as WebGLRenderer);
+      const { surface } = room;
+      assert.ok(surface.uniforms.homeField);
+      surface.uniforms.homeLamps!.value = lamps;
+      await vi.waitFor(() => assert.ok(people.ready));
+      assert.equal(people.update(items, new Map(), 0, flat).length, 0);
+      const list: Object3D[] = [];
+      people.emit(list, surface);
+      const bodies = list.filter((m): m is Mesh<BufferGeometry, RawShaderMaterial[]> => m instanceof Mesh && Array.isArray(m.material));
+      assert.equal(bodies.length, 2);
+      for (const body of bodies) for (const layer of body.material) {
+        for (const key of ["homeLamps", "homeField"]) assert.equal(layer.uniforms[key], surface.uniforms[key], key + " at minute " + minute);
+      }
+    }
+    assert.equal(load.mock.calls.length, 2);
+  } finally { room.dispose(); base.dispose(); heads.ready = before; }
 });

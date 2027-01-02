@@ -10,6 +10,17 @@ import type { ResidentMetrics } from "./library/near.ts";
 import type { HomeResident } from "./library/split.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
+// Seeking can rebuild the room while both bodies stay loaded. Use the same
+// lamp switch and light map as the room that supplies their faces.
+export function shareRoomLight(mesh: Mesh, room: RawShaderMaterial): void {
+  const light = room.uniforms;
+  if (!light.homeField) return;
+  for (const layer of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+    if (!(layer instanceof RawShaderMaterial) || layer.uniforms.homeField === light.homeField) continue;
+    for (const key in light) if (key.startsWith("home")) layer.uniforms[key] = light[key]!;
+  }
+}
+
 export interface ApparelStyle {
   readonly metrics: ResidentMetrics;
   readonly hair: readonly [number, number, number];
