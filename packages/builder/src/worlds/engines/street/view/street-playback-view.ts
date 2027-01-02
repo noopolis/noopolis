@@ -127,7 +127,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   const space = canvas.parentElement, hoverAbort = new AbortController();
   const pixelRatio = streetPixelRatio(queue, hoverAbort.signal);
   const stage = trafficStage(live, queue, hoverAbort.signal), prepare = idleStreetWork(canvas, hoverAbort.signal);
-  let stationStands = false, labelsPending = false;
+  let stationStands = false, labelsPending = false, opening = !!city.mesh.backdrop;
   const move = touchView(space, hoverAbort.signal, painter, () => queue(true), function* (view) {
     const drawn = yield* live.trafficSteps(2, undefined, view, ui.selected, stationStands, queue);
     yield;
@@ -193,7 +193,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const ready = (owner: string): boolean => landmarkModels.some(m => m.owner === owner && painter.landmarkReady?.(m.id)), hbfGlbReady = ready("hauptbahnhof");
     const replacedKeys = [...(hbfGlbReady && cityMap ? hbfReplacedKeys(cityMap) : []), ...stationsReplacedKeys(cityMap, ready), ...stoneReplacedKeys(cityMap, ready, city.mesh.backdrop?.partsOf)];
     const slice = !!city.mapCity && !!live.frame && !ui.cityTourPlaying;
-    const drawn = stage.draw(slice, cut, camera, ui.selected, stationStands = hbfGlbReady, changedCamera);
+    const drawn = stage.draw(slice, cut, camera, ui.selected, stationStands = hbfGlbReady, changedCamera, opening);
     if (!drawn) { labelsPending ||= changedCamera; return; }
     changedCamera ||= labelsPending;
     labelsPending = false;
@@ -287,9 +287,9 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     if (pane.dataset.drawnCharacters !== characters) pane.dataset.drawnCharacters = characters;
     const mapTiles = painter.tiles();
     if (mapTiles) {
-      const held = String(mapTiles.resident);
+      if (!mapTiles.pending) opening = false;
+      const held = String(mapTiles.resident), pending = String(mapTiles.pending);
       if (pane.dataset.mapTiles !== held) pane.dataset.mapTiles = held;
-      const pending = String(mapTiles.pending);
       if (pane.dataset.mapTilesPending !== pending) pane.dataset.mapTilesPending = pending;
       if (mapTiles.pending && !mapTiles.asyncOnly) queue(); else cityStands();
       if (city.drawnDetailParts !== undefined && Number(pane.dataset.mapDetailParts) !== city.drawnDetailParts) pane.dataset.mapDetailParts = String(city.drawnDetailParts);

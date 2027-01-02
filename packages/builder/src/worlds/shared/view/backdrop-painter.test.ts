@@ -207,3 +207,38 @@ it("prepares a complete yard without repainting each batch and pauses it while d
     vi.unstubAllGlobals();
   }
 });
+
+it("finishes the opening map on a stationary phone even when the clock ticks every frame", () => {
+  vi.stubGlobal("navigator", { maxTouchPoints: 5 });
+  vi.stubGlobal("innerWidth", 360);
+  const timeline = { currentTime: 500000 };
+  vi.stubGlobal("document", { timeline });
+  let clock = 0;
+  const now = vi.spyOn(performance, "now").mockImplementation(() => clock);
+  const painter = backdropPainter();
+  try {
+    const source = mockSource(1), camera = plan(2);
+    const city = mockBackdrop({ ...source, levels: [{ ...source.levels[0]!, size: 100, from: 1.5,
+      *buildInSteps() {
+        for (let i = 0; i < 32; i++) { clock++; yield; }
+        return { flats: new Float32Array(60) };
+      },
+    }] }, mockTrees(4));
+    for (let tick = 1; tick <= 10; tick++) {
+      timeline.currentTime += 50;
+      painter.frame(city, camera, true, null, null, [], 106, 0, undefined, [], tick);
+    }
+    expect(painter.stats()?.resident).toBe(1);
+    // Let the new tile finish its fade after it becomes resident.
+    for (let tick = 11; tick <= 20; tick++) {
+      clock += 50;
+      timeline.currentTime += 50;
+      painter.frame(city, camera, true, null, null, [], 106, 0, undefined, [], tick);
+    }
+    expect(painter.stats()?.pending).toBe(0);
+  } finally {
+    painter.clear();
+    now.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});

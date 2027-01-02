@@ -7,6 +7,7 @@ import type { StreetLive } from "./street-live.ts";
 import type { DrawnTraffic } from "./street-walkers.ts";
 
 const allowance = 12;
+const empty: DrawnTraffic = { items: [], crowd: [], dots: null, drawnWalkers: 0, drawnDots: 0, drawnRobots: 0 };
 
 // A label or layout refresh can ask the camera for the same view in a new object.
 function sameView(a: SceneCamera | undefined, b: SceneCamera): boolean {
@@ -16,6 +17,7 @@ function sameView(a: SceneCamera | undefined, b: SceneCamera): boolean {
 
 export function trafficStage(live: StreetLive, again: () => void, signal: AbortSignal) {
   let work: WorkSteps<DrawnTraffic> | undefined;
+  let shown: DrawnTraffic | undefined;
   let clock: number | undefined, spent = 0;
   let latest: (() => void) | undefined, wake = 0;
   let previous: SceneCamera | undefined, selected: string | null | undefined, stands = false;
@@ -43,6 +45,7 @@ export function trafficStage(live: StreetLive, again: () => void, signal: AbortS
       latest = undefined;
       if (wake) { cancelAnimationFrame(wake); wake = 0; }
       if (work && next) { latest = next; return true; }
+      shown = undefined;
       cancel();
       return false;
     },
@@ -53,19 +56,21 @@ export function trafficStage(live: StreetLive, again: () => void, signal: AbortS
       spent += performance.now() - start;
       return pending;
     },
-    draw(active: boolean, cut: Parameters<StreetLive["traffic"]>[0], camera: SceneCamera, id: string | null | undefined, station: boolean, requestedCamera = false) {
+    draw(active: boolean, cut: Parameters<StreetLive["traffic"]>[0], camera: SceneCamera, id: string | null | undefined, station: boolean, requestedCamera = false, opening = false) {
       if (!active || cut || camera.perspective || !(globalThis.navigator?.maxTouchPoints > 0) || !automaticPhone() || qualityChoice() !== "auto") {
-        previous = undefined;
+        previous = shown = undefined;
         cancel();
         return live.traffic(cut, camera, id, station, again);
       }
       const changed = !sameView(previous, camera);
+      const restart = changed || selected !== id || stands !== station;
+      if (!opening || restart) shown = undefined;
       previous = camera;
       if (requestedCamera && changed) {
         cancel();
         return live.traffic(cut, camera, id, station, again);
       }
-      if (changed || selected !== id || stands !== station) work = undefined;
+      if (restart) work = undefined;
       selected = id; stands = station;
       begin();
       work ??= live.trafficSteps(2, undefined, camera, id, station, again);
@@ -73,10 +78,16 @@ export function trafficStage(live: StreetLive, again: () => void, signal: AbortS
       while (spent < allowance) {
         const part = work.next();
         spent = before + performance.now() - start;
-        if (part.done) { cancel(); return part.value; }
+        if (part.done) {
+          cancel();
+          if (opening) shown = part.value;
+          return part.value;
+        }
       }
       again();
-      return undefined;
+      // Until the first map is ready, keep painting it behind the last complete
+      // traffic picture. The next batch continues with its original clock.
+      return opening ? shown ?? empty : undefined;
     },
   };
 }
