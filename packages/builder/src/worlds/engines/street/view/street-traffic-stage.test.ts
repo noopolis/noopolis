@@ -156,7 +156,7 @@ it("uses the street repaint for each intermediate position and stops on pause", 
   vi.useFakeTimers();
   const { controller, timeline } = setup();
   const frame = (x: number) => ({ crowd: [], items: [], drawnWalkers: 1, drawnRobots: 0, drawnDots: 1,
-    dots: { count: 1, ids: ["one"], data: new Float32Array([x, 0, 0, 2, 1, 0, 0, 1, 0, 0]) } });
+    dots: { count: 1, ids: ["one"], cars: new Set(["one"]), data: new Float32Array([x, 0, 0, 2, 1, 0, 0, 1, 0, 0]) } });
   let x = 0, now = 0;
   vi.mocked(performance.now).mockImplementation(() => now);
   const live = { trafficSteps: () => inOneStep(() => frame(x)) };

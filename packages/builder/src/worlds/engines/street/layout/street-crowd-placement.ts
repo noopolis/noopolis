@@ -9,7 +9,7 @@ import {
 } from "./street-crowd-index.ts";
 import { polylineLinkLoads } from "./street-crowd-links.ts";
 import { groupFormationOffset } from "./street-group-formation.ts";
-import { CROWD_REACH, placeLanes, spreadLoads, type CrowdTour } from "./street-crowd-lanes.ts";
+import { CROWD_REACH, placeLanes, spreadLoads, type CrowdTour, type LanePoint } from "./street-crowd-lanes.ts";
 import { COMPANY } from "./street-crowd-places.ts";
 import { othersAlong, type Standing } from "./street-crowd-others.ts";
 import { crowdId, draw, hashString, increment, mixSeed } from "./street-crowd-random.ts";
@@ -47,6 +47,7 @@ export interface VisibleCrowdInput {
   readonly eye?: ArrayLike<number> | undefined;
   /** Share of anonymous pavement parties to show when they are only dots. */
   readonly share?: number | undefined;
+  readonly walks?: Map<string, LanePoint> | undefined;
   readonly maxTotal?: number | undefined;
   readonly maxPerPlace?: number | undefined;
   /**
@@ -262,7 +263,7 @@ export function* visibleCrowdSteps(input: VisibleCrowdInput, budgetMs = Infinity
         const x = input.eye[0]!, z = input.eye[2]!;
         for (const poly of index.polylines) if (poly.minX < x + FIRST && poly.maxX > x - FIRST && poly.minZ < z + FIRST && poly.maxZ > z - FIRST) room.of(poly);
       }
-      const lanes = { room, share: input.share, busy: busyAt(input.minute), others: othersAlong(input.others ?? []), bounds, view, seedHash, renderTick, baseSpeed, groups, bands: COMPANY, emit };
+      const lanes = { room, walks: input.walks, share: input.share, busy: busyAt(input.minute), others: othersAlong(input.others ?? []), bounds, view, seedHash, renderTick, baseSpeed, groups, bands: COMPANY, emit };
       for (let p = 0; p < index.polylines.length && placed < maxTotal; p++) {
         if (budgetMs !== Infinity && p % 256 === 0) yield;
         const poly = index.polylines[p]!;

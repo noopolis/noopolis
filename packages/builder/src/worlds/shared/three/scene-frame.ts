@@ -78,7 +78,6 @@ export interface BodyBatch {
 
 // Flat packed far-walker dot instances (DOT_INSTANCE_FLOATS per dot) drawn in one instanced call.
 export interface DotDraw {
-  readonly ids?: readonly string[] | undefined;
   readonly data: Float32Array;
   readonly count: number;
 }
