@@ -16,7 +16,7 @@ import { onSurveyedStreet, prepareTransitCars, stationHallTrains, transitConsist
 import { cityMapLoaded } from "../layout/city-map-data.ts";
 import { groundStreetPoses } from "./street-ground-poses.ts";
 import { GROUND_Y, ROAD_Y } from "../layout/city-map-levels.ts";
-import { appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock, type SessionTrafficInput, type ViewRoadTraffic } from "../layout/street-traffic-placement.ts";
+import { roadTrafficSteps, buildSessionRoadTraffic, roadClock, type SessionTrafficInput, type ViewRoadTraffic } from "../layout/street-traffic-placement.ts";
 import { ancientStreetTraffic } from "../three/ancient-street-traffic.ts";
 import { parseLiftService } from "../layout/street-lift-service.ts";
 import { crowdClock } from "../layout/street-walk-pace.ts";
@@ -27,7 +27,7 @@ import { streetFleet } from "../layout/street-vehicles.ts";
 import { streetLampPools, type LampStream } from "../layout/street-lights.ts";
 import { waitingRiders } from "../layout/street-platform-crowd.ts";
 import { stationWindow } from "./street-station-window.ts";
-import { createPlatformFlows } from "./street-platform-flows.ts";
+import { createPlatformSteps } from "./street-platform-flows.ts";
 import { mergeStationPlatformWalkers } from "./street-platform-waiters.ts";
 import { hauptbahnhofCrowdPoses } from "./berlin-hbf-crowd.ts";
 import { clearOfOpenHall, hbfLampLit, hbfOpenAir, hbfUnderStreet } from "../three/berlin-hbf-platforms.ts";
@@ -117,7 +117,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   let cachedSentimentFrame: unknown = null, cachedSentiments: Readonly<Record<string, LiveAgentSentiment>> | undefined;
   const scale = drawScale(city), street = city.residentScale ?? 1, roadMoment = roadClock();
   const responses = emergencyTraffic(project.id, scale, sirens);
-  const driveSide = cityDriveSide(city.mapCity), streetLamps = streetLampPools(city), platformFlows = createPlatformFlows(city);
+  const driveSide = cityDriveSide(city.mapCity), streetLamps = streetLampPools(city), platformFlows = createPlatformSteps(city);
   const cohortDoor: CohortDoor = (placeId) => {
     if (!placeId) return undefined;
     const building = city.places.get(placeId)?.building ?? city.buildings.get(placeId);
@@ -341,7 +341,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const people = wearsLibrary(city.mapCity, canvas, camera) ? { unit: unitOfBodies(scale), romans: wearsRomans(city.mapCity) } : undefined, held = people && libraryPeople(canvas, people.romans);
       const library = held && { ...people, of: held, wears: (id: string) => looks(id) === "person" && !looks.character?.(id), dress: held.dress && ((id: string, child?: boolean) => held.dress!(id, outfitFor(looks, id), looks.profile?.(id)?.presents, child)) };
       const roadBodies = roadView && road && frame
-        ? appendRoadTrafficPoses(roadView, vehicleTraffic, {
+        ? yield* roadTrafficSteps(roadView, vehicleTraffic, {
           crowdAt: frame.crowd?.at,
           parkedAt: frame.parkedAt,
           flowsByProfile: frame.flows?.byProfile ?? frame.crowd?.byProfile,
@@ -355,7 +355,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const frameVehicles = openUnderground
         ? baseVehicles.map(v => isVisibleUndergroundVehicle(v, openUnderground, maxDepthMetres) ? { ...v, underground: false } : v)
         : baseVehicles;
-      const near = overlay ? undefined : stationWindow(camera), exchange = platformFlows(walkersNow, frameVehicles, renderTick, Math.min(5, tickSec), near);
+      const near = overlay ? undefined : stationWindow(camera), exchange = yield* platformFlows(walkersNow, frameVehicles, renderTick, Math.min(5, tickSec), near);
       drawnVehicles = exchange.vehicles;
       yield;
       const waiting = mergeStationPlatformWalkers(city.mapCity, map, frame?.crowd?.at, departureBoards.circuits(tickSec), departureBoards.vehicles(), exchange.walkers, renderTick, tickSec, scale, hallOpen(map, camera), near)

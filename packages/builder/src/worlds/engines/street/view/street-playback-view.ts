@@ -126,7 +126,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   let cameraDirty = false, hoveredAgent: string | null = null, hoverRaf = 0;
   const space = canvas.parentElement, hoverAbort = new AbortController();
   const pixelRatio = streetPixelRatio(queue, hoverAbort.signal);
-  const stage = trafficStage(live, queue, hoverAbort.signal), prepare = idleStreetWork(canvas, hoverAbort.signal);
+  const stage = trafficStage(live, queue, hoverAbort.signal, painter.moveCamera), prepare = idleStreetWork(canvas, hoverAbort.signal);
   let stationStands = false, labelsPending = false, opening = !!city.mesh.backdrop;
   const move = touchView(space, hoverAbort.signal, painter, () => queue(true), function* (view) {
     const drawn = yield* live.trafficSteps(2, undefined, view, ui.selected, stationStands, queue);

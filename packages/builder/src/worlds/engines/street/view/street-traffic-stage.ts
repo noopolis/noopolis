@@ -15,12 +15,12 @@ function sameView(a: SceneCamera | undefined, b: SceneCamera): boolean {
     a.right.every((x, i) => x === b.right[i]) && a.down.every((x, i) => x === b.down[i]);
 }
 
-export function trafficStage(live: StreetLive, again: () => void, signal: AbortSignal) {
+export function trafficStage(live: StreetLive, again: () => void, signal: AbortSignal, repeat?: (view: SceneCamera) => void) {
   let work: WorkSteps<DrawnTraffic> | undefined;
   let shown: DrawnTraffic | undefined;
   let clock: number | undefined, spent = 0;
   let latest: (() => void) | undefined, wake = 0;
-  let moved = false;
+  let moved = false, resuming = false;
   let previous: SceneCamera | undefined, selected: string | null | undefined, stands = false;
   const begin = () => {
     const now = globalThis.document?.timeline?.currentTime;
@@ -28,6 +28,7 @@ export function trafficStage(live: StreetLive, again: () => void, signal: AbortS
   };
   const cancel = () => {
     work = undefined;
+    resuming = false;
     if (latest && !wake) wake = requestAnimationFrame(() => {
       const next = latest;
       wake = 0; latest = undefined;
@@ -76,6 +77,7 @@ export function trafficStage(live: StreetLive, again: () => void, signal: AbortS
         return live.traffic(cut, camera, id, station, again);
       }
       if (restart) work = undefined;
+      resuming = afterMove || (resuming && !restart);
       selected = id; stands = station;
       begin();
       work ??= live.trafficSteps(2, undefined, camera, id, station, again);
@@ -89,6 +91,8 @@ export function trafficStage(live: StreetLive, again: () => void, signal: AbortS
           return part.value;
         }
       }
+      // Keep using the last complete GPU buffers while the new street catches up.
+      if (resuming && !opening) repeat?.(camera);
       again();
       // Until the first map is ready, keep painting it behind the last complete
       // traffic picture. The next batch continues with its original clock.

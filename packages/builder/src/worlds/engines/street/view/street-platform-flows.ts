@@ -1,4 +1,5 @@
 // Named travellers transfer through a real carriage doorway. Platform and cabin share a single visible body.
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import type { StationWindow } from "./street-station-window.ts";
 import { inFootprint } from "../../../shared/layout/index.ts";
 import { fleetPassengerSeats, type TrafficPose } from "../../../shared/three/index.ts";
@@ -76,7 +77,11 @@ function stationFlights(map: CityMap, platforms: Platforms, hall: BirHakeimTrack
   return (ride) => mappedFlights(ride, decks);
 }
 
-export function platformRides(pose: Exchange, city: string, map: CityMap, platforms: Platforms, secondsPerTick: number): PlatformRide[] {
+export function platformRides(...args: Parameters<typeof rideSteps>): PlatformRide[] {
+  return finishSteps(rideSteps(...args));
+}
+
+function* rideSteps(pose: Exchange, city: string, map: CityMap, platforms: Platforms, secondsPerTick: number): WorkSteps<PlatformRide[]> {
   const boarding = transferIds(pose, true), alighting = transferIds(pose, false);
   if (!boarding.size && !alighting.size) return [];
   const fleet = placedFleet(pose, city, map);
@@ -149,21 +154,29 @@ export function platformRides(pose: Exchange, city: string, map: CityMap, platfo
   }
   const flights = rides.length ? stationFlights(map, platforms, hall) : undefined;
   if (flights) for (const ride of rides) {
+    // Every new route sees the stairs and crossings reserved by earlier travellers.
+    yield;
     const after = (ride.start + timeRide(ride).end)/(ride.secondsScale ?? 1);
     ride.access = platformAccess(ride, flights(ride), secondsPerTick, after, reserved, rides);
   }
   return rides;
 }
 
-export function createPlatformFlows(city: Pick<StreetScene, "mapCity" | "mapArea" | "residentScale" | "bodyScale">) {
+export function createPlatformFlows(city: Parameters<typeof createPlatformSteps>[0]) {
+  const steps = createPlatformSteps(city);
+  return (...args: Parameters<typeof steps>) => finishSteps(steps(...args));
+}
+
+export function createPlatformSteps(city: Pick<StreetScene, "mapCity" | "mapArea" | "residentScale" | "bodyScale">) {
   const cache = new Map<string, { key: string; rides: PlatformRide[] }>();
   let platforms: Platforms | undefined;
-  return (walkers: StreetPose[], vehicles: readonly TrafficPose[], tick: number, secondsPerTick: number, near?: StationWindow) => {
+  return function* (walkers: StreetPose[], vehicles: readonly TrafficPose[], tick: number, secondsPerTick: number, near?: StationWindow) {
     const flows: StreetPose[] = [], ids = new Set<string>();
     let observed: Set<string> | undefined;
-    const frameVehicles = vehicles.map((body): TrafficPose => {
+    const frameVehicles: TrafficPose[] = [];
+    for (const body of vehicles) {
       const v: Exchange = body, walkingPassengers: string[] = [];
-      if (!v.id || !city.mapCity || !cityMapLoaded(city.mapCity)) return v;
+      if (!v.id || !city.mapCity || !cityMapLoaded(city.mapCity)) { frameVehicles.push(v); continue; }
       const map = cityMapFor(city.mapCity, city.mapArea);
       platforms ??= stationPlatforms(map);
       for (const exchange of [v.upcomingExchange ?? v, ...(v.recentExchanges ?? [])]) {
@@ -182,7 +195,7 @@ export function createPlatformFlows(city: Pick<StreetScene, "mapCity" | "mapArea
           secondsPerTick, pose.at, pose.heading, pose.railSeats ?? pose.passengers, pose.priorRailSeats ?? pose.priorPassengers]);
         let item = cache.get(slot);
         if (item?.key !== key) {
-          const rides = platformRides(pose, city.mapCity, map, platforms, secondsPerTick);
+          const rides = yield* rideSteps(pose, city.mapCity, map, platforms, secondsPerTick);
           item = { key, rides };
           if (rides.length) cache.set(slot, item);
         }
@@ -198,8 +211,8 @@ export function createPlatformFlows(city: Pick<StreetScene, "mapCity" | "mapArea
           flows.push(flow); ids.add(flow.id); walkingPassengers.push(flow.id);
         }
       }
-      return walkingPassengers.length ? { ...v, walkingPassengers } : v;
-    });
+      frameVehicles.push(walkingPassengers.length ? { ...v, walkingPassengers } : v);
+    }
     return { walkers: flows.length ? [...walkers.filter(w => !ids.has(w.id)), ...flows] : walkers, vehicles: frameVehicles };
   };
 }
