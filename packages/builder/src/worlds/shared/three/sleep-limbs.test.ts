@@ -6,7 +6,8 @@ import { bedMotion, restLegLength, sleeperMatrices, type BedCover } from "../lay
 import { lookModel } from "./body-look-models.ts";
 import { preloadBodyModels } from "./body-models.ts";
 import { cuffWrist } from "./flat-hand.ts";
-import { heelHeight, sockDrop } from "./flat-socks.ts";
+import { peopleMotion } from "./people-motion.ts";
+import { heelHeight, sockDrop, walkingDrop } from "./flat-socks.ts";
 import { mattressTop } from "./flat-furniture.ts";
 import { poseResident, restJoints, tuckedIn } from "./flat-rig.ts";
 import { nightAt, type SleeperMotion } from "./sleep-poses.ts";
@@ -100,3 +101,22 @@ for (const tall of [false, true]) {
     checkMotion(tall, 862, false);
   });
 }
+
+test("the lower sock stays on the floor throughout the walk from bed", () => {
+  const look = lookModel("person", "mara", "standing")!;
+  const skin = look.near[0]!.skin!, { rest, measures } = skin;
+  const data = new Int16Array(67 * 8), metre = unit / (berth * look.scale);
+  for (let step = 0; step < 48; step++) {
+    const time = step * Math.PI / 24;
+    const pose = peopleMotion(skin, Math.sin(time), Math.cos(time), [], {});
+    poseResident(data, { character: "", id: "mara", rest, measures, pose, metre,
+      legs: restLegLength(rest), time, blink: false, talk: 0, fittedHands: true }, false);
+    const drop = walkingDrop(data);
+    const soles = [61, 64].map((foot) => {
+      const turn = new Quaternion().fromArray(data, foot * 8).normalize();
+      const sole = new Vector3(foot === 61 ? .168 : -.168, heelHeight, .14).applyQuaternion(turn);
+      return sole.y + data[foot * 8 + 5]! * 4 / 32767 - drop;
+    });
+    assert.ok(Math.abs(Math.min(...soles)) < .0002, "step " + step);
+  }
+});

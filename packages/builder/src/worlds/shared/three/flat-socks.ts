@@ -8,6 +8,14 @@ export function sockDrop(exit: number) {
   return heelHeight * smooth(.82, 1, exit);
 }
 
+// A long stride can place both feet out of reach. In a standing pose
+// both soles stay horizontal, so their packed Y translations give the
+// clearance below each foot. Keep the higher foot free to swing.
+export function walkingDrop(motion: Int16Array) {
+  const support = Math.min(motion[61 * 8 + 5]!, motion[64 * 8 + 5]!);
+  return heelHeight + support * 4 / 32767;
+}
+
 // Use the shoe's own surface. Raise the forefoot to the heel, flatten
 // the platform and fold the heel spike into the sole. Fade at the ankle
 // on both sides of the seam between the shin and the foot.

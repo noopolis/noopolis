@@ -7,7 +7,7 @@ import type { HomeResident } from "./library/split.ts";
 import { armTwist, residentClothes, updateHands } from "./flat-body.ts";
 import { clothes, fittedRims, giveWay, nightStyle, shareRoomLight, Spectacles } from "./flat-apparel.ts";
 import { primeRoom } from "./flat-fade.ts";
-import { sockDrop } from "./flat-socks.ts";
+import { sockDrop, walkingDrop } from "./flat-socks.ts";
 import { mattressTop } from "./flat-furniture.ts";
 import { Attention, between, breathAt, heavyLids } from "./flat-life.ts";
 import { HeldProps, placeProp, propFrame } from "./flat-props.ts";
@@ -205,8 +205,9 @@ class Resident {
     if (draw.sleep?.night) draw.outline = this.outline ??= pillowOutline(this.body!.rows.mesh, this.dressed ? this.build.tall : undefined);
     this.size = scale * poseResident(this.data, this.dressed ? { ...draw, fittedHands: true } : draw, this.build.tall, metrics, home?.choice.size);
     const drop = this.dressed && sleeping && !this.build.tall && draw.rest.kind !== "seated"
-      ? sockDrop(draw.sleep?.exit ?? 1) * this.size : 0;
+      ? (draw.sleep ? sockDrop(draw.sleep.exit) : walkingDrop(this.data)) * this.size : 0;
     const at = drop ? [item.at[0]!, item.at[1]! - drop, item.at[2]!] as Triple : item.at;
+    if (drop && this.held) this.held.item = { ...item, at };
     if (this.dressed) { this.twist.update(this.data); updateHands(this.body!, this.data, at, this.size); }
     this.contacts.update(this.data, at, turn, this.size, floor, this.build.tall, this.dressed, metrics?.ankleX);
     this.motion.needsUpdate = true;
