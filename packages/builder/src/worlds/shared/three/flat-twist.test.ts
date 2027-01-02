@@ -4,6 +4,22 @@ import { handData } from "./flat-hand-data.ts";
 import { armTwist, forearms } from "./flat-twist.ts";
 
 describe("distributed forearm rotation", () => {
+  it("raises the hem only when both thighs fold relative to the pelvis", () => {
+    const pose = new Int16Array(67 * 8), twist = armTwist(true);
+    function rotate(joint: number, degrees: number) {
+      const q = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), degrees * Math.PI / 180);
+      pose.set(q.toArray().map(x => Math.round(x * 32767)), joint * 8);
+      twist.update(pose);
+      return twist.uniforms.seated.value;
+    }
+    rotate(0, 30);
+    rotate(59, 30);
+    expect(rotate(62, 30)).toBe(0);
+    expect(rotate(59, -60)).toBe(0);
+    expect(rotate(62, .5)).toBeCloseTo(.5, 3);
+    expect(rotate(62, -60)).toBe(1);
+  });
+
   for (const tall of [false, true]) it(`keeps the wrist while unwinding the elbow, tall=${tall}`, () => {
     const bind = tall ? forearms.tall : forearms.small;
     const pose = new Int16Array(67 * 8), twist = armTwist(tall);

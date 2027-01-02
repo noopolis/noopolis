@@ -1,7 +1,8 @@
 // The body of a resident as one sees it from arm's length: the clothes and hands of a library body with rounder shapes and
 // pictures of their own, without a head. It wears a real head (heads/); without one the whole body of the library stands in.
-import { LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace, Texture } from "three";
+import { BufferAttribute, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace, Texture } from "three";
 import type { IUniform, RawShaderMaterial } from "three";
+import { openPack, unzip } from "./library/pack.ts";
 import { handShapes } from "./flat-hand-shapes.ts";
 import { armShader } from "./flat-twist.ts";
 import { loadHeadFile } from "#real-heads";
@@ -15,7 +16,9 @@ export function swapped(shader: string, part: string, by: string): string {
 
 /** The picture is already linear, the three zones (skin, upper, lower) are one map, and folds lie on a square. `cavity`: how open a place is. */
 export function tailored(material: Pick<RawShaderMaterial, "vertexShader" | "fragmentShader">): void {
-  material.vertexShader = swapped(swapped(material.vertexShader, "void main(){", "uniform sampler2D picture; out float cavity;\nvoid main(){"), "nearBody(p,j,P,N);", "nearBody(p,j,P,N); cavity=normal.w; if(normal.z<-.9) vPaint=vec4(textureLod(picture,uv,0.).rgb,1.);");
+  material.vertexShader = swapped(swapped(material.vertexShader, "void main(){", "uniform sampler2D picture; out float cavity; in vec3 seatOffset; uniform float seated;\nvoid main(){"), "nearBody(p,j,P,N);", "nearBody(p,j,P,N); cavity=normal.w; if(normal.z<-.9) vPaint=vec4(textureLod(picture,uv,0.).rgb,1.);");
+  // A signed 0.4 mm offset at each corner runs before skinning. The arms and hands have zero offset.
+  material.vertexShader = swapped(material.vertexShader, "atRest(p,n);", "atRest(p,n); p+=seatOffset*(seated*.0004);");
   const posed = "void posed(int j,vec3 p,vec3 n,out vec3 P,out vec3 N){";
   material.vertexShader = swapped(material.vertexShader, posed, `${armShader}\n${posed} unwind(j,p,n);`);
   let own = swapped(material.fragmentShader, "void main(){", "in float cavity;\nvoid main(){");
@@ -40,6 +43,11 @@ export async function residentClothes(file: string, uniforms: Record<string, IUn
   const [bytes, { nearResident, readNear }] = await Promise.all([loadHeadFile(file + (phone ? "-home-small" : "-home")), import("./library/near.ts")]);
   if (!bytes) return;
   const data = await readNear(bytes), body = nearResident(data, uniforms, { open: (part) => open(part, part === data.picture), dispose() {} });
+  const { part } = openPack(bytes);
+  const seat = new Int8Array(await unzip(part("seated")));
+  const geometry = body.rows.mesh.geometry;
+  if (seat.length !== geometry.getAttribute("position").count * 3) throw new Error("Invalid seated garment shape");
+  geometry.setAttribute("seatOffset", new BufferAttribute(seat, 3));
   for (const material of body.rows.mesh.material as RawShaderMaterial[]) tailored(material);
   await handShapes(body, bytes, file === "jumper-beige", uniforms.viewEye);
   return body;
