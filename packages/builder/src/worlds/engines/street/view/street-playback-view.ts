@@ -35,6 +35,7 @@ import { idleStreetWork } from "./street-idle-prepare.ts";
 import { trafficStage } from "./street-traffic-stage.ts";
 import { trafficEntities, vehicleStates } from "./street-vehicle-states.ts";
 import { streetActivity } from "./street-activity.ts";
+import { captureStreetTraffic } from "./street-traffic-capture.ts";
 import { openingTileTraffic } from "./street-opening-tiles.ts";
 // The view state the playback reads and the map layers picker writes.
 export interface PlaybackUi extends DistrictUi {
@@ -84,6 +85,7 @@ export interface StreetPlayback {
 }
 const noVehicles: Pick<VehicleSnapshot, "vehicles" | "parked" | "driving" | "waiting"> = { vehicles: 0, parked: 0, driving: 0, waiting: 0 };
 const isActor = (item: TrafficInstance): item is TrafficInstance & StreetActor => item.vehicleId === undefined || typeof item.vehicleId === "string";
+// A moving resident needs another picture, and its name moves with it in the same frame.
 export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetScene, project: Society, live: StreetLive, painter: ScenePainter,
   toolbar: HTMLElement, ui: PlaybackUi, redrawCamera: () => void, inspectDriver: (driver: string) => void): StreetPlayback {
   let early: Parameters<StreetPlayback["set"]> | null = null, disposed = false, frameVersion = 0;
@@ -113,6 +115,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   const districts = streetDistrictControls(canvas, city, project, ui, () => queue());
   const stationCount = [...(city.transit?.stations.values() || [])].filter(s => s.terminal).length;
   pane.dataset.transitStations = String(stationCount);
+  // What the scene was dressed in ("lamp:torch rail:cart-ruts"), so a test can read the costume instead of the pixels.
   pane.dataset.dressing = [...(city.dressed ?? [])].sort().join(" ");
   const fleet = vehicleDisplay(panel);
   fleet.inspect = inspectDriver;
@@ -159,26 +162,10 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     if (hoveredAgent) { hoveredAgent = null; if (ui.showVitals) labels?.(districts.reserved, true); }
   }, { signal: hoverAbort.signal });
   let hiddenCaptureActors: Set<string> | undefined;
-  if (new URLSearchParams(location.search).get("capture") === "landing") {
-    window.addEventListener("noopolis:capture-traffic", (event) => {
-      if (!(event instanceof CustomEvent) || !camera) return;
-      const view = camera;
-      const items = entities.flatMap((item) => {
-        if (!item.at || item.underground || item.parked) return [];
-        const { x, y, depth } = view.project(item.at);
-        if (x < 0 || y < 0 || x >= view.w || y >= view.h) return [];
-        return [{ id: item.id, mode: item.mode, x, y, depth, at: item.at, heading: item.heading, stopped: typeof item.stop === "string",
-          ...(typeof item.surface === "string" && { surface: item.surface }),
-          ...(typeof item.service === "string" && { service: item.service }) }];
-      });
-      (event.detail as { items: typeof items }).items = items;
-    }, { signal: hoverAbort.signal });
-    window.addEventListener("noopolis:capture-hide-actors", (event) => {
-      if (!(event instanceof CustomEvent)) return;
-      hiddenCaptureActors = Array.isArray(event.detail) ? new Set<string>(event.detail) : undefined;
-      paint();
-    }, { signal: hoverAbort.signal });
-  }
+  captureStreetTraffic(hoverAbort.signal, () => camera, () => entities, (hidden) => {
+    hiddenCaptureActors = hidden;
+    paint();
+  });
   function paint(changedCamera = false): void {
     paintWithBodyBudget(() => paintScene(changedCamera), queue);
   }
@@ -199,6 +186,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     if (!drawn) { labelsPending ||= changedCamera; return; }
     changedCamera ||= labelsPending;
     labelsPending = false;
+    // Who sits in the plenary hall is drawn at its table (doral-hall-people.ts) and has no second body.
     const hall = cut ? undefined : doralDrawing(city.mapCity)?.hall(camera, live.frame?.agents, city.mesh.looks);
     traffic = viewer ? drawn.items.filter(item => item.id !== viewer && item.body?.id !== viewer) : drawn.items; if (hall) traffic = traffic.filter((item) => !hall.agents.has(item.id));
     entities = trafficEntities(traffic);
@@ -210,9 +198,11 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     if (pane.dataset.drawnWalkers !== String(drawn.drawnWalkers)) pane.dataset.drawnWalkers = String(drawn.drawnWalkers);
     if (pane.dataset.drawnWalkerDots !== String(drawn.drawnDots)) pane.dataset.drawnWalkerDots = String(drawn.drawnDots);
     if (pane.dataset.drawnWalkerRobots !== String(drawn.drawnRobots)) pane.dataset.drawnWalkerRobots = String(drawn.drawnRobots);
+    // Bodies drawn in a look other than the robot (looks only), for tests and captures.
     let looked = 0;
     for (const item of traffic) if (item.body?.look) looked++;
     if (pane.dataset.drawnBodyLooks !== String(looked)) pane.dataset.drawnBodyLooks = String(looked);
+    // The idle bodies' clock in whole seconds (body-idle.ts), so a capture can find a habit ahead of time.
     const idleSecond = String(Math.floor(live.motion?.idle ?? 0));
     if (pane.dataset.idleSecond !== idleSecond) pane.dataset.idleSecond = idleSecond;
     const { vehicles, parked, driving, waiting } = fleet.update(vehicleStates(entities)) ?? noVehicles;

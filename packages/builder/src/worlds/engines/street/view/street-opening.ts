@@ -136,6 +136,7 @@ export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElem
     ready = true;
     return { ...floor, city, navigation, playback, painter, roofs, releaseCity };
   } finally {
+    // The playback view takes over tile work and touch handling after this handoff.
     stopPriming?.();
     if (!ready) { playback?.dispose(); painter.dispose(); releaseCity(); }
   }

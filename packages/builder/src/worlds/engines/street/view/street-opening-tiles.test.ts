@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { OpeningTrafficCadence, openingTileTraffic } from "./street-opening-tiles.ts";
+import { OpeningTrafficCadence, openingTileTraffic, primeOpeningTileIndex } from "./street-opening-tiles.ts";
 import type { DrawnTraffic } from "./street-walkers.ts";
 
 const frame = { items: [], crowd: [], dots: null, drawnWalkers: 0, drawnDots: 0, drawnRobots: 0 } satisfies DrawnTraffic;
@@ -41,4 +41,18 @@ it("restores normal traffic in the same frame on touch, then stops priority when
   expect(pane.setAttribute).not.toHaveBeenCalled();
   opening.report(pane, { resident: 1, vertices: 10, pending: 0, built: 1, slowest: 1, treesPending: false });
   expect(pane.setAttribute).toHaveBeenCalledWith("data-map-trees-complete", "");
+});
+
+it("cancels the queued index slice when preparation hands off to playback", () => {
+  const request = vi.fn(() => 17), cancel = vi.fn();
+  const prepare = vi.fn(() => false);
+  vi.stubGlobal("navigator", { maxTouchPoints: 1 });
+  vi.stubGlobal("innerWidth", 360);
+  vi.stubGlobal("requestAnimationFrame", request);
+  vi.stubGlobal("cancelAnimationFrame", cancel);
+  const stop = primeOpeningTileIndex({ prepare });
+  expect(request).toHaveBeenCalledOnce();
+  stop?.();
+  expect(cancel).toHaveBeenCalledExactlyOnceWith(17);
+  expect(prepare).not.toHaveBeenCalled();
 });

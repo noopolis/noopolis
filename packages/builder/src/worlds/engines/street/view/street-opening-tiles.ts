@@ -59,7 +59,7 @@ export function openingTileTraffic(eligible: boolean, signal: AbortSignal) {
 }
 
 /** Begin the tile index while the first scene's shaders and buffers are being prepared. */
-export function primeOpeningTileIndex(source: TileSource | undefined): (() => void) | undefined {
+export function primeOpeningTileIndex(source: Pick<TileSource, "prepare"> | undefined): (() => void) | undefined {
   const prepare = source?.prepare?.bind(source);
   if (!prepare || !automaticTouch() || typeof requestAnimationFrame !== "function") return;
   let frame = requestAnimationFrame(step);
