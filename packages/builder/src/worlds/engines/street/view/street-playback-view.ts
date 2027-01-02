@@ -2,7 +2,7 @@ import { touchView } from "./street-touch-view.ts";
 import type { StreetLive, TrackedPose, TrackEntry } from "./street-live.ts";
 import type { Society } from "@noopolis/model";
 import type { Point, UndergroundCutSpec, SceneCamera } from "../../../shared/layout/index.ts";
-import { frameWork, onRetryWake, WORLD_FIRST_VIEW_READY_EVENT, type LiveFrame, type LiveAgentVitals, type LiveAgentSentiment } from "../../../core/index.ts";
+import { frameWork, onRetryWake, renderLook, WORLD_FIRST_VIEW_READY_EVENT, type LiveFrame, type LiveAgentVitals, type LiveAgentSentiment } from "../../../core/index.ts";
 import type { ScenePainter, Occupied } from "../../../shared/view/index.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import type { BuildingSection, BackdropFocus, Span, TrafficInstance, TrafficItem, TrafficPose } from "../../../shared/three/index.ts";
@@ -123,7 +123,9 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   const space = canvas.parentElement, hoverAbort = new AbortController();
   const pixelRatio = streetPixelRatio(queue, hoverAbort.signal);
   if (city.mapCity && city.mesh.backdrop?.usesTreeAtlas && painter.moveCamera) {
-    pane.addEventListener(WORLD_FIRST_VIEW_READY_EVENT, () => warmOpeningTreeAtlas(hoverAbort.signal), { once: true, signal: hoverAbort.signal });
+    pane.addEventListener(WORLD_FIRST_VIEW_READY_EVENT, () => warmOpeningTreeAtlas(hoverAbort.signal,
+      city.mapCity === "rome" && renderLook() === "detailed"),
+    { once: true, signal: hoverAbort.signal });
   }
   let displayed: readonly TrafficItem[] | undefined;
   const refresh = (view: SceneCamera, drawn: DrawnTraffic, items = displayed ?? drawn.items) => {
