@@ -11,6 +11,7 @@
 // glowing red. After dusk the street lamps and red windows light the ground and walls round them from a light map
 // baked once (city-backdrop-light.ts). Each tile records the vertices every building takes, so a building opened in the cutaway, and those
 // standing in front of it, can be left out of the solid city.
+import { openingHouse } from "./city-opening-house.ts";
 import { openingRoofTiles, type OpeningRoofTiles } from "./city-backdrop-roof-tiles.ts";
 import { WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { BRIDGE_Y, GROUND_Y, VIADUCT_TRACK_Y, WATER_Y } from "../layout/city-map-levels.ts";
@@ -219,6 +220,11 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     );
   }
   const tiles: TileSource = {
+    ...(hasRoofModels && plainBlocks && !map.hasTerrain && { openingHouses: {
+      level: 2,
+      build: (column, row, view, sun, keep) => houseTile(map, index, index.keyAt(HOUSE_TILE, column, row), options,
+        { keep, include: b => openingHouse(view, sun, b) || !!landmarkOwner(map, b, index.outlineOf(b)) }),
+    } }),
     left: index.left, near: index.near, width: index.width, depth: index.depth,
     ...(map.hasTerrain && { groundFloats: terrainGroundFloats }),
     ...(map.city === "rome" && { generation: () => Number(detailedRome(map.city)) }),
@@ -354,16 +360,22 @@ function* blockTile(map: CityMap, index: BackdropIndex, key: number, fast = fals
   return { block: true, flats: sink.result(), facades: facades.result(), spans };
 }
 
-function* houseTile(map: CityMap, index: BackdropIndex, key: number, options: BuildingOptions): WorkSteps<TileData> {
+function* houseTile(map: CityMap, index: BackdropIndex, key: number, options: BuildingOptions,
+  first?: { include(b: MapBuilding): boolean; keep(rest: WorkSteps<TileData>): void }): WorkSteps<TileData> {
   const sink = new BackdropSink(1 << 16, map.city), facades = new FacadeSink(1 << 16), spans = new Map<number, TileSpan>();
-  const owned = photoHousesLast(map.city, index.houses.get(key) ?? []);
-  if (owned.length) {
+  const all = photoHousesLast(map.city, index.houses.get(key) ?? []);
+  function* draw(owned: readonly MapBuilding[]): WorkSteps<void> {
+    if (!owned.length) return;
     let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
     for (const { box } of owned) [x0, x1, z0, z1] = [Math.min(x0, box[0]), Math.max(x1, box[1]), Math.min(z0, box[2]), Math.max(z1, box[3])];
     const around = index.housesIn([x0 - 0.1, x1 + 0.1, z0 - 0.1, z1 + 0.1]);
     yield* drawBuildingsInSteps(sink, { facades, red: index.red, screens: index.screens, spans }, owned, around, index.outlineOf,
       hasPhotoFacades(map.city) ? { ...options, ringsBeside: (b) => photoHouseRings(map.city, b) } : options, map);
   }
+  const later: MapBuilding[] = [];
+  const visible: MapBuilding[] = [];
+  if (first) for (const b of all) (first.include(b) ? visible : later).push(b);
+  yield* draw(first ? visible : all);
   const sheds = index.yardSheds.get(key);
   if (sheds?.length) {
     yield;
@@ -374,6 +386,12 @@ function* houseTile(map: CityMap, index: BackdropIndex, key: number, options: Bu
       yield* drawBuildingsInSteps(sink, { facades, red: index.red }, extensions, [...new Set(around)], index.outlineOf, options, map);
     }
   }
-  const flats = detailedRome(map.city) ? laySlopes(sink.result()) : sink.result();
-  return { flats, ...(sink.props.length && { props: sink.props }), facades: facades.result(), spans, landmarks: sink.landmarks };
+  function result(): TileData {
+    const flats = detailedRome(map.city) ? laySlopes(sink.result()) : sink.result();
+    return { flats, ...(sink.props.length && { props: sink.props }), facades: facades.result(), spans, landmarks: sink.landmarks };
+  }
+  if (!later.length || !first) return result();
+  // Keep the sinks, but give the renderer a snapshot. Finishing appends only the hidden houses.
+  first.keep((function* () { yield* draw(later); return result(); })());
+  return { ...result(), spans: new Map(spans), landmarks: sink.landmarks.slice(), props: sink.props.slice() };
 }

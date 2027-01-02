@@ -11,10 +11,12 @@ import { atmosphereOrder, bakeBones, packRig, trafficVisible } from "../layout/i
 import { citySoftwarePainter } from "./city-software-painter.ts";
 import { backdropPainter } from "./backdrop-painter.ts";
 import { cullBaseSpans, intersectSpans, skylineReach, subtractSpans } from "./base-cull.ts";
+import { OpeningPaint, mergeUploadTileStats } from "./scene-tiles.ts";
 import { waterFrame } from "./water-frame.ts";
 export type { DistrictScene, DistrictTitle, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/index.ts";
 export interface PaintInput {
   again?: () => void;
+  openingStill?: boolean;
   openingTiles?: import("../three/index.ts").OpeningTileMode | undefined;
   camera: SceneCamera;
   ratio: number;
@@ -114,13 +116,6 @@ function lightingOf(value: unknown): SceneLighting {
   return { gain: [Number(gain[0]), Number(gain[1]), Number(gain[2])], glow, ...(sun && { sun }), ...(moon && { moon }),
     ...(day !== undefined && { day }), ...(minute !== undefined && { minute }), ...(sky && { sky }) };
 }
-// Combine backdrop tile stats with renderer upload state; a synchronous upload clears asyncOnly even when backdrop work is async.
-export function mergeUploadTileStats(stats: TileStats | null, uploading: boolean, uploadingAsyncOnly: boolean): TileStats | null {
-  if (!stats || !uploading) return stats;
-  const asyncOnly = (stats.pending === 0 || !!stats.asyncOnly) && uploadingAsyncOnly;
-  return { ...stats, pending: stats.pending + 1, asyncOnly };
-}
-
 export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
   const renderer = sceneRenderer(canvas);
   if (!renderer) return softwarePainter(canvas);
@@ -128,6 +123,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     clear(): void } = atmosphereOrder();
   const floats = new WeakMap<SceneMesh, Float32Array>(), extents = new WeakMap<SceneMesh, number>(), skins = new WeakMap<SceneMesh, Float32Array>();
   let redraw: PaintInput["again"];
+  const opening = new OpeningPaint();
   const backdrop = backdropPainter(canvas, () => redraw?.()), home = new FlatLayer();
   let posed: ReadonlyMap<string, PosedBody> = new Map(), crown: ScenePainter["crown"] = () => undefined;
   const vertices = (mesh: SceneMesh): Float32Array => {
@@ -184,7 +180,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     end <= first ? [] : hidden?.size && mesh.figures?.size
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
   return {
-    paint({ again, camera: c, ratio, mesh, overlay: opened, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, own, groundCut: openGround, people, openingTiles }, trafficOnly = false) {
+    paint({ again, camera: c, ratio, mesh, overlay: opened, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, own, groundCut: openGround, people, openingTiles, openingStill }, trafficOnly = false) {
       if (!trafficOnly) redraw = again;
       if (c.perspective) c.perspective.skyline = renderLook() === "detailed" ? skylineReach(mesh, c.perspective) : undefined;
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
@@ -304,7 +300,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         const f = worn && split.figures.find((figure) => figure.id === id);
         return f && worn.library.crown(f, worn.library.data, worn.seconds, c);
       };
-      renderer.paint(frame);
+      const stationary = openingStill && openingTiles === "prioritize" && backdrop.stats()?.visiblePending;
+      if (opening.draw(stationary ? frame : undefined, !!stationary && renderer.uploading())) renderer.paint(frame);
       if (home.pending) again?.();
       // A sealed hall can contain a whole delegation behind the entrance, and an old city seen from high over it shows no
       // bodies: both fetch theirs on approach.
