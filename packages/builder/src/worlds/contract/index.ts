@@ -2,6 +2,7 @@
 export type {
   EngineId, LiveFrame, WorldCamera, WorldDebug, WorldFacts, WorldPose, WorldProbe, WorldVec, MountSteps, PlaceChoice, WorldActions, WorldDressing, WorldEngine, WorldInspect, WorldLinkMarks, WorldMount, WorldPoint, WorldUi, WorldView,
 } from "../core/index.ts";
+export { WORLD_FIRST_VIEW_READY_EVENT } from "../core/index.ts";
 export { dressingOf, plainDressing, transportKindOf, transportName, word } from "../core/index.ts";
 export { runWorldContractTests, type WorldContractFixture, type WorldContractReport } from "../core/index.ts";
 export { buildingLayout } from "../shared/layout/index.ts";
