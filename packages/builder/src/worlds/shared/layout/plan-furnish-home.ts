@@ -3,6 +3,7 @@
 // plan-furnish.ts: interior metres about the room's centre, back wall at `back`, the door side clear beyond `front`.
 import { sofa } from "./sofa.ts";
 import { homeSeat, homeStand, type HomePlace } from "./home-place.ts";
+import { residentsAt } from "./household-places.ts";
 import type { MeshSink } from "./city-solids.ts";
 import { bedEdges, bedPillows, bedQuilt, modernBedding } from "./city-beds.ts";
 import { furnishRoom, kitchen, living, plant, rug } from "./city-interiors.ts";
@@ -37,8 +38,7 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
   const { m, w, back, front } = area, deep = front - back;
   if (roman) return furnishRoom(m, place, room, { index: slot.index, i: slot.i, x: 0, z: back + deep / 2, rw: w, far: back, outerRight: w / 2, roman });
   // Size the dining table for the residents of this flat, independent of other homes in the same building.
-  const familyTable = () => (place.plan.floors[slot.index] ?? []).reduce(
-    (n, r) => n + (r.type === "bedroom" ? (r.sleepers ?? r.people).length : 0), 0) >= 3;
+  const residents = residentsAt(place, slot.index), familyTable = residents >= 3;
   if (slot.balcony && room.set === "galley") {
     const homePlaces = kitchenWork(m, sink => {
       const length = Math.min(3, w - 1.8), left = -w / 2 + .75;
@@ -58,7 +58,7 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
         return homeSeat(seat, .52, z, facing, .22, seat, { kind: "table", top: .25 });
       });
       // Add a third chair on the aisle side of the table for three-person family meals.
-      if (familyTable() && z - .68 > back + .95) {
+      if (familyTable && z - .68 > back + .95) {
         sink.figure("galley/chairs");
         diningChair(sink, 0, z - .68, Math.PI / 2, "#7a5236", "#b5875b");
         sink.figure(null);
@@ -103,7 +103,7 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
     const closet = !!room.closet || room.type === "wc";
     let label = room.name;
     const homePlaces = kitchenWork(m, (sink) => {
-      const period = furnishPeriod({ ...area, m: sink, front: closet ? area.d / 2 - .15 : front, walk: slot.walk }, room, place.finish);
+      const period = furnishPeriod({ ...area, m: sink, front: closet ? area.d / 2 - .15 : front, walk: slot.walk, residents }, room, place.finish);
       label = period.label;
       return period.homePlaces;
     });
@@ -117,7 +117,7 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
       if (room.type === "apartment" && w >= 8.5) counter(m, w / 2 - .5, back + .2, Math.min(deep - .6, 3.2), true);
       break;
     case "kitchen":
-      homePlaces = kitchenWork(m, (sink) => w >= 4.5 && deep >= 3.3 ? kitchen(sink, .12, back + 2.02) : cooking({ ...area, m: sink }, familyTable()));
+      homePlaces = kitchenWork(m, (sink) => w >= 4.5 && deep >= 3.3 ? kitchen(sink, .12, back + 2.02) : cooking({ ...area, m: sink }, familyTable));
       // A gas water heater on the side wall away from the door, where the city has them.
       if (place.finish?.calefon && w >= 3) {
         const s = (slot.walk?.door[0] ?? 0) > 0 ? -1 : 1;

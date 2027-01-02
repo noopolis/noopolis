@@ -213,7 +213,7 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, cut: ReturnTy
     }
     if (!waiting || !last) last = colosseumOpened(city.mapCity ? cityMapFor(city.mapCity, city.mapArea) : undefined, opened(target, amount, agent, yaw), camera, draw);
     const inside = camera.perspective?.walkingTo && camera.perspective.eye[1]! <= last.inside.ceiling;
-    outlines(camera, inside ? [] : last.walls);
+    outlines(camera, inside || agent ? [] : last.walls);
     // Keep the front walls and roof around an eye inside the cutaway. Leave the floor mesh and its hidden seats intact.
     if (inside) {
       const layers = last.layers.map(part => part.floor === undefined ? { ...part, alpha: 1 } : part);

@@ -16,6 +16,7 @@ import { PlaceBranch } from "./PlaceBranch.tsx";
 import { PersonConfigureDetail, PersonProfileBanner } from "./PersonConfigureDetail.tsx";
 import { RecentLines } from "./RecentLines.tsx";
 import { RemoveAgentButton } from "./ProfileTab.tsx";
+import { nextPlan } from "./whereabouts-summary.ts";
 import {
   configureTileSummaries,
   firstNameOf,
@@ -197,7 +198,7 @@ function MindSubSheet({ society, person, pov, onNavigate }: {
           <div className="v33-links"><button type="button" data-action="inside" data-id={"enter:" + person.id}>Inner parts ›</button></div>
         )}
       </div>
-      <MindCognitionFeed society={society} person={person} />
+      <MindCognitionFeed society={society} person={person} next={pov.live ? nextPlan(society, person, pov) : undefined} />
       <React.Suspense fallback={loading("conversations")}>
         <TalkTab society={society} person={person} />
       </React.Suspense>

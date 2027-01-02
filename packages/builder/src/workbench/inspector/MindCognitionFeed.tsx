@@ -62,7 +62,7 @@ export function CognitionStream({ person, entries }: { person: Person; entries: 
 // Laptop work is called "desk" wherever the person sits, so only the act is said.
 const line = ({ title }: CognitionEvent, seen: string): string => [title === "desk" ? "" : title, seen].filter(Boolean).join(" · ");
 
-export function MindCognitionFeed({ society, person }: { society: Society; person: Person }): React.JSX.Element {
+export function MindCognitionFeed({ society, person, next }: { society: Society; person: Person; next?: string | undefined }): React.JSX.Element {
   const { entries, activeTask, activePlan, bodyState, aside } = useMindCognition(society.id, person.id);
   // The task and body note stand in the pills and the plan in its card, so the stream holds only what passes through the mind.
   const choice = entries.find((entry) => entry.kind === "choice");
@@ -84,6 +84,7 @@ export function MindCognitionFeed({ society, person }: { society: Society; perso
           <p>{"Because: " + choice.text}</p>
         </div>
       )}
+      {next && <div className="cognition-plan" data-next-plan title="From the day plan. They may still decide otherwise."><b>{next}</b></div>}
       {activePlan && (
         <div className="cognition-plan">
           <small>Active plan</small>
@@ -92,7 +93,7 @@ export function MindCognitionFeed({ society, person }: { society: Society; perso
         </div>
       )}
       {stream.length > 0 && <CognitionStream person={person} entries={stream} />}
-      {entries.length === 0 && !activeTask && !activePlan && !bodyState && <Empty icon="nodes">{quietMind(society, person)}</Empty>}
+      {entries.length === 0 && !activeTask && !activePlan && !bodyState && !next && <Empty icon="nodes">{quietMind(society, person)}</Empty>}
     </section>
   );
 }

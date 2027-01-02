@@ -9,6 +9,17 @@ export interface WallSection {
   contours: { exterior: boolean; corners: Point[] }[];
 }
 
+// From a floor that fills the picture to one this much larger than it, the outline fades out.
+const GONE = 1.3;
+
+/** How strongly a floor's outline shows: fully while the whole floor is in the picture, and not at all in a closer view,
+ * where the lines of the cut walls would run across the rooms and the people in them. */
+export function outlineStrength(camera: Pick<SceneCamera, "project" | "w" | "h">, perimeter: readonly Point[]): number {
+  const points = perimeter.map((corner) => camera.project(corner)), xs = points.map((p) => p.x), ys = points.map((p) => p.y);
+  const size = Math.max((Math.max(...xs) - Math.min(...xs)) / camera.w, (Math.max(...ys) - Math.min(...ys)) / camera.h);
+  return Math.max(0, Math.min(1, (GONE - size) / (GONE - 1)));
+}
+
 export function cityWallContours(space: HTMLElement): (camera: SceneCamera, sections: readonly WallSection[] | null | undefined) => void {
   const svg = document.createElementNS(ns, "svg");
   svg.classList.add("city-wall-contours");
@@ -16,7 +27,9 @@ export function cityWallContours(space: HTMLElement): (camera: SceneCamera, sect
   space.insertBefore(svg, space.querySelector(".orbit-nodes"));
   return (camera, sections) => {
     // A real eye stands among the walls themselves: the plan's outlines are for the eye in the sky.
-    const visible = camera.perspective ? [] : (sections || []).filter((section) => section.outlineOpacity > 0);
+    const visible = camera.perspective ? [] : (sections || [])
+      .map((section) => ({ ...section, outlineOpacity: section.outlineOpacity * outlineStrength(camera, section.perimeter) }))
+      .filter((section) => section.outlineOpacity > 0);
     svg.style.display = visible.length ? "" : "none";
     const line = (points: readonly Point[]): string =>
       "M" +

@@ -20,7 +20,7 @@ import { MODEL_PER_METRE as M } from "./vehicle-sizes.ts";
 const FLOOR = .14, GAP = .05, WOOD = "#7a5236", DARK = "#4d3426", MARBLE = "#e6e0d4", CLOTH = "#8c3f3a";
 const PORCELAIN = "#f1efe6", GLASS = "#b9d3d6", STEEL = "#8d9f9d";
 
-export interface PeriodArea { m: MeshSink; w: number; d: number; back: number; front: number; walk?: RoomWalk | undefined }
+export interface PeriodArea { m: MeshSink; w: number; d: number; back: number; front: number; walk?: RoomWalk | undefined; residents?: number }
 
 /** The floor rectangles of a room's furniture: each piece set down only where it stays inside the room and clear of
  * the others. */
@@ -219,6 +219,13 @@ function seat(plan: Floorplan, m: MeshSink, x: number, z: number, s: number, ais
   diningChair(m, x, z, -s * Math.PI / 2, "#7a5236", "#b5875b");
 }
 
+// A dining chair at the end `dx` (-1 or +1) of a table.
+function endSeat(plan: Floorplan, m: MeshSink, x: number, z: number, dx: number, wood: string): void {
+  const heading = dx > 0 ? Math.PI : 0;
+  plan.homePlaces.push(homeSeat(x, .52, z, heading, .22, x, { kind: "table", top: .26 }));
+  diningChair(m, x, z, heading, wood, "#b5875b");
+}
+
 // A kitchen counter along the back wall from the door's end, the fridge at that end, the hob and sink on it and tiles
 // above it.
 function counter({ m, w, back }: PeriodArea, plan: Floorplan, side: number, tiles: string, run: number): void {
@@ -249,22 +256,24 @@ function table(area: PeriodArea, plan: Floorplan, s: number, length: number): vo
       seat(plan, m, x + cx, z + .7, 1);
       if (!against) seat(plan, m, x + cx, z - .7, -1, x - s * (size / 2 + .6));
     }
-    for (const dx of [-1, 1]) diningChair(m, x + dx * (size / 2 + .3), z, dx > 0 ? Math.PI : 0, "#8a6a48", "#b5875b");
+    for (const dx of [-1, 1]) endSeat(plan, m, x + dx * (size / 2 + .3), z, dx, "#8a6a48");
   });
 }
 
 // A small round table with a chair either side, where a room has no space for a long one: toward its end `s`, else
-// in its middle, just short of the door's strip.
-function bistro({ m, w, front: limit }: PeriodArea, plan: Floorplan, s: number): void {
+// in its middle, just short of the door's strip. A household of three has a chair behind it too.
+function bistro({ m, w, back, front: limit, residents = 0 }: PeriodArea, plan: Floorplan, s: number): void {
   const z = limit - .5;
   for (const x of [s * (w / 4), 0]) if (plan.place(x, z, 2, .9, () => {
     roundTable(m, x, z, .42, .78, "#c69d6d", "#8a6a48");
     tableThings(m, x, z, .78, 1);
-    for (const dx of [-1, 1]) {
-      plan.homePlaces.push(homeSeat(x + dx * .72, .52, z, dx > 0 ? Math.PI : 0, .22, x + dx * .72, { kind: "table", top: .26 }));
-      diningChair(m, x + dx * .72, z, dx > 0 ? Math.PI : 0, "#7a5236", "#b5875b");
-    }
-  })) return;
+    for (const dx of [-1, 1]) endSeat(plan, m, x + dx * .72, z, dx, WOOD);
+  })) {
+    // The cook at the counter keeps a step behind that chair.
+    const behind = z - .74;
+    if (residents > 2 && behind - .23 > back + 1.2) plan.place(x, behind, .5, .45, () => seat(plan, m, x, behind, -1, x - (s || 1) * 1.1));
+    return;
+  }
 }
 
 // A writing desk under the window at the far end, its chair, bookcases along the back wall.
