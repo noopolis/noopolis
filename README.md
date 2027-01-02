@@ -50,6 +50,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 Use **Build** to change the world. Open **Measure** to add an instrument
 and inspect a run. Project settings include the population, rules and clock.
 
+Use `noopolis eval <run-dir>` to check a recording for missed speech,
+interrupted tasks, stalled trips and unreconciled purchases.
+Neither a passing check nor the older `noopolis grade` dialogue score
+estimates a percentage of human realism.
+
 The editable design is in `noopolis.json`. Group memberships connect residents
 to their homes and daytime places. Agent trips store their destinations, times
 and travel modes. Export writes the agents and teams as nested Spawnfiles.
