@@ -3,6 +3,7 @@
 import { BufferAttribute, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace, Texture } from "three";
 import type { IUniform, RawShaderMaterial } from "three";
 import { openPack, unzip } from "./library/pack.ts";
+import { bodyContact } from "./flat-contact.ts";
 import { handShapes } from "./flat-hand-shapes.ts";
 import { armShader, seatStep } from "./flat-twist.ts";
 import { loadHeadFile } from "#real-heads";
@@ -16,15 +17,20 @@ export function swapped(shader: string, part: string, by: string): string {
 
 /** The picture is already linear, the three zones (skin, upper, lower) are one map, and folds lie on a square. `cavity`: how open a place is. */
 export function tailored(material: Pick<RawShaderMaterial, "vertexShader" | "fragmentShader">): void {
-  material.vertexShader = swapped(swapped(material.vertexShader, "void main(){", "uniform sampler2D picture; out float cavity; in vec3 seatOffset; uniform float seated;\nvoid main(){"), "nearBody(p,j,P,N);", "nearBody(p,j,P,N); cavity=normal.w; if(normal.z<-.9) vPaint=vec4(textureLod(picture,uv,0.).rgb,1.);");
+  material.vertexShader = swapped(swapped(material.vertexShader, "void main(){", bodyContact + "uniform sampler2D picture; out float cavity; in vec3 seatOffset; uniform float seated;\nvoid main(){"), "nearBody(p,j,P,N);", "nearBody(p,j,P,N); cavity=normal.w; if(normal.z<-.9) vPaint=vec4(textureLod(picture,uv,0.).rgb,1.);");
   // A signed 0.85 mm offset at each corner runs before skinning. The arms and hands have zero offset.
-  material.vertexShader = swapped(material.vertexShader, "atRest(p,n);", `atRest(p,n); p+=seatOffset*(seated*${seatStep});`);
+  material.vertexShader = swapped(material.vertexShader, "atRest(p,n);", `atRest(p,n); hem.x=p.y; p+=seatOffset*(seated*${seatStep});`);
   const posed = "void posed(int j,vec3 p,vec3 n,out vec3 P,out vec3 N){";
   material.vertexShader = swapped(material.vertexShader, posed, `${armShader}\n${posed} unwind(j,p,n);`);
-  let own = swapped(material.fragmentShader, "void main(){", "in float cavity;\nvoid main(){");
+  material.vertexShader = swapped(material.vertexShader, "vNormal=N;", "vNormal=N; visibility=contactAt(P,N,j.x); hem.y=waist(P);");
+  let own = swapped(material.fragmentShader, "void main(){", "in vec2 hem; in float visibility; in float cavity;\nvoid main(){");
   own = swapped(own, "c=toLinear(clothColour(s.rgb,max(w.y,w.z)*(1.-skin)));", "c=s.rgb*mix(vec3(.26,.22,.2),vec3(1.),cavity*cavity);");
   own = swapped(own, "skin=clamp(s.a*2.-1.,0.,1.); w=texture(zones,vUv).rgb;", "vec3 z=texture(zones,vUv).rgb; skin=z.r; w=vec3(0.,z.gb);");
   own = swapped(own, "if(vKind==0){", "if(vPaint.a>.5){skin=1.; w=vec3(1.,0.,0.);c=vPaint.rgb*mix(vec3(.26,.22,.2),vec3(1.),cavity*cavity);}else if(vKind==0){");
+  own = swapped(own, "  fragColor=vec4(cityLight", `  float seamShade=.23*w.z*hem.y*(1.-smoothstep(.004,.023,abs(hem.x-.91)));
+  float lightAtCloth=min(visibility,1.-seamShade);
+  c*=lightAtCloth*lightAtCloth;
+  fragColor=vec4(cityLight`);
   material.fragmentShader = own.replaceAll("vec2(1856.,1024.)", "vec2(1.)");
 }
 

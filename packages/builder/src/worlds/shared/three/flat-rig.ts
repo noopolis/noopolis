@@ -1,5 +1,4 @@
 // Home poses face +X with +Z to the right. Library figures face +Z with +X to the left.
-// Bind points in metres. The two builds have different shoulder, elbow, knee and heel heights.
 import { forearms } from "./flat-twist.ts";
 import { Matrix4, Quaternion, Vector3 } from "three";
 import { smooth } from "../../core/index.ts";
@@ -55,6 +54,7 @@ const tall = {
   shoulder: joint(.187, 1.38, -.008), elbow: joint(...forearms.tall.elbow), wrist: joint(...forearms.tall.wrist),
   knee: joint(.151, .501, .001), heel: joint(.195, .071, -.01),
 };
+export const restJoints = (taller: boolean) => taller ? tall : small;
 const put = (dst: Int16Array, start: number, end: number, q: Quaternion, origin: Vector3, at: Vector3): void => {
   const t = at.clone().sub(origin.clone().applyQuaternion(q)), n = 32767;
   const i = start * 8;
@@ -98,7 +98,7 @@ const scaleBind = (b: typeof small, r: number) => ({
 /** Write one pose into the library's two texels per bone. Returns the body's units per metre. */
 export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolean, metrics?: ResidentMetrics, bodyScale?: number): number {
   const ratio = metrics?.ratio ?? 1;
-  const bind = metrics ? scaleBind(taller ? tall : small, ratio) : taller ? tall : small;
+  const bind = metrics ? scaleBind(restJoints(taller), ratio) : restJoints(taller);
   const targets = draw.targets ?? rigTargets(draw.rest, draw.pose, draw.surfaces);
   const metre = draw.metre ?? 1 / 1.2;
   const scale = metre * (bodyScale ?? (taller ? 1.01 : 1));

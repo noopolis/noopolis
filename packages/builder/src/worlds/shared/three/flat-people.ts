@@ -1,5 +1,6 @@
+import { BodyContacts } from "./flat-contact.ts";
 import type { BodyTraffic } from "./body-parts.ts";
-import { DataTexture, NearestFilter, Quaternion, RGBAIntegerFormat, ShortType, Vector3, Vector4, type Camera, type IUniform, type Mesh, type Object3D, type RawShaderMaterial, type Scene, type WebGLRenderer } from "three";
+import { DataTexture, NearestFilter, RGBAIntegerFormat, ShortType, Vector3, Vector4, type Camera, type IUniform, type Mesh, type Object3D, type RawShaderMaterial, type Scene, type WebGLRenderer } from "three";
 import { loadResidentBody, type NearResident } from "./library/index.ts";
 import type { ResidentMetrics } from "./library/near.ts";
 import type { HomeResident } from "./library/split.ts";
@@ -58,9 +59,7 @@ class Resident {
   private readonly air = { value: 0 };
   private readonly attention = new Attention();
   private readonly sleeping = { value: 0 };
-  readonly feet = [new Vector4(), new Vector4()];
-  private readonly sole = new Vector3();
-  private readonly rotation = new Quaternion();
+  readonly contacts = new BodyContacts();
   private readonly glasses = new Spectacles();
   private size = 0;
   private readonly props = new HeldProps();
@@ -93,7 +92,7 @@ class Resident {
       ? loadResidentBody(build.file, own, renderer, joints, build.tall)
       : loadResidentBody(build.file, own, renderer);
     const start = !headed ? library : async (): Promise<Worn | undefined> => {
-      const made = await residentClothes(build.file, { ...own, ...this.twist.uniforms }, phoneTier()).catch(() => undefined);
+      const made = await residentClothes(build.file, { ...own, ...this.twist.uniforms, nearLimb: { value: this.contacts.segments } }, phoneTier()).catch(() => undefined);
       this.dressed = !!made;
       return made ?? library();
     };
@@ -205,19 +204,7 @@ class Resident {
     if (draw.sleep?.night) draw.outline = this.outline ??= pillowOutline(this.body!.rows.mesh, this.dressed ? this.build.tall : undefined);
     this.size = scale * poseResident(this.data, this.dressed ? { ...draw, fittedHands: true } : draw, this.build.tall, metrics, home?.choice.size);
     if (this.dressed) { this.twist.update(this.data); updateHands(this.body!, this.data, at, this.size); }
-    const ankle = metrics?.ankleX ?? (this.build.tall ? .195 : .168);
-    // Take the centre of each sole through the same packed ankle pose as the mesh.
-    for (let i = 0; i < 2; i++) {
-      const o = (61 + i * 3) * 8, sign = i ? -1 : 1, foot = this.feet[i]!;
-      const p = this.sole.set(sign * ankle, 0, this.build.tall ? .039 : .052);
-      p.applyQuaternion(this.rotation.fromArray(this.data, o).normalize());
-      p.x += this.data[o + 4]! * 4 / 32767;
-      p.y += this.data[o + 5]! * 4 / 32767;
-      p.z += this.data[o + 6]! * 4 / 32767;
-      p.multiplyScalar(this.size);
-      if (Math.abs(at[1]! + p.y - floor) > .086 * this.size) foot.set(0, 0, 0, 0);
-      else foot.set(at[0]! + p.x * turn[1]! + p.z * turn[0]!, at[2]! - p.x * turn[0]! + p.z * turn[1]!, turn[0]!, turn[1]!);
-    }
+    this.contacts.update(this.data, at, turn, this.size, floor, this.build.tall, this.dressed, metrics?.ankleX);
     this.motion.needsUpdate = true;
     const { rows } = this.body!;
     rows.begin();
@@ -378,9 +365,11 @@ export class FlatPeople {
   emit(list: Object3D[], material: RawShaderMaterial): void {
     const wearers = [...this.shown.values()].flatMap(({ resident }) => resident.wearer ?? []);
     const feet = material.uniforms["homeFeet"]?.value as Vector4[] | undefined;
+    if (material.uniforms["occupied"]) material.uniforms["occupied"].value = 0;
     let count = 0;
     for (const { body, resident } of this.shown.values()) {
-      if (feet) for (const foot of resident.feet) feet[count++]?.copy(foot);
+      resident.contacts.seat(material.uniforms);
+      if (feet) for (const foot of resident.contacts.feet) feet[count++]?.copy(foot);
       shareRoomLight(body, material);
       list.push(body);
       resident.accessories(list, material);
