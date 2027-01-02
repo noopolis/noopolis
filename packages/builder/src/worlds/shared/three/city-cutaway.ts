@@ -259,32 +259,35 @@ export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.per
     const previous = useKitDetail(detail);
     try { return build(); } finally { useKitDetail(previous); }
   };
-  const adopt = (place: CutawayPlace): void => {
-    // The interior kit's models load when a building first opens; floors laid out before they came in are laid out
-    // again (a slice a frame through `ready`, the floor drawn last staying on screen until then).
-    requestInteriorKit();
-    if (kit !== interiorKitVersion()) {
-      kit = interiorKitVersion();
-      floors.clear();
-      models.clear();
-      cutting.clear();
-      pending.clear();
+  // Detail changes replace triangles, not the placements used by the open room and its residents.
+  const placements = new Map<number, NonNullable<FullWorldFloor["fixtures"]>>();
+  const save = (index: number, floor: FullWorldFloor): void => {
+    if (floor.beds.length && floor.fixtures) {
+      const known = placements.get(index);
+      if (known) floor.fixtures = known;
+      else placements.set(index, floor.fixtures);
     }
-    if (building === place) return;
+    floors.set(index, floor);
+  };
+  const clearMeshes = (): void => {
     floors.clear();
     models.clear();
     cutting.clear();
     pending.clear();
-    building = place;
   };
-  // Lets go of the floors kept for a building that has closed for good.
+  const adopt = (place: CutawayPlace): void => {
+    requestInteriorKit();
+    if (building === place && kit === interiorKitVersion()) return;
+    kit = interiorKitVersion();
+    building = place;
+    placements.clear();
+    clearMeshes();
+  };
   const forget = (id: string): void => {
     if (building?.id !== id) return;
     building = sides = undefined;
-    floors.clear();
-    models.clear();
-    cutting.clear();
-    pending.clear();
+    placements.clear();
+    clearMeshes();
   };
   const facingFor = (place: CutawayPlace, yaw: number, plan: boolean): ReturnType<typeof facingOf> => {
     const facing = facingOf(place, yaw, plan);
@@ -319,7 +322,7 @@ export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.per
     // At room distance the far fixtures carry the same outline. Use their fine fittings only up close.
     // Separate thresholds keep a small camera shift from repeatedly rebuilding the same floor.
     const nextDetail = pixelsPerUnit >= (detail === "near" ? 30 : 36) ? "near" : "far";
-    if (detail !== nextDetail) { detail = nextDetail; building = undefined; }
+    if (detail !== nextDetail) { detail = nextDetail; clearMeshes(); }
 
     const facing = facingFor(place, yaw, plan), until = now() + (software ? SOFTWARE_FLOOR_SLICE_MS : FLOOR_SLICE_MS);
     for (const index of indices) {
@@ -329,7 +332,7 @@ export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.per
         if (!steps) pending.set(index, steps = floorInWorldInSteps(place, index));
         while (!floor) {
           const next = layout(() => steps.next());
-          if (next.done) { floors.set(index, floor = next.value); pending.delete(index); }
+          if (next.done) { save(index, floor = next.value); pending.delete(index); }
           else if (now() > until) return false;
         }
       }
@@ -352,7 +355,7 @@ export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.per
     if (!place || amount <= 0) return null;
     const facing = facingFor(place, yaw, plan);
     let floor = floors.get(index);
-    if (!floor) floors.set(index, (floor = layout(() => floorInWorld(place, index))));
+    if (!floor) save(index, floor = layout(() => floorInWorld(place, index)));
     const model = modelOf(place, index, floor, facing);
     // First remove the ceiling, then let the near facades give way to their outline.
     const roofAlpha = Math.max(0, 1 - amount / 0.5),

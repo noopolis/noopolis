@@ -91,7 +91,9 @@ describe("the levels of a head", () => {
     const targets: unknown[] = [], frame = {}, all = new RealHeads({ compileAsync: async () => {}, getRenderTarget: () => frame, setRenderTarget: (t: unknown) => { targets.push(t); } } as unknown as WebGLRenderer);
     all.load(["almagro/mara"]);
     await arrive("woman-a-middle");
-    await vi.waitFor(() => expect(all.warmStep()).toBe(true));
+    await vi.waitFor(() => expect(all.warming).toBe(true));
+    expect(all.warmStep()).toBe(true);
+    expect(all.warming).toBe(false);
     expect(targets).toEqual([frame]);
     expect(all.ready).toBe(true);
     expect(all.warmStep()).toBe(false);
@@ -171,7 +173,9 @@ describe("a head that fails", () => {
     await arrive("woman-a-middle"); await vi.waitFor(() => expect(all.warmStep()).toBe(true));
     expect(draw()).toBe(1); card.bad = true; news.mockClear();
     await arrive("woman-a-near"); await vi.waitFor(() => expect(news).toHaveBeenCalledTimes(1));
-    for (let i = 0; i < 60; i++) { expect(draw()).toBe(1); expect(w.gone.value).toBe(1); all.warmStep(); await vi.advanceTimersByTimeAsync(16); }
+    expect(all.warming).toBe(true);
+    for (let i = 0; i < 60; i++) { expect(draw()).toBe(1); expect(w.gone.value).toBe(1); if (all.warming) all.warmStep(); await vi.advanceTimersByTimeAsync(16); }
+    expect(all.warming).toBe(false);
     expect(card.held).toEqual(["woman-a-middle"]); expect(all.failed("almagro/mara")).toBe(false);
   });
 });

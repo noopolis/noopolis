@@ -47,7 +47,12 @@ class Kept {
   lit = false;
   /** Its first pictures are drawn, so showing it costs no more than any later frame. */
   private primed: boolean;
-  constructor(file: string, near: boolean, renderer: WebGLRenderer) { this.primed = typeof renderer.compileAsync !== "function"; void this.load(file + (near ? "-near" : "-middle"), near, renderer).catch(() => null).then((head) => { this.end(head); }); }
+  private readonly pending: Set<Kept>;
+  constructor(file: string, near: boolean, renderer: WebGLRenderer, pending: Set<Kept>) {
+    this.pending = pending;
+    this.primed = typeof renderer.compileAsync !== "function";
+    void this.load(file + (near ? "-near" : "-middle"), near, renderer).catch(() => null).then(head => this.end(head));
+  }
   private async load(name: string, near: boolean, renderer: WebGLRenderer): Promise<Head | null> {
     const bytes = await loadHeadFile(name);
     if (!bytes || this.head === null) return null;
@@ -61,10 +66,9 @@ class Kept {
   private end(head: Head | null): void {
     if (this.head !== undefined) { head?.dispose(); return; }
     clearTimeout(this.limit); this.head = head;
+    if (head && !this.primed) this.pending.add(this);
     notifyLibrary();
   }
-  /** On the card, and waits for its first pictures. */
-  get fresh(): boolean { return !!this.head && !this.primed; }
   /** May be shown. */
   get fit(): boolean { return !!this.head && this.primed; }
   /** Draws its first pictures. One that cannot be drawn is given up. */
@@ -73,7 +77,7 @@ class Kept {
     try { head.prepare(); head.wake(); this.primed = true; } catch { head.dispose(); this.head = null; } finally { renderer.setRenderTarget(target); }
     notifyLibrary();
   }
-  dispose(): void { clearTimeout(this.limit); this.head?.dispose(); this.head = null; this.stage.dispose(); }
+  dispose(): void { this.pending.delete(this); clearTimeout(this.limit); this.head?.dispose(); this.head = null; this.stage.dispose(); }
 }
 
 class RealHead {
@@ -84,7 +88,8 @@ class RealHead {
   private shown: Level = 0; private next: Level = 0; private since = 0;
   private readonly turn = new Matrix4(); private readonly shift = new Vector3();
 
-  constructor(cast: Cast, seed: number) { this.cast = cast; this.face = new Face(seed); }
+  private readonly pending: Set<Kept>;
+  constructor(cast: Cast, seed: number, pending: Set<Kept>) { this.pending = pending; this.cast = cast; this.face = new Face(seed); }
 
   /** Where chest and head are now: the head hangs on the chest and turns against it. */
   stand(w: Wearer, pivot: readonly number[]): void {
@@ -106,15 +111,13 @@ class RealHead {
   /** Asks for a level; it is held for a while after its last use. */
   hold(level: 1 | 2, renderer: WebGLRenderer): Kept {
     let kept = this.levels.get(level);
-    if (!kept) this.levels.set(level, kept = new Kept(this.cast.file, level === 2, renderer));
+    if (!kept) this.levels.set(level, kept = new Kept(this.cast.file, level === 2, renderer, this.pending));
     kept.used = performance.now();
     return kept;
   }
 
   /** The head that is always on the card for them: the middle one, or the near one while the visitor stays close. */
   standing(renderer: WebGLRenderer): Kept { return this.shown === 2 && this.next === 2 && this.levels.get(2) || this.hold(1, renderer); }
-
-  held(): Iterable<Kept> { return this.levels.values(); }
 
   /** Picks the level for this distance and moves the dissolve on. */
   choose(w: Wearer, distance: number, phone: boolean, renderer: WebGLRenderer): void {
@@ -170,6 +173,7 @@ class RealHead {
 
 export class RealHeads {
   private readonly heads = new Map<string, RealHead>();
+  private readonly pending = new Set<Kept>();
   private readonly renderer: WebGLRenderer;
   private readonly size = new Vector2();
   constructor(renderer: WebGLRenderer) { this.renderer = renderer; }
@@ -177,7 +181,7 @@ export class RealHeads {
   private of(character: string): RealHead | undefined {
     const part = cast.get(character), head = this.heads.get(character);
     if (!part || head) return head;
-    const made = new RealHead(part, this.heads.size + 1);
+    const made = new RealHead(part, this.heads.size + 1, this.pending);
     this.heads.set(character, made);
     return made;
   }
@@ -193,10 +197,15 @@ export class RealHeads {
     return [...this.heads.values()].every((of) => { const { head, fit } = of.standing(this.renderer); return head === null || fit; });
   }
 
+  get warming(): boolean { return this.pending.size > 0; }
+
   /** Draws the first pictures of one new head outside the view; false when there is none. Call it once a frame. */
   warmStep(): boolean {
-    for (const of of this.heads.values()) for (const kept of of.held()) if (kept.fresh) { kept.prime(this.renderer); return true; }
-    return false;
+    const kept = this.pending.values().next().value;
+    if (!kept) return false;
+    this.pending.delete(kept);
+    kept.prime(this.renderer);
+    return true;
   }
 
   /** Adds the heads of everybody near to the objects of the frame. `eye`: the viewer, or undefined in a map view. */

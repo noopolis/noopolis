@@ -110,8 +110,9 @@ export class FlatRoom {
 
   prepare(flat: OpenFlat, roster?: ReadonlyMap<string, HomeResident>, joints?: readonly string[]): void {
     if (this.flat && this.flat.fixtures !== flat.fixtures) this.releaseFixtures();
+    this.dining.begin();
+    if (flat.lockdown && !this.flat?.lockdown && typeof window !== "undefined") void prepareDining().catch(() => {});
     this.flat = flat;
-    if (flat.lockdown && typeof window !== "undefined") void prepareDining().catch(() => {});
     this.roster = roster;
     this.joints = joints;
     if (flat.residents) this.people.expect(roster);
@@ -139,7 +140,9 @@ export class FlatRoom {
   get ready(): boolean {
     const peopled = !!(this.flat.lockdown || this.flat.residents);
     if (!this.live) return !peopled || this.people.readyFor(this.flat);
-    return this.stage >= 4 && !this.warmQueue.length && (!peopled || (this.people.readyFor(this.flat) && !this.fade.warming));
+    // A distant figure can enter the view later. Its fade program can warm behind the visible room.
+    const fadeReady = this.fade.near.value === 1 || !this.fade.warming;
+    return this.stage >= 4 && !this.warmQueue.length && (!peopled || (this.people.readyFor(this.flat) && fadeReady));
   }
 
   /** Its own programs wait: for the end of a pause, or for one that hangs. That one is not asked for again, it would be
@@ -310,8 +313,10 @@ export class FlatRoom {
       return;
     }
     if (this.flat?.lockdown || this.flat?.residents) {
-      if (this.people.warmStep(renderer, camera, this.probe)) return;
-      if (this.flat.lockdown) this.fade.warmStep(renderer, camera);
+      // A closer face may arrive after the couple is visible. The bodies are already primed.
+      const steady = this.flat.lockdown && this.fade.near.value === 1;
+      if ((!steady || this.people.freshHead) && this.people.warmStep(renderer, camera, this.probe)) return;
+      if (this.flat.lockdown && this.fade.warming) this.fade.warmStep(renderer, camera);
     }
   }
 

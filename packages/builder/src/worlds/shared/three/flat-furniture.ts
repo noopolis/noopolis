@@ -57,9 +57,20 @@ export const chairInset = .02;
 
 export class DiningSet {
   private readonly seats = new Map<BufferGeometry, { first: number; rest: Float32Array; unit: number; groups: ReturnType<typeof chairGroups> }>();
-  private readonly sets = new Map<Float32Array, BufferGeometry>();
+  private readonly sets = new Map<Float32Array, { geometry: BufferGeometry; mesh?: Mesh; frame: number }>();
+  private frame = 0;
+  private traffic: readonly BodyTraffic[] | undefined;
+
+  begin(): void {
+    this.frame++;
+    this.traffic = undefined;
+  }
+
   add(vertices: Float32Array, figures: ReadonlyMap<string, readonly Span[]>, flat: OpenFlat): void {
-    if (!flat.lockdown || this.sets.has(vertices) || !dining.some(part => figures.has(part))) return;
+    if (!flat.lockdown) return;
+    const known = this.sets.get(vertices);
+    if (known) { known.frame = this.frame; return; }
+    if (!dining.some(part => figures.has(part))) return;
     const keeper = flat.beds[0]!.plan.keeper;
     const floor = keeper.at[1] - keeper.cover.height, { unit } = linenFrame(keeper);
     const metre = roomMetre(flat);
@@ -85,10 +96,13 @@ export class DiningSet {
       const rest = new Float32Array(xyz.slice(first, end));
       this.seats.set(geometry, { first, rest, unit: metre, groups: chairGroups(rest, metre) });
     }
-    this.sets.set(vertices, geometry);
+    this.sets.set(vertices, { geometry, frame: this.frame });
   }
 
-  move(traffic: readonly BodyTraffic[]): void {
+  // Traffic arrives before the current cut. Slide even a newly added chair before its first draw.
+  move(traffic: readonly BodyTraffic[]): void { this.traffic = traffic; }
+
+  private slide(traffic: readonly BodyTraffic[]): void {
     for (const [geometry, { first, rest, unit, groups }] of this.seats) {
       const attr = geometry.getAttribute("position");
       for (const seat of groups) {
@@ -109,23 +123,28 @@ export class DiningSet {
     }
   }
 
-  private readonly meshes = new Map<BufferGeometry, Mesh>();
   emit(list: import("three").Object3D[], material: RawShaderMaterial): void {
-    for (const g of this.sets.values()) {
-      let mesh = this.meshes.get(g);
-      if (!mesh) {
-        mesh = new Mesh(g, material);
-        mesh.frustumCulled = false;
-        this.meshes.set(g, mesh);
+    for (const [vertices, set] of this.sets) {
+      if (set.frame !== this.frame) {
+        this.seats.delete(set.geometry);
+        set.geometry.dispose();
+        this.sets.delete(vertices);
+        continue;
       }
-      list.push(mesh);
+      if (!set.mesh) {
+        set.mesh = new Mesh(set.geometry, material);
+        set.mesh.frustumCulled = false;
+      }
+      list.push(set.mesh);
     }
+    if (this.traffic) this.slide(this.traffic);
+    this.traffic = undefined;
   }
 
   dispose(): void {
+    this.traffic = undefined;
     this.seats.clear();
-    this.meshes.clear();
-    for (const g of this.sets.values()) g.dispose();
+    for (const set of this.sets.values()) set.geometry.dispose();
     this.sets.clear();
   }
 }
