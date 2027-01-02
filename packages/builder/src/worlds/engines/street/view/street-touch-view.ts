@@ -62,6 +62,9 @@ export function touchView(space: HTMLElement | null, signal: AbortSignal, painte
     if (pressed) finish();
     else if (timer) { released = true; wait(45); }
   }, opts);
+  // Restore as soon as the last finger or the coast stops. The timeout
+  // still covers a lost release and an interrupted coast.
+  space.addEventListener("noopolis-orbit-settled", finish, opts);
   space.addEventListener("pointercancel", finish, opts);
   signal.addEventListener("abort", finish, { once: true });
   let lastTick: number | undefined;

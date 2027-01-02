@@ -37,6 +37,11 @@ it("reuses the phone view only while moving and restores a paused scene after th
       vi.advanceTimersByTime(46);
       expect(draw(camera)).toBe(false);
     }
+    event("pointermove");
+    expect(draw(camera)).toBe(true);
+    event("pointerup");
+    event("noopolis-orbit-settled");
+    expect(draw(camera)).toBe(false);
     vi.stubGlobal("innerWidth", 1440);
     event("pointermove");
     expect(draw(camera)).toBe(false);
@@ -45,8 +50,8 @@ it("reuses the phone view only while moving and restores a paused scene after th
     expect(draw(camera)).toBe(true);
     stop.abort();
     vi.runAllTimers();
-    expect(panel.removeAttribute).toHaveBeenCalledTimes(4);
-    expect(restore).toHaveBeenCalledTimes(3);
+    expect(panel.removeAttribute).toHaveBeenCalledTimes(5);
+    expect(restore).toHaveBeenCalledTimes(4);
   } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
 });
 

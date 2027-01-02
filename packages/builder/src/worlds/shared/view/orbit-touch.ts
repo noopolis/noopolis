@@ -26,7 +26,7 @@ function intent(start: ReturnType<typeof pair>, now: ReturnType<typeof pair>, pl
 }
 
 /** Only the released map coasts. Integrate velocity by elapsed time, independent of display rate. */
-function glide(pan: (dx: number, dy: number) => void) {
+function glide(pan: (dx: number, dy: number) => void, settled: () => void) {
   let frame = 0;
   function stop() {
     if (frame) cancelAnimationFrame(frame);
@@ -45,10 +45,11 @@ function glide(pan: (dx: number, dy: number) => void) {
       remaining = next;
       frame = next > .01 ? requestAnimationFrame(tick) : 0;
       pan(vx * travel, vy * travel);
+      if (!frame) settled();
     }
     frame = requestAnimationFrame(tick);
   }
-  return { start, stop };
+  return { start, stop, get active() { return !!frame; } };
 }
 
 export function bindOrbitTouch(space: HTMLElement, u: OrbitUi, actions: OrbitActions, signal: AbortSignal,
@@ -68,7 +69,8 @@ export function bindOrbitTouch(space: HTMLElement, u: OrbitUi, actions: OrbitAct
     u.orbitPan.x += dx;
     u.orbitPan.y += dy;
   }
-  const coast = glide((dx, dy) => { pan(dx, dy); actions.draw(); });
+  const settled = () => space.dispatchEvent(new Event("noopolis-orbit-settled"));
+  const coast = glide((dx, dy) => { pan(dx, dy); actions.draw(); }, settled);
   function reset() {
     coast.stop();
     clearTimeout(tap?.timer);
@@ -215,6 +217,7 @@ export function bindOrbitTouch(space: HTMLElement, u: OrbitUi, actions: OrbitAct
         }
       }
     }
+    if (!touches.size && moved && !coast.active && e.type === "pointerup") settled();
     space.classList.remove("dragging");
     rebase(e.timeStamp);
   }
