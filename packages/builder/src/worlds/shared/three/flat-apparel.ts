@@ -166,9 +166,6 @@ ${shut ? lidFragment(shut) : ""}
     vec3 leggings=vec3(.235,.176,.207);
     // Only the heel spike occupies this pair of islands.
     if(vKind==0 && vUv.y>.125 && vUv.y<.17 && abs(vUv.x-.5)>.20 && abs(vUv.x-.5)<.2355) discard;
-    // The bow sits on the toe cap. Keep the cap and sole below it.
-    if(vKind==0 && local.z>.20 && abs(local.x)>.17 && abs(vUv.x-.5)>.27 &&
-       (vUv.y<.033 || (vUv.y>.14 && vUv.y<.16))) discard;
     if(vUv.x<.012 && abs(vUv.y-.521)<.011 && local.y>1.36 && local.y<1.4) discard;
     // The leg islands flank the inside of the hem on both texture maps.
     if(vKind==0 && vUv.y>.752 && w.z>.5){
