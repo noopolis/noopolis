@@ -3,9 +3,9 @@
 import { renderLook } from "./look.ts";
 import { finishSteps, type WorkSteps } from "./steps.ts";
 
-type Work = "tiles" | "stillTiles" | "bodies" | "labels" | "decode" | "prepare" | "firstFrame" | "phoneOpening";
-const limits = { tiles: 4, stillTiles: 9, bodies: 3, labels: 2, decode: 4, prepare: 4, firstFrame: 8, phoneOpening: 8 };
-const softwareLimits = { tiles: 250, stillTiles: 250, bodies: 60, labels: 16, decode: 150, prepare: 150, firstFrame: 150, phoneOpening: 150 };
+type Work = "tiles" | "stillTiles" | "bodies" | "labels" | "decode" | "prepare" | "firstFrame" | "phoneOpening" | "houseAtlas";
+const limits = { tiles: 4, stillTiles: 9, bodies: 3, labels: 2, decode: 4, prepare: 4, firstFrame: 8, phoneOpening: 8, houseAtlas: 3 };
+const softwareLimits = { tiles: 250, stillTiles: 250, bodies: 60, labels: 16, decode: 150, prepare: 150, firstFrame: 150, phoneOpening: 150, houseAtlas: 150 };
 const SOFTWARE_ROOM = 500, SOFTWARE_ROOM_MAX = 4000;
 
 export class FrameBudget {
@@ -17,7 +17,7 @@ export class FrameBudget {
   private software = false;
   private lastGap = 0;
   private pace = 1;
-  private readonly used = { tiles: 0, stillTiles: 0, bodies: 0, labels: 0, decode: 0, prepare: 0, firstFrame: 0, phoneOpening: 0 };
+  private readonly used = { tiles: 0, stillTiles: 0, bodies: 0, labels: 0, decode: 0, prepare: 0, firstFrame: 0, phoneOpening: 0, houseAtlas: 0 };
 
   setSoftware(enabled: boolean): void {
     this.software = enabled;
@@ -45,7 +45,7 @@ export class FrameBudget {
     this.opening = this.used.phoneOpening > 0;
     this.spent = 0;
     this.used.tiles = this.used.stillTiles = this.used.bodies = this.used.labels = 0;
-    this.used.decode = this.used.prepare = this.used.firstFrame = this.used.phoneOpening = 0;
+    this.used.decode = this.used.prepare = this.used.firstFrame = this.used.phoneOpening = this.used.houseAtlas = 0;
   }
 
   allowance(work: Work): number {
@@ -53,6 +53,9 @@ export class FrameBudget {
     // The opening map often spends the entire shared allowance on tiles. Give the first
     // resident floors one bounded slice across all callbacks until the city can go live.
     if (!this.software && work === "phoneOpening") return Math.max(0, limits.phoneOpening - this.used.phoneOpening);
+    // The full city still waits for the measured wall colors. Let the atlas finish in small slices
+    // even while the tile painter uses the ordinary shared allowance.
+    if (!this.software && work === "houseAtlas") return Math.max(0, limits.houseAtlas - this.used.houseAtlas);
     const hold = work === "tiles" || work === "stillTiles" ? Math.max(0, this.reserved - this.used.prepare) : 0;
     // While placing residents, finish more of the stationary map per draw. Movement
     // uses the normal tile budget and a frame without opening work clears the boost.
@@ -108,12 +111,12 @@ export function frameWork<T>(work: Work, run: (ms: number) => T): T {
 // A queue of downloads shares one decode allowance. Do not start a second file on an exhausted frame.
 // Node and workers have no frame loop. A hidden tab must also be able to finish loading.
 export function decodeSteps<T>(steps: WorkSteps<T>): Promise<T>;
-export function decodeSteps<T>(steps: WorkSteps<T>, cancelled: () => boolean): Promise<T | undefined>;
-export async function decodeSteps<T>(steps: WorkSteps<T>, cancelled?: () => boolean): Promise<T | undefined> {
+export function decodeSteps<T>(steps: WorkSteps<T>, cancelled: () => boolean, work?: "houseAtlas"): Promise<T | undefined>;
+export async function decodeSteps<T>(steps: WorkSteps<T>, cancelled?: () => boolean, work: "decode" | "houseAtlas" = "decode"): Promise<T | undefined> {
   if (!current()) return cancelled?.() ? undefined : finishSteps(steps);
   for (;;) {
     if (cancelled?.()) return;
-    const next = frameWork("decode", ms => {
+    const next = frameWork(work, ms => {
       if (!ms) return;
       const until = performance.now() + ms;
       let part = steps.next();

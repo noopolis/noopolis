@@ -171,3 +171,16 @@ it("shares the still map slice across all repaints and releases it on the next m
   budget.begin(75, "current");
   expect(budget.slice("tiles")).toBeCloseTo(2.2);
 });
+
+it("gives the color atlas a bounded slice after tile work has used the ordinary allowance", () => {
+  const budget = new FrameBudget();
+  budget.begin(10, "current");
+  budget.charge("stillTiles", 9);
+  expect(budget.allowance("decode")).toBe(0);
+  expect(budget.allowance("houseAtlas")).toBe(3);
+  budget.charge("houseAtlas", 2);
+  budget.begin(10, "current");
+  expect(budget.allowance("houseAtlas")).toBe(1);
+  budget.begin(32, "current");
+  expect(budget.allowance("houseAtlas")).toBe(3);
+});

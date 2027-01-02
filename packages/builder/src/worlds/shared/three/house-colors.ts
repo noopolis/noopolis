@@ -177,12 +177,12 @@ export class HouseColorSurface {
       if (!response.ok) throw Error("HTTP " + response.status);
       const payload = await response.json() as HouseColorsPayload;
       if (cancelled()) return;
-      const order = await decodeSteps(orderedHousePolygons(spec.polygons()), cancelled);
+      const order = await decodeSteps(orderedHousePolygons(spec.polygons()), cancelled, "houseAtlas");
       if (!order) return;
-      wall = await decodeSteps(rasterizeAtlas(spec, order, decodeRgbBase64(payload.wall), WALL_SIZE), cancelled);
+      wall = await decodeSteps(rasterizeAtlas(spec, order, decodeRgbBase64(payload.wall), WALL_SIZE), cancelled, "houseAtlas");
       if (!wall || cancelled()) return;
       // Iron rails follow the wall. Their buildings do not use a separate trim map.
-      if (!spec.ironRails) trim = await decodeSteps(rasterizeAtlas(spec, order, decodeRgbBase64(payload.trim), TRIM_SIZE), cancelled);
+      if (!spec.ironRails) trim = await decodeSteps(rasterizeAtlas(spec, order, decodeRgbBase64(payload.trim), TRIM_SIZE), cancelled, "houseAtlas");
       if (cancelled()) return;
       if (!spec.ironRails && !trim) { this.failed = true; return; }
       this.wallTex = wall;
