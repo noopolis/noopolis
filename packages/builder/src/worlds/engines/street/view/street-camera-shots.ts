@@ -5,14 +5,17 @@ import { roomLevels, type ShotRoom } from "../layout/street-shot-world.ts";
 import { followPose, poseAngles, shotPose, shotSees, type ShotMode, type ShotOffset, type ShotPick, type ShotPose, type ShotSubject, type ShotWorld, type Vec3 } from "../layout/street-shot.ts";
 
 // Gather a floor once, then reuse the nearby faces until the subject walks three body heights.
-export function cameraSolids(scale: number) {
+export function cameraSolids(scale: number, prepared?: (room: ShotRoom) => WorldFloor | undefined) {
   let nearby: { key: string; at: Vec3; solids: ShotSolids } | undefined;
   let floor: WorldFloor | undefined;
   return (key: string, at: Vec3, room?: ShotRoom, platform?: { faces: readonly MeshFace[]; y: number }): ShotSolids | undefined => {
     if (!room && !platform) return;
     if (room) key = room.building.id + "/" + room.floor;
     if (nearby?.key === key && Math.hypot(at[0] - nearby.at[0], at[2] - nearby.at[2]) < 3 * scale) return nearby.solids;
-    if (room && (floor?.id !== room.building.id || floor.index !== room.floor)) floor = unlitFloorInWorld(room.building, room.floor);
+    if (room && (floor?.id !== room.building.id || floor.index !== room.floor)) {
+      const ready = room.building.kind === "house" ? prepared?.(room) : undefined;
+      floor = ready?.id === room.building.id && ready.index === room.floor ? ready : unlitFloorInWorld(room.building, room.floor);
+    }
     const faces = room ? floor!.faces : platform!.faces;
     const below = room ? roomLevels(room).base + .06 * scale : platform!.y + .1 * scale;
     const solids = shotSolids(faces, at, 9 * scale, below, room?.building.kind === "house" ? floor : undefined);

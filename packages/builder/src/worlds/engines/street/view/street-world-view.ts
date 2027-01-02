@@ -69,7 +69,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     begin: () => { tour?.stop(); if (!director?.steering) director?.stop(); flight.cancel(); tip.hide(); lock.release(); setScope(project.id); },
     start: mark => shots.low || (!director?.steering && shots.startHome()) || frameStreetLandmark(mark, city, space, ui, camera, flight, draw) });
   const shots = streetCameraModes({ pane, ui, city, people: project.people.map(p => p.id), building: id => buildings.get(id) ?? visits.get(id), follow,
-    camera: () => camera, floor: () => overlay?.inside, interrupt: () => { halt(); flight.cancel(); tip.hide(); },
+    camera: () => camera, floor: room => room ? cut.prepared(room.building, room.floor) : overlay?.inside, interrupt: () => { halt(); flight.cancel(); tip.hide(); },
     trackingPose, agentPose, vehicles: () => live.vehicles(), drawnVehicles: () => live.drawnVehicles(), draw, chosen: () => director?.viewerShot(), touring: () => !!director?.active, signal });
   const story = city.mapCity || skin === "metropolis" ? mountCityDirector({ pane, space, ui, project, city, follow, flight, shots, trackingPose, vehicles: () => live.vehicles(),
     camera: () => camera, draw, signal, offer: ui.focus === project.id && !ui.shelf, tell: actions.tell, writer: actions.writer }) : undefined, director = story?.director;

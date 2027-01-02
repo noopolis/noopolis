@@ -46,8 +46,9 @@ test("phone Follow keeps the head, hands and book clear of controls throughout t
   await loadStreetData(project);
   const city = streetContext(project)()!.city, home = city.places.get("home-mara-julian")!;
   const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
-  const solids = cameraSolids(city.residentScale!), { ceiling } = roomLevels(home);
-  const { beds, fixtures } = floorInWorld(home.building, home.floor);
+  const floor = floorInWorld(home.building, home.floor), { beds, fixtures } = floor;
+  const solids = cameraSolids(city.residentScale!, () => floor), { ceiling } = roomLevels(home);
+  assert.equal(solids(home.id, [0, 0, 0], home)?.home, floor);
   const routine = streetLinen(project, locate);
   setRenderLook("detailed");
   routine.open({ layers: [], inside: { index: home.floor, beds, fixtures } }, eyeCamera(beds[0]!.at, 0, .45, 54, 360, 676),

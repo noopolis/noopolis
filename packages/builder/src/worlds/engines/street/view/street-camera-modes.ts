@@ -43,7 +43,7 @@ export interface StreetCameraDeps {
   people: readonly string[];
   building(id: string): StreetBuilding | undefined;
   camera(): SceneCamera | undefined;
-  floor(): WorldFloor | undefined;
+  floor(room?: ShotRoom): WorldFloor | undefined;
   interrupt(): void;
   follow: Pick<StreetFollow, "active" | "selection" | "follow" | "stop" | "dismissInterior" | "entry" | "place">;
   trackingPose(entry: FollowEntry): ActorPose | undefined;
@@ -88,7 +88,7 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
   let mode: ShotMode = "sky", placed: { walk: Vec3; ride: Vec3 } | null = null;
   let inset = 0, insetAt = -Infinity, lift = 0;
   let pose: ShotPose | null = null;
-  const shots = cameraShots(), solidsFor = cameraSolids(scale);
+  const shots = cameraShots(), solidsFor = cameraSolids(scale, d.floor);
   let glide: { from: ShotPose; start: number; ms: number } | null = null, snap = false;
   let placements = 0, heading: number | null = null, lastAt: Vec3 | null = null, subjectId: string | null = null, last = 0, frame = 0;
   let entered = { yaw: ui.yaw, tilt: ui.tilt, zoom: ui.zoom, orbitPan: { ...ui.orbitPan } };
