@@ -83,8 +83,11 @@ test("the dressed resident takes light from the same windows and lamps as the ro
   clothes(actor, { value: 1 }, false);
   assert.ok(material.fragmentShader.includes("homeLightAt(skyWorld,N)"));
   assert.ok(!material.fragmentShader.includes("fragColor=vec4(cityLight"));
-  // Bare hands under a real head take that light too.
-  giveWay(actor, { value: 1 }, 1.4);
+  // Only the bare hands of the couple need the transfer used with their separate heads.
+  giveWay(actor, { value: 1 }, 1.4, 9, true);
+  assert.ok(material.fragmentShader.includes("float lamp=clamp(nightGlow,0.,1.)*homeLamps;"));
+  assert.ok(material.fragmentShader.includes("lit=mix(toScreen(max(lit,vec3(0.)))*.8,lit*.9,lamp)+.68*lamp*(1.-lamp)"));
+  assert.ok(material.fragmentShader.includes("return mix(light,lit,bare);"));
   assert.ok(material.fragmentShader.includes("handLight(skyWorld,N,bare)*.89"));
   assert.ok(material.fragmentShader.includes("vec3 light=homeLightAt(P,N);"));
   assert.ok(material.fragmentShader.indexOf("vec3 handLight(") > material.fragmentShader.indexOf("vec3 homeLightAt("));

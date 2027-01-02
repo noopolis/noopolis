@@ -237,12 +237,18 @@ ${shut ? lidFragment(shut) : ""}
 }
 
 // Bare hands take the light as the face does (heads/light.ts): a lighter and a darker side, and a little shine of the skin.
-const handLight = (light: "homeLightAt" | "roomLight"): string => `vec3 handLight(vec3 P,vec3 N,float bare){
+const handLight = (light: "homeLightAt" | "roomLight", own: boolean): string => `vec3 handLight(vec3 P,vec3 N,float bare){
   vec3 light=${light}(P,N);
   if(bare<=0.) return light;
   vec3 V=normalize(skyEye.xyz-P);
   float shine=skyEye.w>.5 ? .14*pow(max(dot(N,normalize(V+headLamp)),0.),14.) : 0.;
-  return light*(1.+bare*shine)+bare*.3*(light-${light}(P,-N));
+  vec3 lit=light*(1.+shine)+.3*(light-${light}(P,-N));
+  // The jumper multiplies screen colour by light. Lift dim daylight, but keep the
+  // lamp's warm channels and contrast in the same proportion as the room.
+  ${own && light === "homeLightAt" ? `float lamp=clamp(nightGlow,0.,1.)*homeLamps;
+  // Ease the change of colour space without dimming the skin at dusk.
+  lit=mix(toScreen(max(lit,vec3(0.)))*.8,lit*.9,lamp)+.68*lamp*(1.-lamp);` : ""}
+  return mix(light,lit,bare);
 }
 void main(){`;
 /** The head, the hair and the bare neck above `cut` (metres) leave dot by dot as `gone` goes to 1: a real head takes their place (heads/).
@@ -254,7 +260,7 @@ export function giveWay(mesh: Mesh, gone: { value: number }, cut: number, collar
     const light = material.uniforms["homeField"] ? "homeLightAt" : "roomLight";
     material.vertexShader = material.vertexShader.replace("void main(){", "out float headShare;\nvoid main(){")
       .replace("palmArea=(j.x", "headShare=0.; for(int i=0;i<4;i++) { if(j[i]>=54 && j[i]<=58) headShare+=weights[i]; else if(j[i]>=10 && j[i]<30 || j[i]>=34 && j[i]<54) headShare-=weights[i]; }\n        palmArea=(j.x");
-    material.fragmentShader = material.fragmentShader.replace("void main(){", "in float headShare; uniform float gone; float bare=0.;\n" + handLight(light))
+    material.fragmentShader = material.fragmentShader.replace("void main(){", "in float headShare; uniform float gone; float bare=0.;\n" + handLight(light, ownHands))
       .replace(`${light}(skyWorld,N)`, "handLight(skyWorld,N,bare)")
       .replace("  vec3 local=garment.xyz;", `  vec3 local=garment.xyz;
   float dots=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
