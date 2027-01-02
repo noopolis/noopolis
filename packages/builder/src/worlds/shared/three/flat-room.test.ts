@@ -9,6 +9,8 @@ import { onLibraryLoaded } from "./library/frame.ts";
 import { cardOf } from "./library/pictures-test-support.ts";
 
 vi.mock("./library/index.ts", async (original) => ({ ...await original<object>(), loadResidentBody: () => new Promise(() => {}) }));
+// Also their own clothes and heads: a file read from the disk takes real time and would tell the page of itself at any moment.
+vi.mock("#real-heads", () => ({ loadHeadFile: () => new Promise(() => {}) }));
 
 const bed: PlacedBed = { id: "sleeper", at: [0, .31, .32], heading: 0, scale: .77, cover: { id: "sleeper", edge: 1, length: 1.81, width: 1.35, height: .31, offset: .32 } };
 const place = (name: string, x: number): PlacedFixture => ({ id: name, name, at: [x, 1, 0], heading: 0, scale: [1, .71, 1] });
