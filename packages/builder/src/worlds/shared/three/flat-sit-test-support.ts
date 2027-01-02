@@ -10,8 +10,8 @@ import { matesOf, restingPose, restPlaceOf } from "./body-rest-acting.ts";
 import { roomMetre } from "./flat-furniture.ts";
 import { poseResident, type ResidentDraw } from "./flat-rig.ts";
 import { FlatTasks } from "./flat-tasks.ts";
-import { loadHeadFile } from "./heads/files-node.ts";
-import { readNear, type NearBody } from "./library/pack.ts";
+import type { DressedBody } from "./flat-grip-test-support.ts";
+import { cuffWrist } from "./flat-hand.ts";
 import { robotBodyFrame } from "./robot-body-render.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
@@ -37,7 +37,7 @@ export interface Sitter {
 
 /** Who is drawn this way, `left` and `up` metres from the middle of the room. */
 const seated = (item: TrafficItem, tall: boolean, unit: number, left = 0, up = 0): Sitter => {
-  const draw = item.character as ResidentDraw, data = new Int16Array(67 * 8), scale = poseResident(data, draw, tall) * item.scale / unit, q = new Quaternion(), t = new Vector3();
+  const draw = { ...item.character as ResidentDraw, fittedHands: true }, data = new Int16Array(67 * 8), scale = poseResident(data, draw, tall) * item.scale / unit, q = new Quaternion(), t = new Vector3();
   return { id: draw.id, tall, draw, data, scale, left, point: (bone, v) => v.applyQuaternion(q.fromArray(data, bone * 8).normalize())
     .add(t.fromArray(data, bone * 8 + 4).multiplyScalar(4 / 32767)).multiplyScalar(scale).add(t.set(left, up, 0)) };
 };
@@ -92,7 +92,7 @@ const vec = ([x, y, z]: readonly [number, number, number], side: number): Vector
 /** Where the joints of one side are: 1 the left, -1 the right. */
 export const jointsOf = (who: Sitter, side: 1 | -1) => {
   const at = JOINTS[who.tall ? "tall" : "small"], arm = side > 0 ? 6 : 30, leg = side > 0 ? 59 : 62;
-  return { hip: who.point(leg, vec(at.hip, side)), shoulder: who.point(arm + 1, vec(at.shoulder, side)), elbow: who.point(arm + 2, vec(at.elbow, side)), wrist: who.point(arm + 4, vec(at.wrist, side)),
+  return { hip: who.point(leg, vec(at.hip, side)), shoulder: who.point(arm + 1, vec(at.shoulder, side)), elbow: who.point(arm + 2, vec(at.elbow, side)), wrist: who.point(arm + 4, who.draw.fittedHands ? cuffWrist(who.tall, side) : vec(at.wrist, side)),
     knee: who.point(leg + 1, vec(at.knee, side)), heel: who.point(leg + 2, vec(at.heel, side)) };
 };
 /** Every joint by its name, and the head. */
@@ -106,19 +106,17 @@ const twist = (who: Sitter, from: number, to: number, axis: Vector3): number => 
 };
 /** Degrees: how far an arm is wrung at the shoulder and at the wrist, how far the wrist is bent, and the elbow (0 straight). */
 export const armTurns = (who: Sitter, side: 1 | -1): { shoulder: number; wrist: number; bent: number; elbow: number } => {
-  const at = JOINTS[who.tall ? "tall" : "small"], base = side > 0 ? 6 : 30, upper = vec(at.elbow, side).sub(vec(at.shoulder, side)), lower = vec(at.wrist, side).sub(vec(at.elbow, side));
+  const at = JOINTS[who.tall ? "tall" : "small"], base = side > 0 ? 6 : 30, upper = vec(at.elbow, side).sub(vec(at.shoulder, side)), lower = (who.draw.fittedHands ? cuffWrist(who.tall, side) : vec(at.wrist, side)).sub(vec(at.elbow, side));
   const q = boneTurn(who, base + 2).invert().multiply(boneTurn(who, base + 4)), now = jointsOf(who, side), degrees = 180 / Math.PI;
   return { shoulder: twist(who, base, base + 1, upper), wrist: twist(who, base + 2, base + 4, lower), bent: lower.clone().normalize().applyQuaternion(q).angleTo(lower) * degrees,
     elbow: now.elbow.clone().sub(now.shoulder).angleTo(now.wrist.clone().sub(now.elbow)) * degrees };
 };
 
-export const clothesOf = async (tall: boolean, phone = false): Promise<NearBody> => {
-  const name = tall ? "jumper-beige-home" : "jumper-white-home";
-  return readNear((await loadHeadFile(phone ? name + "-small" : name))!);
-};
+export { clothesOf } from "./flat-grip-test-support.ts";
 
 /** Every corner of a body, where the four bones that hold it put it now (as the drawing does), and the bone that holds it most. */
-export function skinned(body: NearBody, sitter: Pick<Sitter, "point">): { places: Float32Array; bones: Uint8Array } {
+export function skinned(body: DressedBody, sitter: Pick<Sitter, "point"> & Partial<Pick<Sitter, "data">>): { places: Float32Array; bones: Uint8Array } {
+  const correct = sitter.data && body.dress?.(sitter.data);
   const n = body.places.length / 4, places = new Float32Array(n * 3), bones = new Uint8Array(n), [low, reach] = body.span, p = new Vector3(), sum = new Vector3();
   for (let i = 0; i < n; i++) {
     let most = -1;
@@ -127,7 +125,9 @@ export function skinned(body: NearBody, sitter: Pick<Sitter, "point">): { places
       const weight = body.weights[i * 4 + k]! / 255, bone = body.joints[i * 4 + k]! & 127;
       if (!weight) continue;
       if (weight > most) { most = weight; bones[i] = bone; }
-      sum.addScaledVector(sitter.point(bone, p.fromArray(body.places, i * 4).multiplyScalar(reach / 65535).addScalar(low)), weight);
+      p.fromArray(body.places, i * 4).multiplyScalar(reach / 65535).addScalar(low);
+      correct?.(p, i, bone);
+      sum.addScaledVector(sitter.point(bone, p), weight);
     }
     sum.toArray(places, i * 3);
   }
@@ -174,7 +174,7 @@ export class Surface {
 
 const armBone = (bone: number): boolean => bone > 6 && bone < 54 && bone !== 30, handBone = (bone: number): boolean => armBone(bone) && (bone > 30 ? bone - 24 : bone) > 9;
 /** Where an arm or a hand is deeper in a thigh, the body, the sofa or the other one than cloth and cushion give way. */
-export function pressed(bodies: readonly [NearBody, NearBody], two: readonly [Sitter, Sitter]): string[] {
+export function pressed(bodies: readonly [DressedBody, DressedBody], two: readonly [Sitter, Sitter]): string[] {
   const shapes = two.map((who, i) => skinned(bodies[i]!, who)), found = new Set<string>();
   for (const [i, { places, bones }] of shapes.entries()) {
     const { index } = bodies[i]!, legs = new Surface(places, index, (k) => bones[k]! > 58), body = new Surface(places, index, (k) => bones[k]! < 6);

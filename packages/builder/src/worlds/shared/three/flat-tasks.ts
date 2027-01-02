@@ -105,6 +105,8 @@ export class FlatTasks {
       const sees = !flat.lockdown ? undefined : work ? workSight(work.fixture, work.hands) : rest?.act === "game" || !prop && playing && rest?.kind === "sofa" ? screen
         : prop && hold !== "calling" ? propSight(prop, item, unit, floor, frame ?? propFrame(prop, seconds, prop === "book" ? mattressTop : .42, lounge)) : rest?.act === "linen" ? handsSight(item) : undefined;
       const fitted: ResidentDraw = { ...draw, frame, metre: unit / item.scale, fittedSeat: !!flat.lockdown, ...(flat.lockdown && { prop, sees }), ...(lounge && { lounge }) };
+      if (rest?.act === "applaud") fitted.handPose = "open";
+      if (rest?.act === "linen") fitted.handPose = "curl";
       if (draw.surfaces) fitted.surfaces = { ...draw.surfaces, floor: (floor - item.at[1]!) / item.scale };
       if (body?.bed) {
         const lift = flat.lockdown ? (mattressTop * unit - body.bed.cover.height) * (1 - body.bed.exit) : 0;

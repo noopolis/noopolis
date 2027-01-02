@@ -10,6 +10,17 @@ import type { ResidentMetrics } from "./library/near.ts";
 import type { HomeResident } from "./library/split.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
+// Seeking can rebuild the room while both bodies stay loaded. Use the same
+// lamp switch and light map as the room that supplies their faces.
+export function shareRoomLight(mesh: Mesh, room: RawShaderMaterial): void {
+  const light = room.uniforms;
+  if (!light.homeField) return;
+  for (const layer of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+    if (!(layer instanceof RawShaderMaterial) || layer.uniforms.homeField === light.homeField) continue;
+    for (const key in light) if (key.startsWith("home")) layer.uniforms[key] = light[key]!;
+  }
+}
+
 export interface ApparelStyle {
   readonly metrics: ResidentMetrics;
   readonly hair: readonly [number, number, number];
@@ -117,7 +128,7 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
         palmArea=(j.x>=10 && j.x<30) || (j.x>=34 && j.x<54) ? foam : 0.;
         garment=vec4(p,j.x>=59 || (j.x==0 && p.y<${hipY}) ? 1. : 0.);
         ${own ? `// Soft cloth lies a little flatter under the duvet, but not at the wrists and the bare neck.
-        if(inBed>.5) p-=unfold(normal.xy)*.008*(1.-smoothstep(.36,.42,abs(p.x)))*max(smoothstep(.08,.13,abs(p.x)),1.-smoothstep(1.12,1.2,p.y));` : ""}
+        if(inBed>.5 && normal.z>-.9) p-=unfold(normal.xy)*.008*(1.-smoothstep(.36,.42,abs(p.x)))*max(smoothstep(.08,.13,abs(p.x)),1.-smoothstep(1.12,1.2,p.y));` : ""}
         ${shut && face ? nightVertex(face) : ""}
         ${hatVert}
         ${sockCond}

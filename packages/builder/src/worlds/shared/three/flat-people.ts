@@ -1,10 +1,10 @@
 import type { BodyTraffic } from "./body-parts.ts";
-import { DataTexture, NearestFilter, Quaternion, RGBAIntegerFormat, ShortType, Vector3, Vector4, type Camera, type IUniform, type Object3D, type RawShaderMaterial, type Scene, type WebGLRenderer } from "three";
+import { DataTexture, NearestFilter, Quaternion, RGBAIntegerFormat, ShortType, Vector3, Vector4, type Camera, type IUniform, type Mesh, type Object3D, type RawShaderMaterial, type Scene, type WebGLRenderer } from "three";
 import { loadResidentBody, type NearResident } from "./library/index.ts";
 import type { ResidentMetrics } from "./library/near.ts";
 import type { HomeResident } from "./library/split.ts";
-import { residentClothes } from "./flat-body.ts";
-import { clothes, fittedRims, giveWay, nightStyle, Spectacles } from "./flat-apparel.ts";
+import { armTwist, residentClothes, updateHands } from "./flat-body.ts";
+import { clothes, fittedRims, giveWay, nightStyle, shareRoomLight, Spectacles } from "./flat-apparel.ts";
 import { primeRoom } from "./flat-fade.ts";
 import { mattressTop } from "./flat-furniture.ts";
 import { Attention, between, breathAt, heavyLids } from "./flat-life.ts";
@@ -78,9 +78,11 @@ class Resident {
   private readonly tone = new Vector3(1, 1, 1);
   /** What a real head needs to know of the body it sits on. */
   wearer: Wearer | undefined;
+  private readonly twist: ReturnType<typeof armTwist>;
   readonly build: Build;
 
   constructor(build: Build, uniforms: Record<string, IUniform>, renderer: WebGLRenderer, headed: boolean, joints?: readonly string[], pause?: string, later = false) {
+    this.twist = armTwist(build.tall);
     this.headed = headed; this.build = build; this.pause = pause; this.later = later;
     this.canCompile = typeof renderer.compileAsync === "function";
     this.motion.minFilter = this.motion.magFilter = NearestFilter;
@@ -91,7 +93,7 @@ class Resident {
       ? loadResidentBody(build.file, own, renderer, joints, build.tall)
       : loadResidentBody(build.file, own, renderer);
     const start = !headed ? library : async (): Promise<Worn | undefined> => {
-      const made = await residentClothes(build.file, own, phoneTier()).catch(() => undefined);
+      const made = await residentClothes(build.file, { ...own, ...this.twist.uniforms }, phoneTier()).catch(() => undefined);
       this.dressed = !!made;
       return made ?? library();
     };
@@ -188,7 +190,7 @@ class Resident {
     if (amount && one && two && !draw.sleep) draw.heed = { toward: between(one, two), amount };
   }
 
-  show(item: TrafficItem, draw: ResidentDraw, sleeping: boolean, seconds: number, floor: number): Object3D | undefined {
+  show(item: TrafficItem, draw: ResidentDraw, sleeping: boolean, seconds: number, floor: number): Mesh | undefined {
     if (!this.ready()) return;
     this.air.value = draw.air = draw.sleep || this.build.home ? 0 : breathAt(seconds, draw.id);
     const { at, turn, scale } = item, home = this.build.home, metrics = home ? this.body!.metrics : undefined;
@@ -201,7 +203,8 @@ class Resident {
     const wash = seconds % 18;
     this.foam.value = draw.targets?.palms ? smooth(3, 4, wash) - smooth(8.7, 10, wash) : 0;
     if (draw.sleep?.night) draw.outline = this.outline ??= pillowOutline(this.body!.rows.mesh, this.dressed ? this.build.tall : undefined);
-    this.size = scale * poseResident(this.data, draw, this.build.tall, metrics, home?.choice.size);
+    this.size = scale * poseResident(this.data, this.dressed ? { ...draw, fittedHands: true } : draw, this.build.tall, metrics, home?.choice.size);
+    if (this.dressed) { this.twist.update(this.data); updateHands(this.body!, this.data, at, this.size); }
     const ankle = metrics?.ankleX ?? (this.build.tall ? .195 : .168);
     // Take the centre of each sole through the same packed ankle pose as the mesh.
     for (let i = 0; i < 2; i++) {
@@ -254,9 +257,8 @@ export class FlatPeople {
   /** The pauses of this room alone: never those of another canvas with the same person or file. */
   private readonly pause = `home:${++rooms}:`;
   private readonly worn = new Map<string, Resident>();
-  private readonly shown = new Map<string, { body: Object3D; resident: Resident }>();
+  private readonly shown = new Map<string, { body: Mesh; resident: Resident }>();
   private wanted = new Set<string>();
-
   expect(roster: ReadonlyMap<string, HomeResident> | undefined): void {
     this.wanted.clear();
     for (const id of roster?.keys() ?? []) this.wanted.add("library:" + id);
@@ -379,6 +381,7 @@ export class FlatPeople {
     let count = 0;
     for (const { body, resident } of this.shown.values()) {
       if (feet) for (const foot of resident.feet) feet[count++]?.copy(foot);
+      shareRoomLight(body, material);
       list.push(body);
       resident.accessories(list, material);
     }

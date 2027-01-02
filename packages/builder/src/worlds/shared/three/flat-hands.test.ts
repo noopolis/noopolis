@@ -168,3 +168,26 @@ test("both hips stay over the seat and both thighs reach a bent knee", () => {
     }
   }
 });
+
+test("washing keeps the worktop origin independent of the old palm goal", () => {
+  for (const [t, dishes, keys] of [
+    [1, false, ["", "pump"]], [3, false, ["", ""]], [15, false, ["towelLeft", "towelRight"]],
+    [4, true, ["dishLeft", "sponge"]],
+  ] as const) {
+    const hands = washing(t, dishes), fixture = f(dishes ? "sink-60" : "basin");
+    const scale = 1.21, unit = worktop(fixture).unit;
+    const { holds } = atCounter({ ...actor, scale }, fixture, hands).character! as Parameters<typeof poseResident>[1];
+    assert.ok(holds);
+    for (const side of [0, 1] as const) {
+      const hold: (typeof holds)[number] = holds[side];
+      assert.ok(!hold.name);
+      assert.equal(hold.weight ? hold.handKey : "", keys[side]);
+      if (!hold.weight) continue;
+      const name = hold.handKey.replace(/(Right|Left)$/, "");
+      const tool = hands.tools.find(part => part.name === name)!;
+      const offset = new Vector3(...hold.origin!).multiplyScalar(scale / unit);
+      const at = offset.add(new Vector3(...(side ? hands.right : hands.left)));
+      assert.ok(at.distanceTo(new Vector3(...tool.at)) < 1e-8);
+    }
+  }
+});

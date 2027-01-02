@@ -10,7 +10,7 @@ import { notifyLibrary, onLibraryLoaded } from "./library/frame.ts";
 import { cardOf } from "./library/pictures-test-support.ts";
 
 const own = vi.hoisted(() => ({ bodies: [] as { file: string; mesh: Mesh; back: number }[], file: (() => true) as (name: string) => boolean, headsIn: false, headDrawn: false }));
-vi.mock("./flat-body.ts", () => ({ residentClothes: async () => undefined }));
+vi.mock("./flat-body.ts", async original => ({ ...await original<object>(), residentClothes: async () => undefined }));
 vi.mock("./library/index.ts", async (original) => ({ ...await original<object>(), loadResidentBody: async (file: string) => {
   const made = { file, mesh: new Mesh(new BufferGeometry(), new RawShaderMaterial()), back: 0 }; own.bodies.push(made);
   if (!own.file(file)) { made.back++; throw new Error("no file"); }

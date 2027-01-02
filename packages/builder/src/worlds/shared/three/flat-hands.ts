@@ -13,6 +13,7 @@ interface Hands {
   left: Triple;
   right: Triple;
   tools: Placement[];
+  washing?: { pump: number; towel: number };
   holds?: readonly [ToolHold, ToolHold];
   act: "cut" | "stir" | "lift" | "serve" | "soap" | "rub" | "rinse" | "dry" | "scrub";
 }
@@ -28,7 +29,7 @@ export function cooking(seconds: number, taller = true): Hands {
   const t = seconds % 28;
   const change = pulse(t, 6, 8, 26, 28);
   const lift = pulse(t, 17, 18.6, 23.8, 25.8), pour = pulse(t, 19, 20.5, 22.8, 24);
-  const board: Triple = [-.59, 0, .158], plate: Triple = [-.36, 0, .14];
+  const board: Triple = [-.584, 0, .158], plate: Triple = [-.36, 0, .14];
   const pan: Placement = { name: "pan", at: [-.14 - .067 * lift, .004 + .16 * lift, .13 - .0134 * lift],
     yaw: taller ? -.78 + .107 * lift : -.78 + .118 * lift, roll: .52 * pour };
   const handle = new Vector3(0, .056, .186).applyQuaternion(rotation(pan)).add(new Vector3(...pan.at)).toArray();
@@ -36,12 +37,12 @@ export function cooking(seconds: number, taller = true): Hands {
   const knife: Placement = { name: "knife", at: [-.564, .051 + dip, .243] };
   // The spoon turns about its bowl, tracing a small circle in the pan. Rest it across the rim before letting go.
   const stirring = pulse(t, 8, 9.3, 24.7, 26);
-  const roll = -1.51 + .791 * stirring + .319 * pour;
-  const radius = .034 * stirring * (1 - lift);
-  const spoon: Placement = { name: "spoon", roll, at: [
+  const upright = stirring * (1 - lift), radius = .022 * upright;
+  const roll = -1.51 + .791 * stirring + .369 * upright + .319 * pour;
+  const spoon: Placement = { name: "spoon", roll, yaw: .35 * upright, at: [
     pan.at[0] - .05 + .066 * stirring + radius * Math.sin(t * 3.6) - .135 * Math.sin(roll) - .0872 * pour,
-    pan.at[1] + .055 + .135 * Math.cos(roll) - .042 * pour,
-    pan.at[2] + .046 + radius * Math.cos(t * 3.6) + .0019 * lift] };
+    pan.at[1] + .055 + .044 * upright + .135 * Math.cos(roll) - .042 * pour,
+    pan.at[2] + .046 - (taller ? .046 : .019) * upright + radius * Math.cos(t * 3.6) + .0019 * lift] };
   const tools: Placement[] = [{ name: "board", at: board }, { name: "plate", at: plate }, pan, knife, spoon];
   if (t >= 21 && t < 27) tools.push({ name: "serving", at: [-.36, .016, .14] });
   const carrot: Triple = [board[0] - .037, board[1] + .034, board[2]];
@@ -84,7 +85,7 @@ export function washing(seconds: number, dishes: boolean): Hands {
     // Swing the free end away from the porcelain before lifting the fold to the palms.
     { name: "towel", at: [.263 - .067 * smooth(.49, 1, dry), -.053 + .122 * dry, .079], roll: .92 * smooth(.05, .69, dry) + .043 * dry * rub },
     { name: "pump", at: [-.163, .004 - pressure, -.048] }];
-  return { act: soap > .4 ? "soap" : dry > .4 ? "dry" : t < 9 ? "rub" : "rinse", at: [0, 0, .41], left, right, tools };
+  return { washing: { pump: soap, towel: dry }, act: soap > .4 ? "soap" : dry > .4 ? "dry" : t < 9 ? "rub" : "rinse", at: [0, 0, .41], left, right, tools };
 }
 
 export function taskAt(rest?: RestTag): PlacedFixture["name"] | undefined {
@@ -116,6 +117,21 @@ export function atCounter(item: TrafficItem, fixture: PlacedFixture, hands: Hand
     [(front - z) * ratio, top.height / item.scale + h * ratio, (x - offset) * ratio]);
   const result = withHands({ ...item, at: base, turn: [top.c, top.s] }, pose, goals);
   if (hands.holds) Object.assign(result.character!, { holds: hands.holds });
+  else if (hands.washing || hands.act === "scrub") {
+    // The existing hand goals steer the body. Align each grip to the moving
+    // object in the same frame without disturbing that stance.
+    const hold = (handKey: string, name: Utensil, goal: Triple, weight: number): ToolHold => {
+      const tool = hands.tools.find(part => part.name === name)!;
+      const origin = new Vector3(...tool.at).sub(new Vector3(...goal)).multiplyScalar(ratio).toArray();
+      return { handKey, turn: rotation(tool), weight, origin };
+    };
+    const wash = hands.washing;
+    const holds: [ToolHold, ToolHold] = wash ? [
+      hold("towelLeft", "towel", hands.left, wash.towel),
+      wash.pump ? hold("pump", "pump", hands.right, wash.pump) : hold("towelRight", "towel", hands.right, wash.towel),
+    ] : [hold("dishLeft", "dish", hands.left, 1), hold("sponge", "sponge", hands.right, 1)];
+    Object.assign(result.character!, { holds });
+  }
   if ((hands.act === "rub" || hands.act === "rinse") && hands.right[1] < .07) result.character!.targets!.palms = [[0, 1, 0], [0, -1, 0]];
   return result;
 }

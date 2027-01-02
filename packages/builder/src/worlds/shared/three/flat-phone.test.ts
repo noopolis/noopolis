@@ -5,13 +5,14 @@ import { restLegLength, restSkeleton, STANDING_PHONE_REACH } from "../layout/ind
 import type { PhoneHold } from "./flat-fingers.ts";
 import { phoneFrame } from "./flat-phone.ts";
 import { handAction, placeProp, propMatrix } from "./flat-props.ts";
+import { gripMesh } from "./flat-grip-test-support.ts";
 import { poseResident, type ResidentDraw } from "./flat-rig.ts";
-import { armTurns, clothesOf, jointsOf, skinned, type Sitter } from "./flat-sit-test-support.ts";
+import { armTurns, jointsOf, skinned, type Sitter } from "./flat-sit-test-support.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
 const measures = { armZ: .118, legZ: .051, legR: .049, tune: .095 };
 
-const joints = [38, 42, 46, 50, 53, 34];
+const joints = [38, 42, 46, 50, 53, 35];
 
 test("the activity selects the grip, independent of the seat", () => {
   for (const kind of ["stand", "sofa"] as const) {
@@ -31,7 +32,7 @@ describe.each([true, false])("phone, tall=%s", tall => {
     const frame = phoneFrame(tall, time, action, seated ? .42 : undefined, lounge);
     const draw: ResidentDraw = { id: "reader", character: "", measures, rest, legs: restLegLength(rest), metre, time,
       ...(seated && { surfaces: { seat: .305, floor, front: .192 }, lounge }),
-      blink: false, talk: 0, prop: "phone", held: [true, true], frame,
+      fittedHands: true, blink: false, talk: 0, prop: "phone", held: [true, true], frame,
       ...(call && { heed: { toward: new Vector3(1, 0, 0), amount: 1 } }) };
     const data = new Int16Array(67 * 8), size = poseResident(data, draw, tall), scale = size / metre;
     const who: Sitter = { id: draw.id, tall, scale, data, draw, left: 0, point: (bone, p) =>
@@ -62,10 +63,10 @@ describe.each([true, false])("phone, tall=%s", tall => {
   });
 
   test.each([false, true])("case, fingers and elbows stay inside the standing reach, phone mesh=%s", async phone => {
-    const body = await clothesOf(tall, phone);
+    const skin = await gripMesh(tall, phone);
     for (const hold of ["calling", "reading", "texting"] as const) for (const time of [0, Math.PI / 4.8, 3 * Math.PI / 4.8]) {
       const { who, frame } = pose(false, hold, time), matrix = propMatrix(frame);
-      const { places } = skinned(body, who);
+      const { places } = skinned(skin(who.data), who);
       let reach = 0;
       for (let i = 2; i < places.length; i += 3) reach = Math.max(reach, places[i]!);
       for (const x of [-.038, .038]) for (const y of [-.008, .008]) for (const z of [-.075, .075])
@@ -115,7 +116,7 @@ describe.each([true, false])("phone, tall=%s", tall => {
   });
 
   test.each([false, true])("the fingers and thumb support the case on both sides, phone mesh=%s", async phone => {
-    const body = await clothesOf(tall, phone);
+    const skin = await gripMesh(tall, phone);
     for (const [seated, action, shared, inner] of [[false, "calling", 0], [true, "calling", 0, 1], [true, "calling", 0, -1], [false, "reading", 0],
       [true, "reading", 0, 1], [true, "reading", .5], [true, "reading", 1, -1],
       [false, "texting", 0], [true, "texting", 0, 1], [true, "texting", 0, -1]] as const) {
@@ -124,7 +125,7 @@ describe.each([true, false])("phone, tall=%s", tall => {
       placeProp(thing, { at: [0, 0, 0], turn: [0, 1] } as unknown as TrafficItem,
         metre / size, floor / size, frame);
       const back = new Matrix4().copy(thing.matrixWorld).invert(), q = new Quaternion(), t = new Vector3();
-      const { places, bones } = skinned(body, { point: (bone, p) => p.applyQuaternion(q.fromArray(data, bone * 8).normalize())
+      const { places, bones } = skinned(skin(data), { point: (bone, p) => p.applyQuaternion(q.fromArray(data, bone * 8).normalize())
         .addScaledVector(t.fromArray(data, bone * 8 + 4), 4 / 32767).applyMatrix4(back) });
       for (const side of action === "texting" ? [1, -1] as const : [-1] as const) {
         const gap = joints.map(() => Infinity), nearest = joints.map(() => new Vector3());

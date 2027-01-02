@@ -32,21 +32,24 @@ const phone: Posture = {
   hips: [-.03, .031, -.336], pelvis: [-.62, .1, -.03], chest: [-.46, .14, -.06], head: [.16, .03, -.03],
   legs: [{ heel: [-.115, .02], knee: -.06, toes: -.12 }, { heel: [.02, .085], knee: -.28, toes: .16 }],
   arms: [
-    { girdle: [.12, .08], elbow: [.42, -.67, -.6], rest: { wrist: [.043, .127, .125], way: [-.22, -.13, 1], palm: [-.4, -1, -.14], close: .14, thumb: .4 } },
-    { girdle: [.1, .1], elbow: [.35, -1, -.3] },
+    { girdle: [.1498, .2183], elbow: [.5279, -.6687, -.6], rest: { wrist: [.0594, .1308, .1145], way: [-.3094, -.1115, 1], palm: [-.6309, -1, -.14], close: 0.14, thumb: 0.4 } },
+    { girdle: [.1051, .2196], elbow: [.5359, -.7775, -.3866] },
   ],
 };
 const game: Posture = {
   hips: [.02, 0, -.32], pelvis: [.12, .1, -.02], chest: [.62, .1, -.05], head: [.08, .16, 0],
-  legs: [{ heel: [.08, .1], knee: .22, toes: .3 }, { heel: [.05, .0], knee: .22, toes: .2 }],
-  arms: [{ girdle: [.1, .15], elbow: [.4, -.78, -.48] }, { girdle: [.1, .15], elbow: [.52, -.74, -.4] }],
+  legs: [{ heel: [.08, .104], knee: .22, toes: .3 }, { heel: [.05, .004], knee: .22, toes: .2 }],
+  arms: [
+    { girdle: [.1081, .16], elbow: [.4583, -.8199, -.45] },
+    { girdle: [.1087, .155], elbow: [.5529, -.701, -.45] },
+  ],
 };
 const empty: Posture = {
   hips: [.02, .0, -.335], pelvis: [-.6, .1, .02], chest: [-.4, .2, .04], head: [.06, .1, .05],
   legs: [{ heel: [.05, .11], knee: .12, toes: .2 }, { heel: [.07, .03], knee: .2, toes: .3 }],
   arms: [
-    { girdle: [.1, .08], elbow: [.2, -.76, -.62], rest: { wrist: [.06, .11, .17], way: [-.25, -.07, 1], palm: [-.47, -1, -.08], close: .13, thumb: .28 } },
-    { girdle: [.1, .05], elbow: [.42, -.7, -.58], rest: { wrist: [.057, .098, .17], way: [-.25, -.07, 1], palm: [-.4, -1, -.1], close: .13, thumb: .4 } },
+    { girdle: [-.0993, .5099], elbow: [.5997, -1.0031, -.56], rest: { wrist: [.0121, .1167, .2092], way: [.0697, -.2007, 1], palm: [-.5944, -1, -.1], close: 0.13, thumb: 0.4 } },
+    { girdle: [.0942, .3393], elbow: [.6088, -1.0365, -.45], rest: { wrist: [.0379, .1194, .1656], way: [.0451, -.1931, 1], palm: [-.5928, -1, -.1], close: 0.13, thumb: 0.28 } },
   ],
 };
 
@@ -54,7 +57,7 @@ const empty: Posture = {
 const toward = (a: Posture, b: Posture, k: number, low: number): Posture => {
   const leg = (i: 0 | 1): Leg => ({ heel: [mix(a.legs[i].heel[0], b.legs[i].heel[0], low), mix(a.legs[i].heel[1], b.legs[i].heel[1], low)], knee: mix(a.legs[i].knee, b.legs[i].knee, low), toes: mix(a.legs[i].toes, b.legs[i].toes, low) });
   const arm = (i: 0 | 1): Arm => ({ ...b.arms[i], girdle: [mix(a.arms[i].girdle[0], b.arms[i].girdle[0], k), mix(a.arms[i].girdle[1], b.arms[i].girdle[1], k)], elbow: mixed(a.arms[i].elbow, b.arms[i].elbow, k) });
-  return { hips: mixed(a.hips, b.hips, low), pelvis: mixed(a.pelvis, b.pelvis, k), chest: mixed(a.chest, b.chest, k), head: mixed(a.head, b.head, k), legs: [leg(0), leg(1)], arms: [arm(0), arm(1)] };
+  return { hips: mixed(a.hips, b.hips, low), pelvis: mixed(a.pelvis, b.pelvis, low), chest: mixed(a.chest, b.chest, k), head: mixed(a.head, b.head, k), legs: [leg(0), leg(1)], arms: [arm(0), arm(1)] };
 };
 
 const lying = (close: number, thumb: number): Grip => {
@@ -67,7 +70,7 @@ export interface Sit {
   readonly pelvis: Quaternion; readonly chest: Quaternion; readonly head: Quaternion;
   leg(side: 1 | -1): { x: number; z: number; knee: Vector3; foot: Quaternion };
   /** `free`: how far the hand has let go of the game, 0 to 1. */
-  arm(side: 1 | -1): { girdle: Quaternion; pole: Vector3; free: number; rest?: { wrist: Vector3; way: Vector3; palm: Vector3; close: Grip } | undefined };
+  arm(side: 1 | -1): { girdle: Quaternion; pole: Vector3; drop: number; free: number; rest?: { wrist: Vector3; way: Vector3; palm: Vector3; close: Grip } | undefined };
 }
 
 /** `unit`: the body's own metres in one of the room. `down`: how far they have sat down, 0 to 1. `glance`: where the head of
@@ -86,7 +89,7 @@ export function sitIn({ front, inner, away = 0 }: Lounge, prop: HandProp | undef
     arm(side) {
       const free = !playing ? 0 : side === inner ? way.inner : way.outer;
       const { girdle: [low, fore], elbow, rest } = pose.arms[side === inner ? 0 : 1];
-      return { girdle: turnedBy(0, -side * fore * down, -side * low * down), pole: out(side, playing ? mixed(elbow, RAISED, way.thing * (1 - free)) : elbow), free,
+      return { drop: way.thing, girdle: turnedBy(0, -side * fore * down, -side * low * down), pole: out(side, playing ? mixed(elbow, RAISED, way.thing * (1 - free)) : elbow), free,
         rest: rest && { wrist: out(side, playing ? [rest.wrist[0], rest.wrist[1] + FORWARD[0] * (1 - way.body), rest.wrist[2] + FORWARD[1] * (1 - way.body)] : rest.wrist), way: out(side, rest.way).normalize(), palm: out(side, rest.palm).normalize(), close: lying(rest.close, rest.thumb) } };
     },
   };
