@@ -6,6 +6,7 @@ import type { TileSource } from "./map-tile-source.ts";
 import { casterView, castsIntoView, EyeTiles, keysAround, orderedBuildQueue, parallelVisible, sortRankedKeys, velocityTarget, visibleChildren, type TileBox } from "./map-tiles-view.ts";
 import { viewMeshShare } from "./impostor-view.ts";
 import { TileFades, TileReplacements } from "./map-tiles-fade.ts";
+import { OpeningHouses } from "./map-opening-houses.ts";
 import { MapTile, Resident, TileBuilds, type TileStats } from "./map-tile.ts";
 
 export { MapTile, levelSteps, type TileData, type TileSpan, type TileStats } from "./map-tile.ts";
@@ -50,6 +51,13 @@ export class MapTiles {
   private readonly now: () => number;
   private readonly resident = new Map<number, Resident>();
   private readonly building = new TileBuilds();
+  private readonly houses = new OpeningHouses();
+  get finishingHouses(): boolean { return this.houses.finishing; }
+  private finishOpening(): void {
+    if (!this.houses.active) return;
+    this.building.clear();
+    this.houses.finish(this.stale);
+  }
   // Tiles drawn from what has changed since, and the ones replaced, which the frame that built the new ones still drew.
   private readonly stale = new Set<number>();
   private readonly replaced = new TileReplacements();
@@ -89,6 +97,7 @@ export class MapTiles {
   get pending(): number { return this.waiting; }
   // Surveyed roofs use the same grid. Keep drawing each tile until its replacement is complete.
   refine(prepared: TileSource): void {
+    this.houses.clear();
     this.building.clear();
     this.current = prepared; this.replaced.surveyed = true;
     this.boxGeneration = NaN;
@@ -110,6 +119,8 @@ export class MapTiles {
     this.budget = budget; this.cover = cover;
     const frame = ++this.frameNumber, start = this.now(), released: MapTile[] = [];
     this.waiting = 0;
+    const moved = this.houses.moved(view);
+    if (moved) { this.finishOpening(); this.houses.finishing = false; }
     this.visibleWaiting = opening ? true : undefined;
     this.building.endSlice();
     // The first frame is a view's first paint, which has enough to do: the work every tile needs starts with the next.
@@ -121,6 +132,8 @@ export class MapTiles {
     if (district && this.source.approach) this.source.approach.call(this.source);
     const generation = this.source.generation?.call(this.source) ?? 0;
     if (generation !== this.boxGeneration) {
+      this.finishOpening();
+      this.houses.rest.clear();
       this.boxGeneration = generation;
       this.boxes.clear();
       this.street.length = 0;
@@ -129,9 +142,9 @@ export class MapTiles {
     }
     const tiles = new Set<MapTile>(), coverRanked: [number, number, number][] = [], later: number[] = [];
     const destRanked: [number, number, number][] = [], warm: number[] = [];
-    const drawn = new Map<number, MapTile>(), seen = new Set<number>(), levels = new Set<number>();
+    const deferred = new Set<number>(), drawn = new Map<number, MapTile>(), seen = new Set<number>(), levels = new Set<number>();
     const distant = viewMeshShare(view.scale, view.front[1]) < 1;
-    const use = (key: number): MapTile | undefined => this.resident.get(key)?.use(frame, distant, view.perspective ? 0 : view.scale, start);
+    const use = (key: number): MapTile | undefined => moved && this.houses.partial.has(key) ? undefined : this.resident.get(key)?.use(frame, distant, view.perspective ? 0 : view.scale, start);
     const draw = (key: number, tile: MapTile | undefined): void => void (tile && tiles.add(tile) && drawn.set(key, tile));
     const isCoarse = (i: number): boolean => this.pinned.has(i) || (i === 0 && this.source.levels[0]!.from === 0 && !this.source.levels[0]!.shadowTop);
     const queueKeys = (keys: readonly number[], levelIndex: number, out: number[], ranked?: [number, number, number][]): void => {
@@ -183,6 +196,12 @@ export class MapTiles {
       let familyRank = 0;
       for (const [parent, raw] of families) {
         const rank = familyRank++, prev = drawn.get(parent);
+        if (index === this.source.openingHouses?.level && this.resident.has(parent) && !eye && !view.headingTo &&
+          this.houses.defer(view, parent, raw, opening === "prioritize" && this.total >= this.budget * .7)) {
+          draw(parent, use(parent));
+          for (const key of raw) deferred.add(key);
+          continue;
+        }
         const children = eye && prev ? this.childrenOf(parent, index, level.standIn, view, raw) : raw;
         for (const key of children) seen.add(key);
         const built = children.map(use);
@@ -194,6 +213,8 @@ export class MapTiles {
         const stand = this.boxOf(parent) ? use(parent) : undefined;
         if (stand) draw(parent, stand);
         else { built.forEach((tile, i) => draw(children[i]!, tile)); if (this.boxOf(parent)) coverRanked.push([rank, level.standIn, parent]); }
+        // Decide which siblings to refine only after charging their block to the budget.
+        if (!stand && opening === "prioritize" && index === this.source.openingHouses?.level && this.boxOf(parent)) continue;
         children.forEach((key, i) => { if (!built[i]) { if (this.isPending(key)) this.waiting++; else later.push(key); } });
       }
     });
@@ -238,7 +259,11 @@ export class MapTiles {
       const level = Math.floor(key / LEVEL), place = key % LEVEL, { columns } = this.grids[level]!;
       const column = place % columns, row = Math.floor(place / columns), spec = this.source.levels[level]!;
       const fast = Boolean(cover && !old && spec.buildFastInSteps);
-      const began = this.now(), data = this.building.build(key, spec, column, row, () => over(limit), fast);
+      const first = this.houses.active && this.houses.partial.has(key) && this.source.openingHouses;
+      const rest = this.houses.rest.get(key);
+      const builder = first ? { ...spec, buildInSteps: () => first.build(column, row, view, sun, steps => this.houses.rest.set(key, steps)) } :
+        rest ? { ...spec, buildInSteps: () => rest } : spec;
+      const began = this.now(), data = this.building.build(key, builder, column, row, () => over(limit), fast);
       const took = this.now() - began; this.worst = Math.max(this.worst, took);
       // A tile built in steps whose slice ran out goes on in the next frame.
       if (!data) { spent = true; this.waiting++; continue; }
@@ -249,6 +274,8 @@ export class MapTiles {
       if (old) this.replaced.retain(key, old, drawn.get(key));
       if (fast) this.stale.add(key); else this.stale.delete(key);
       this.resident.set(key, held);
+      if (!first) this.houses.rest.delete(key);
+      if (!this.houses.rest.has(key)) this.houses.partial.delete(key);
       this.total += held.tile.vertices - (old?.tile.vertices ?? 0);
       full = this.evict(frame, released, start, district);
     }
@@ -269,7 +296,12 @@ export class MapTiles {
       if (current?.contains(tile) && !this.stale.has(key)) this.source.onTileDrawn(tile.level, tile.column, tile.row);
     }
     if (opening) this.visibleWaiting = !!this.fades?.busy || [...seen].some((key) =>
-      this.boxOf(key) && (!drawn.has(key) || this.stale.has(key)) && (!full || standIns.has(key) || this.isPending(key)));
+      !deferred.has(key) && this.boxOf(key) && (!drawn.has(key) || this.stale.has(key)) && (!full || standIns.has(key) || this.isPending(key)));
+    if (this.houses.active && !this.visibleWaiting) {
+      this.finishOpening();
+      this.houses.finishing = true;
+      this.waiting++;
+    } else if (!this.waiting) this.houses.finishing = false;
     const visible = [...tiles];
     if (fades) visible.sort((a, b) => a.level - b.level);
     return { tiles: visible, released, ...(fades && { fades }),
@@ -281,6 +313,7 @@ export class MapTiles {
     const tiles: MapTile[] = [];
     this.replaced.clear(tiles);
     for (const held of this.resident.values()) held.release(tiles);
+    this.houses.clear();
     this.resident.clear();
     this.stale.clear();
     this.building.clear();
@@ -312,6 +345,7 @@ export class MapTiles {
     const old = [...this.resident].filter(([k, h]) => h.used < frame && (this.cover || !this.pinned.has(Math.floor(k / LEVEL)))).sort((a, b) => +coarse(a[0]) - +coarse(b[0]) || a[1].used - b[1].used);
     for (const [key, held] of old) {
       if (this.total <= this.budget && (coarse(key) || !staleFine(held))) break;
+      this.houses.rest.delete(key); this.houses.partial.delete(key);
       this.resident.delete(key); this.stale.delete(key); this.total -= held.tile.vertices; held.release(released);
     }
     return this.total > this.budget;

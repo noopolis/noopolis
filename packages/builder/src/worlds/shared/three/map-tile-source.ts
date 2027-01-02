@@ -1,4 +1,5 @@
 import type { WorkSteps } from "../../core/index.ts";
+import type { AxisView, Vec3 } from "../layout/index.ts";
 import type { TileData } from "./map-tile.ts";
 import type { TileBox } from "./map-tiles-view.ts";
 
@@ -37,6 +38,11 @@ export interface TileSource {
   readonly width: number;
   readonly depth: number;
   readonly levels: readonly TileLevel[];
+  /** A view-specific first pass for the house level. Keep its parent until every sibling is ready. */
+  readonly openingHouses?: {
+    level: number;
+    build(column: number, row: number, view: AxisView, sun: Vec3 | undefined, keep: (rest: WorkSteps<TileData>) => void): WorkSteps<TileData>;
+  };
   // Floats per ground vertex (7 on flat maps, 10 with per-vertex normals on DEM terrain maps).
   readonly groundFloats?: number;
   // One step of the work every tile needs (indexing the map), true once there is none left. Steps run in the

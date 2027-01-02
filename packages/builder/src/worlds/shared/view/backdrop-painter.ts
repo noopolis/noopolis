@@ -127,7 +127,7 @@ export function backdropPainter(canvas?: EventTarget, redraw?: () => void): Back
       previousTick = tick;
       const settling = still >= 3 && automaticPhone() && qualityChoice() === "auto" && (globalThis.navigator?.maxTouchPoints ?? 0) > 0;
       const drawn = stream && show
-        ? frameWork(opening === "prioritize" ? "openingTiles" : settling ? "stillTiles" : "tiles",
+        ? frameWork(opening === "prioritize" || (stream.finishingHouses && settling && !opening) ? "openingTiles" : settling ? "stillTiles" : "tiles",
           ms => stream.frame(view, ms, sun, district, zoomVertices(), !chosenLook(), opening))
         : null, gone = [...released, ...drawn?.released ?? []];
       if (idle !== undefined) { cancelIdleCallback(idle); idle = undefined; }
