@@ -1,6 +1,7 @@
 // Seamless 256x256 mipmapped RG derivative normal map for calm canal water ripples (canal-surface.ts).
 // Hardware mipmaps keep distant ripples smooth and flicker-free without runtime shader loops.
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from "three";
+import { decodeSteps, finishSteps, type WorkSteps } from "../../core/index.ts";
 
 const SIZE = 256;
 const TAU = Math.PI * 2;
@@ -43,14 +44,14 @@ function waveHeight(u: number, v: number): number {
 
 let cachedPixels: Uint8Array<ArrayBuffer> | undefined;
 
-export function buildWaterNormalPixels(): Uint8Array<ArrayBuffer> {
-  if (cachedPixels) return cachedPixels;
+function* waterNormalSteps(): WorkSteps<Uint8Array<ArrayBuffer>> {
   const heights = new Float32Array(SIZE * SIZE);
   for (let y = 0; y < SIZE; y++) {
     const v = y / SIZE;
     for (let x = 0; x < SIZE; x++) {
       heights[y * SIZE + x] = waveHeight(x / SIZE, v);
     }
+    yield;
   }
   const pixels = new Uint8Array(SIZE * SIZE * 4);
   const gain = 14.0;
@@ -69,9 +70,20 @@ export function buildWaterNormalPixels(): Uint8Array<ArrayBuffer> {
       pixels[o + 2] = Math.max(0, Math.min(255, Math.round((0.5 + 0.5 * Math.tanh(h * 1.8)) * 255)));
       pixels[o + 3] = 255;
     }
+    yield;
   }
-  cachedPixels = pixels;
-  return pixels;
+  return cachedPixels ??= pixels;
+}
+
+export function buildWaterNormalPixels(): Uint8Array<ArrayBuffer> {
+  return cachedPixels ?? finishSteps(waterNormalSteps());
+}
+
+let preparing: Promise<Uint8Array<ArrayBuffer> | undefined> | undefined;
+
+/** Build a few rows per frame while the rest of the city loads. */
+export function prepareWaterNormalPixels(): Promise<Uint8Array<ArrayBuffer> | undefined> | undefined {
+  if (!cachedPixels) return preparing ??= decodeSteps(waterNormalSteps(), () => !!cachedPixels).finally(() => { preparing = undefined; });
 }
 
 export function waterNormalMap(): DataTexture {

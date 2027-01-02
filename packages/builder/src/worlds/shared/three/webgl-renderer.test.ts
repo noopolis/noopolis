@@ -44,3 +44,11 @@ test("the app makes every renderer in webgl-renderer.ts", () => {
     .filter(file => /\.tsx?$/.test(file) && !/test/.test(file) && /new WebGLRenderer\(/.test(readFileSync(join(src, file), "utf8")));
   expect(makers.map(file => file.split(/[\\/]/).at(-1))).toEqual(["webgl-renderer.ts"]);
 });
+
+test("keeps shader diagnostics for tests and skips them in the public build", () => {
+  expect(webglRenderer({ canvas: fakeCanvas(false).canvas }).debug.checkShaderErrors).toBe(true);
+  vi.stubEnv("MODE", "production");
+  try {
+    expect(webglRenderer({ canvas: fakeCanvas(false).canvas }).debug.checkShaderErrors).toBe(false);
+  } finally { vi.unstubAllEnvs(); }
+});

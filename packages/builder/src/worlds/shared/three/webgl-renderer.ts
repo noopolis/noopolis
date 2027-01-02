@@ -13,6 +13,8 @@ interface ProvokingVertex { readonly FIRST_VERTEX_CONVENTION_WEBGL: number; prov
 /** A three.js renderer whose flat values come from a triangle's first corner, also after a lost context is restored. */
 export function webglRenderer(parameters: WebGLRendererParameters): WebGLRenderer {
   const renderer = new WebGLRenderer(parameters);
+  // The driver queries used for shader diagnostics can block the public build at first use.
+  if (import.meta.env?.MODE === "production") renderer.debug.checkShaderErrors = false;
   if (groupsBounded()) boundDrawGroups(renderer.getContext() as WebGL2RenderingContext);
   const firstCorner = (): void => {
     const flat = renderer.getContext().getExtension("WEBGL_provoking_vertex") as ProvokingVertex | null;

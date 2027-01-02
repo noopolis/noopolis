@@ -1,7 +1,7 @@
 import { openingDaylight, sceneLayout, type Society } from "@noopolis/model";
 import { placeBounds, streetNavigation } from "../../../shared/layout/index.ts";
-import { bodyCrowns, cutawayBuilder, openDetail, phoneTier, preloadAmsterdamStreetAssets, preloadStreetKit, qualityProfile, releaseAmsterdamStreetAssets, releaseDetailLooks, releaseLibrary, renderRatio, robotBodyFrame, type WarmHints } from "../../../shared/three/index.ts";
-import { chosenLook, liveBodyLooks, renderLook, type WorkSteps } from "../../../core/index.ts";
+import { bodyCrowns, cutawayBuilder, openDetail, phoneTier, preloadAmsterdamStreetAssets, preloadStreetKit, prepareWaterNormalPixels, qualityProfile, releaseAmsterdamStreetAssets, releaseDetailLooks, releaseLibrary, renderRatio, robotBodyFrame, type WarmHints } from "../../../shared/three/index.ts";
+import { chosenLook, decodeSteps, liveBodyLooks, renderLook, type WorkSteps } from "../../../core/index.ts";
 import { releaseOtherGroundTriangles } from "../three/city-ground-triangles.ts";
 import { releaseCityMaps } from "../layout/city-map-data.ts";
 import { releaseMapLayout } from "../layout/city-map-layout.ts";
@@ -18,7 +18,7 @@ import { loadDoralDrawing } from "../three/doral-parts.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import { loadYardLook } from "../three/city-yards-late.ts";
 import { realRoofs } from "../three/street-real-roofs.ts";
-import { loadSceneInSteps, scenePainter } from "../../../shared/view/index.ts";
+import { loadSceneInSteps, scenePainter, type ScenePainter } from "../../../shared/view/index.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
 import { streetLive } from "./street-live.ts";
 import { followFraming } from "./street-follow-framing.ts";
@@ -108,6 +108,10 @@ export function holdCityData(city: string): () => void {
   return () => { if (openCities.delete(view)) releaseUnheld(); };
 }
 
+function* primePrograms(painter: ScenePainter): WorkSteps<void> {
+  while (!painter.use()) yield;
+}
+
 // Link the graphics programs while building the city. Plan the residents' floors as soon as its buildings exist.
 export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElement, scene: WorkSteps<DrawnStreetScene>,
   project: Society, ui: StreetUi, layoutReady?: Promise<unknown>) {
@@ -116,11 +120,14 @@ export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElem
   const painter = scenePainter(canvas);
   const roofs = realRoofs(sceneLayout(project));
   let playback: ReturnType<typeof streetLive> | undefined, ready = false;
+  let preparing = true;
   let stopPriming: (() => void) | undefined;
   try {
     yield;
     painter.prepare(space.clientWidth, space.clientHeight, renderRatio());
-    const warm = painter.warm(warmHintsFor(project));
+    const hints = warmHintsFor(project), warm = painter.warm(hints);
+    const programs = warm?.then(() => decodeSteps(primePrograms(painter), () => !preparing), () => undefined);
+    const ripples = hints?.amsterdam && renderLook() === "detailed" ? prepareWaterNormalPixels() : undefined;
     const faces = chosenLook() ? roofs.load() : undefined;
     if (layoutReady) yield layoutReady;
     const city = yield* scene;
@@ -132,10 +139,12 @@ export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElem
     playback = streetLive(canvas, city, project, navigation.resolve, createStreetWalkers(city, project));
     yield;
     const floor = yield* openingFloor(city, project, ui, space);
-    yield* loadSceneInSteps(painter, warm, city.mesh, floor.openingMesh);
+    yield ripples;
+    yield* loadSceneInSteps(painter, programs, city.mesh, floor.openingMesh);
     ready = true;
     return { ...floor, city, navigation, playback, painter, roofs, releaseCity };
   } finally {
+    preparing = false;
     // The playback view takes over tile work and touch handling after this handoff.
     stopPriming?.();
     if (!ready) { playback?.dispose(); painter.dispose(); releaseCity(); }
