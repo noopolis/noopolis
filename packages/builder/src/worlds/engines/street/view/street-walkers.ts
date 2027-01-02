@@ -233,7 +233,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         ? walkerStamp(camera, surveyChanges(), renderTick, minute, crowd?.at, eye ? 1 : crowdShare(robotPx, project.id, selectedId)) : null;
       const wide = kept = city.mapCity && library?.of && !overlay && !hidden && !crowd?.detail && !chosenLook() && camera.scale > crowded
         ? wideCrowd(kept, camera, renderTick, street, outdoor[0]?.y ?? 0.33, [library.of, looks, selectedId, surveyChanges(), crowd?.at, walkLinks, recordedCohortMoving, minute && Math.floor(minute)]) : null;
-      squares.draw(stamp ?? wide?.stamp ?? null, !colosseumStands(city.mapCity) && (minute === undefined || showIsOn(minute)) ? outdoor : noShow, staying, crowd?.detail ? undefined : crowd?.at, seed, wide?.tick ?? renderTick, street, wide?.bounds ?? squareBounds, (square, existing) => {
+      yield* squares.draw(stamp ?? wide?.stamp ?? null, !colosseumStands(city.mapCity) && (minute === undefined || showIsOn(minute)) ? outdoor : noShow, staying, crowd?.detail ? undefined : crowd?.at, seed, wide?.tick ?? renderTick, street, wide?.bounds ?? squareBounds, (square, existing) => {
         reserved.push(square);
         if (crowd?.detail) {
           if (!speakers.has(square.id) && (square.activity === "talking" || square.activity === "listening")) square = { ...square, activity: "browsing" };

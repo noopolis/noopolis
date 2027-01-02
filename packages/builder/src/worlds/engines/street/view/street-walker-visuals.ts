@@ -1,13 +1,13 @@
 // The crowd's colours and travel-group bands for a society's population, as the street walkers draw them.
 import { projectPopulation, resolvePopulationGroups, type Society } from "@noopolis/model";
-import { populations, qualityChoice, renderLook, type LiveLooks } from "../../../core/index.ts";
+import { populations, qualityChoice, renderLook, type LiveLooks, type WorkSteps } from "../../../core/index.ts";
 import { materialRgb, robotEnamel, robotHardware, type GroupColorKey, type SceneCamera } from "../../../shared/layout/index.ts";
 import { automaticPhone, dressPeriodPerson, periodStyle, personOf, type TrafficPose } from "../../../shared/three/index.ts";
 import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import type { CrowdGroupBand, CrowdPlaceArea } from "../layout/street-crowd-placement.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
 import type { StreetPose } from "../three/street-movement.ts";
-import { squareOccupants, type SquareMemory, type SquarePose } from "../layout/street-square-life.ts";
+import { squareOccupantSteps, type SquareMemory, type SquarePose } from "../layout/street-square-life.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 
 export function populationVisuals(project: Society): { seed: string; groupCycle: GroupColorKey[]; groupBands?: CrowdGroupBand[] } {
@@ -179,16 +179,18 @@ export class SquareFrame {
     return true;
   }
 
-  draw(stamp: WalkerStamp | null, areas: readonly CrowdPlaceArea[], staying: ReadonlyMap<string, StreetPose>,
+  *draw(stamp: WalkerStamp | null, areas: readonly CrowdPlaceArea[], staying: ReadonlyMap<string, StreetPose>,
     crowd: Readonly<Record<string, number>> | undefined, seed: string, tick: number, scale: number,
     bounds: readonly [number, number, number, number], emit: (pose: SquarePose, person: StreetPose | undefined) => void,
-    blocked: (x: number, z: number) => boolean): void {
+    blocked: (x: number, z: number) => boolean): WorkSteps<void> {
     if (sameStamp(this.stamp, stamp) && this.sameStaying(staying)) {
       for (const pose of this.poses) emit(pose, staying.get(pose.id));
       return;
     }
+    // A gesture may end before the new list is complete.
+    this.stamp = null;
     this.poses.length = 0;
-    squareOccupants(areas, staying.values(), crowd, seed, tick, scale, bounds, (pose, person) => {
+    yield* squareOccupantSteps(areas, staying.values(), crowd, seed, tick, scale, bounds, (pose, person) => {
       if (stamp) this.poses.push(pose);
       emit(pose, person);
     }, this.memories, blocked, stamp?.share);

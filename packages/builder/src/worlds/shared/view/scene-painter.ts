@@ -314,7 +314,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       // Bodies or landmark GLBs still waiting to finish loading ask for another frame.
       return bodies.idleVisible || bodies.pending || landmarksPending || !!frame.people?.moving || !!people && libraryWaiting();
     },
-    ...(renderer.moveCamera && { moveCamera: renderer.moveCamera }),
+    ...(renderer.moveCamera && { moveCamera(view: SceneCamera) { backdrop.pauseTrees(); return renderer.moveCamera!(view); } }),
     surfaceAt: renderer.surfaceAt,
     prepare: renderer.prepare,
     warm: renderer.warm,

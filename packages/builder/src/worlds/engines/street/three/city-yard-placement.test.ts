@@ -12,6 +12,7 @@ import type { CityStreetIndexFile, CityStreetTileFile } from "../layout/city-map
 import { DRIVABLE_WAYS, wayHalfWidth } from "../layout/city-map-way-width.ts";
 import { provideStreetIndex, provideStreetTile, resetStreetTiles } from "../layout/city-street-tiles.ts";
 import { housesOf, yardsOf } from "../layout/city-yards-detailed.ts";
+import { backdropTrees } from "./city-backdrop-trees.ts";
 import { joinedTrees } from "./city-paged-trees.ts";
 import { cityTreeField } from "./city-tree-field.ts";
 import { cityYardPlants } from "./city-yard-plants.ts";
@@ -85,6 +86,20 @@ test("shipped Amsterdam yards and street tiles put 0 plants in water, on streets
   full.places!();
 
   const data = full.instances(170);
+  // One batch at a time must produce the same packed trees, shrubs and hedges as the direct build.
+  const staged = backdropTrees(map);
+  let batches = 0;
+  while (!staged.prepareTrees!(0)) {
+    if (++batches > 5000) throw new Error("Tree preparation did not finish");
+  }
+  expect(batches).toBeGreaterThan(10);
+  const ready = staged.trees!()!;
+  ready.places!();
+  const packed = ready.instances(170);
+  const bytes = (a: Float32Array) => Buffer.from(a.buffer, a.byteOffset, a.byteLength);
+  expect(bytes(packed).equals(bytes(data))).toBe(true);
+  expect(staged.trees!()).toBe(ready);
+
   const { onRoad, onRail } = obstacleCheckers(map);
   const houses = housesOf(map).filter((b) => !b.hidden && !b.outline && b.base <= 0.1);
   const houseGrid = boxCells(houses, (b) => b.box, 16);

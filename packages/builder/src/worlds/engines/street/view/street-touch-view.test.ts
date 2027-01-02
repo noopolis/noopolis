@@ -69,3 +69,27 @@ it("splits a crowd across pictures and skips the work when the camera needs the 
     expect(calls).toBe(13);
   } finally { time.mockRestore(); }
 });
+
+it("keeps the previous traffic between simulation ticks and finishes work already started", () => {
+  const view = {} as SceneCamera;
+  let now = 0;
+  const time = vi.spyOn(performance, "now").mockImplementation(() => now);
+  const started = vi.fn(), done = vi.fn();
+  try {
+    const slices = trafficSlices(function* () {
+      started();
+      now += 4;
+      yield;
+      done();
+    }, 3);
+    slices(view, 0, 3);
+    expect(started).not.toHaveBeenCalled();
+    slices(view, now = 16, 4);
+    slices(view, now = 32, 4);
+    expect(done).toHaveBeenCalledOnce();
+    slices(view, now = 160, 4);
+    expect(started).toHaveBeenCalledOnce();
+    slices(view, now = 176, 5);
+    expect(started).toHaveBeenCalledTimes(2);
+  } finally { time.mockRestore(); }
+});

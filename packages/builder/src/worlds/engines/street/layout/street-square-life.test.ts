@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "vitest";
+import { finishSteps } from "../../../core/index.ts";
 import type { CrowdPlaceArea } from "./street-crowd-index.ts";
-import { carriagewayBlock, squareLife, squareMemory, squareOccupants, STROLL_MPS, type SquarePose } from "./street-square-life.ts";
+import { carriagewayBlock, squareLife, squareMemory, squareOccupantSteps, squareOccupants, STROLL_MPS, type SquarePose } from "./street-square-life.ts";
 import { unitsPerCrowdStep } from "./street-walk-pace.ts";
 
 const square: CrowdPlaceArea = { id: "dam-square", x: 40, y: 0.33, z: -20, halfW: 14, halfD: 10 };
@@ -154,4 +155,23 @@ it("reduces only anonymous squares and keeps everyone around a named resident", 
   assert.equal(count([], .25).length, 6);
   const named = [{ id: "roos-dekker", siteId: square.id }];
   assert.deepEqual(count(named, .25), count(named, 1));
+});
+
+it("splits a large grid, reuses it and draws the same people as an uninterrupted pass", () => {
+  const plaza = { ...square, halfW: 50, halfD: 40 };
+  const bounds = [-200, 200, -200, 200] as const;
+  const crowd = { "dam-square": 100 }, expected: SquarePose[] = [], actual: SquarePose[] = [];
+  let checks = 0;
+  const blocked = () => { checks++; return false; };
+  const run = () => squareOccupantSteps([plaza], [], crowd, "grid", 12, .7, bounds, pose => actual.push(pose), undefined, blocked);
+  const steps = run();
+  while (!checks) assert.ok(!steps.next().done);
+  assert.ok(checks <= 256);
+  assert.equal(actual.length, 0);
+  finishSteps(steps);
+  squareOccupants([plaza], [], crowd, "grid", 12, .7, bounds, pose => expected.push(pose));
+  assert.deepEqual(actual, expected);
+  actual.length = 0;
+  assert.equal([...run()].length, 1);
+  assert.deepEqual(actual, expected);
 });

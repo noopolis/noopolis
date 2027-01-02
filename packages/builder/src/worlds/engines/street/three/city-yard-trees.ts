@@ -1,6 +1,6 @@
 // Private backyard trees (from yards.json) as an instanced TreeSource reusing the shared branching GLBs,
 // distant crown cards and seasonal leaf calendar (city-tree-field.ts + tree-material.ts).
-import { renderLook } from "../../../core/index.ts";
+import { finishSteps, renderLook, type WorkSteps } from "../../../core/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { yardsOf } from "../layout/city-yards-detailed.ts";
 import type { TrunkGrid } from "../layout/city-yards-walls.ts";
@@ -59,10 +59,13 @@ export function yardSkipMapTrees(map: CityMap): ReadonlySet<number> | undefined 
   return skip.size ? skip : undefined;
 }
 
-function plantYardTrees(map: CityMap, trees: readonly YardTree[], trunks?: TrunkGrid): PlantedTree[] {
+function* plantYardTrees(map: CityMap, trees: readonly YardTree[], trunks?: TrunkGrid): WorkSteps<PlantedTree[]> {
   const south = map.city === "buenos-aires" || map.city === "buenos-aires-almagro";
   const placeTree = yardLook(map)?.yardTreePlacer(map, trunks);
-  return trees.flatMap((entry) => {
+  const planted: PlantedTree[] = [];
+  for (let i = 0; i < trees.length; i++) {
+    if (i % 32 === 0) yield;
+    const entry = trees[i]!;
     let [x, z] = entry.at;
     const id = treeId(x, z);
     const r = seeded(id ^ 0x517cc1b7);
@@ -80,11 +83,11 @@ function plantYardTrees(map: CityMap, trees: readonly YardTree[], trunks?: Trunk
     let width = widthBase * between(r, 0.9, 1.1);
     if (placeTree) {
       const place = placeTree(x, z, metres / CITY_UNIT, width);
-      if (!place) return [];
+      if (!place) continue;
       [x, z, width] = place;
     }
     const groundH = map.hasTerrain ? map.groundOffset(x, z) : 0;
-    return [{
+    planted.push({
       id,
       kind,
       variant,
@@ -102,14 +105,19 @@ function plantYardTrees(map: CityMap, trees: readonly YardTree[], trunks?: Trunk
       tone: Math.floor(r() * form.leaves.summer.length),
       density: between(r, 0.84, 1.12),
       south,
-    }];
-  });
+    });
+  }
+  return planted;
 }
 
 /** Instanced TreeSource for a city's private backyard trees, or for `trees` of them, or null when none are baked.
  *  They are culled in squares of `side` units. */
-export function cityYardTreeField(map: CityMap, trees: readonly YardTree[] = yardsOf(map)?.trees ?? [], side = TREE_CELL, trunks?: TrunkGrid): TreeSource | null {
-  const planted = plantYardTrees(map, trees, trunks);
+export function cityYardTreeField(map: CityMap, trees?: readonly YardTree[], side?: number, trunks?: TrunkGrid): TreeSource | null {
+  return finishSteps(yardTreeSteps(map, trunks, trees, side));
+}
+
+export function* yardTreeSteps(map: CityMap, trunks?: TrunkGrid, trees: readonly YardTree[] = yardsOf(map)?.trees ?? [], side = TREE_CELL): WorkSteps<TreeSource | null> {
+  const planted = yield* plantYardTrees(map, trees, trunks);
   if (!planted.length) return null;
   const count = planted.length;
   const cells: TreeCell[] = [];

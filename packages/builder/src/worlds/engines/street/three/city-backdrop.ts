@@ -42,12 +42,9 @@ import { drawBlocksInSteps } from "./city-backdrop-blocks.ts";
 import { backdropGhosts, ghostLines } from "./city-backdrop-ghosts.ts";
 import { BackdropIndex, GROUND_TILE, HOUSE_TILE } from "./city-backdrop-index.ts";
 import { bakeLight } from "./city-backdrop-light.ts";
-import { cityTreeField, remapReplanted } from "./city-tree-field.ts";
-import { cityYardTreeField, yardSkipMapTrees } from "./city-yard-trees.ts";
-import { joinedTrees } from "./city-paged-trees.ts";
+import { backdropTrees } from "./city-backdrop-trees.ts";
 import { drawYardStructuresInSteps } from "./city-yards-draw.ts";
 import { yardLook } from "./city-yards-late.ts";
-import { pompeiiGardenSkipMapTrees, pompeiiGardenTreeField } from "./pompeii-garden-trees.ts";
 import { drawBridgeStructures } from "./city-bridge-structures.ts";
 import { drawParapets } from "./city-bridge-parapets.ts";
 import { drawBridgeArches, drawQuayWalls } from "./city-quay-walls.ts";
@@ -65,9 +62,8 @@ import { ancientPaintingLevels, ancientPaintingSpec } from "./city-paintings.ts"
 import { hasPhotoFacades, isPhotoFacadeLoading, photoFacadeGeneration, photoFacadeLevels, photoFacadeSpec } from "./city-photo-facades.ts";
 import { photoFacadeRestoredEdges, photoHouseRings, photoHousesLast } from "./city-photo-state.ts";
 import { drawRailViaducts } from "./city-rail-viaduct.ts";
-import { isSurveyed, surveyedTrees, surveyGroundPatch, sweepSurvey } from "./city-survey.ts";
+import { isSurveyed, surveyGroundPatch, sweepSurvey } from "./city-survey.ts";
 import { surveyFarLevels } from "./city-survey-far.ts";
-import { withYardTrees } from "./city-survey-trees.ts";
 import { realDoral } from "./doral-look.ts";
 import { doralDrawing } from "./doral-parts.ts";
 
@@ -248,22 +244,6 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   if (map.hasTerrain) drawTerrainFallbackLand(land, map, palette.land.color);
   else land.polygon([map.outline], GROUND_Y, palette.land.color);
 
-  let trees: ReturnType<typeof cityTreeField> | undefined;
-  const buildTrees = (): ReturnType<typeof cityTreeField> => {
-    if (trees !== undefined) return trees;
-    if (realDoral(map.city)) return (trees = null); // Its scene draws the measured trees (doral-aerial-layer.ts).
-    if (map.city === "pompeii") {
-      const street = cityTreeField(map, pompeiiGardenSkipMapTrees(map));
-      const garden = pompeiiGardenTreeField(map);
-      const sources = [street, garden].filter((s): s is NonNullable<typeof s> => s !== null);
-      return (trees = joinedTrees(sources));
-    }
-    const street = withYardTrees(map, cityTreeField(map, yardSkipMapTrees(map), remapReplanted(map, () => surveyedTrees(map.city))));
-    const yard = cityYardTreeField(map);
-    const look = yardLook(map), sources = [street, yard, look?.cityYardPlants(map) ?? null].filter((s): s is NonNullable<typeof s> => s !== null);
-    const joined = sources.length > 1 ? joinedTrees(sources) : sources[0] ?? null;
-    return (trees = look && joined ? look.withTileYards(map, joined, cityYardTreeField) : joined);
-  };
   return {
     tiles,
     land: land.result(),
@@ -290,7 +270,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     ...(usesPhotoFacades && { photoFacades: () => photoFacadeSpec(map.city) }),
     ...(extent && { extent }),
     ...(horizonSource && { horizon: () => (horizon = horizonInLook(horizon)) }),
-    ...((map.trees.length || map.yards?.trees.length || map.city === "pompeii") && { trees: buildTrees }),
+    ...((map.trees.length || map.yards?.trees.length || map.city === "pompeii") && backdropTrees(map)),
     nearbyBuildings: box => index.housesIn(box).map(b => {
       const known = prisms.get(b);
       if (known) return known;
