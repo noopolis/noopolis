@@ -103,7 +103,7 @@ export interface Backdrop {
   // Its trees as instances, when it draws them so rather than in its tiles (tree-field.ts); built on first ask.
   trees?(): TreeSource | null;
   // False while the view still has planting work to do before it can swap tree fields.
-  prepareTrees?(ms: number): boolean;
+  prepareTrees?(ms: number, day?: number): boolean;
   // Optional ancient wall/floor paintings & inscription atlas spec (streamed via tile paintings/decals buffers).
   readonly paintings?: PaintingAtlasSpec;
   // True for Amsterdam canal-ring backdrops that use seasonal yard ground and aerial canal reflections.

@@ -9,9 +9,28 @@ import { TREE_KINDS } from "../layout/city-tree-species.ts";
 import { TREE_FAR, TREE_NEAR, loadTreeAsset, treeAsset } from "../../../shared/three/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { joinedTrees } from "./city-paged-trees.ts";
-import { cityTreeField } from "./city-tree-field.ts";
+import { cityTreeField, cityTreeFieldSteps } from "./city-tree-field.ts";
 
 const amsterdam = () => decodeCityMap("amsterdam", cityMapFiles("amsterdam")!, "kept");
+
+test("phone planting spreads both the trunks and first colours over batches without changing their order", () => {
+  const count = 1024, map = { city: "berlin", trees: Array.from({ length: count }, (_, i) => [i % 32, Math.floor(i / 32)]) } as unknown as CityMap;
+  const moves = new Map<number, Point2 | null>([[0, [47, 21]], [1, null]]);
+  const skip = new Set([7]), read = () => moves;
+  const direct = cityTreeField(map, skip, read)!;
+  const steps = cityTreeFieldSteps(map, skip, read, 105);
+  let next = steps.next(), batches = 0;
+  while (!next.done) { batches++; next = steps.next(); }
+  expect(batches).toBeGreaterThanOrEqual(2 * Math.floor(count / 128) - 1);
+  const staged = next.value!;
+  assert.deepEqual(staged.cells, direct.cells);
+  for (const day of [105, 235]) {
+    const data = staged.instances(day);
+    assert.deepEqual(data, direct.instances(day));
+    assert.equal(staged.instances(day), data);
+    for (const i of [0, 7, count - 1]) assert.equal(staged.model(i, TREE_FAR, day), direct.model(i, TREE_FAR, day));
+  }
+});
 
 test("Amsterdam draws every baked tree as its baked species, in the register's shares", { timeout: 30000 }, () => {
   const map = amsterdam(), file = cityMapFiles("amsterdam")!.map, field = cityTreeField(map)!;
