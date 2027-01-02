@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { Line3, Mesh, Quaternion, RawShaderMaterial, Vector3 } from "three";
 import { restLegLength, restSkeleton, type PlacedFixture } from "../layout/index.ts";
-import { atCounter, cooking } from "./flat-hands.ts";
+import { atCounter, cooking, rotation } from "./flat-hands.ts";
 import { gripMesh } from "./flat-grip-test-support.ts";
 import { poseResident } from "./flat-rig.ts";
 import { skinned, Surface } from "./flat-sit-test-support.ts";
@@ -94,13 +94,18 @@ describe.each([true, false])("kitchen grips, tall=%s", tall => {
         const torso = new Surface(places, body.index, i => bones[i]! < 6);
         const p = new Vector3(), on = new Vector3(), base = name === "pan" ? 0 : 24;
         const gap = Array<number>(6).fill(Infinity), nearest = gap.map(() => new Vector3());
-        let clearance = Infinity, depth = Infinity;
+        const top = axis.start.y > axis.end.y ? axis.start : axis.end;
+        const up = axis.delta(new Vector3()).normalize();
+        if (up.y < 0) up.negate();
+        let clearance = Infinity, depth = Infinity, exposed = Infinity, lowest = Infinity;
         for (let i = 0; i < bones.length; i++) {
           const joint = bones[i]! - base;
           if (joint < 8 || joint > 29) continue;
           p.fromArray(places, i * 3);
           clearance = Math.min(clearance, torso.gap(p.x, p.y, p.z));
           if (joint < 10) continue;
+          lowest = Math.min(lowest, p.y);
+          if (joint === 29) exposed = Math.min(exposed, on.subVectors(top, p).dot(up));
           axis.closestPointToPoint(p, true, on);
           const d = p.distanceTo(on) - radius;
           depth = Math.min(depth, d);
@@ -112,11 +117,35 @@ describe.each([true, false])("kitchen grips, tall=%s", tall => {
         }
         const angles = nearest.slice(1, 5).map(v => v.angleTo(nearest[0]!) * 180 / Math.PI);
         const message = name + " " + t + " " + JSON.stringify({ gap, depth, clearance, angles });
+        if (name === "spoon") {
+          assert.ok(exposed > .009 && gap[5]! < .001, message);
+          if (t === 12) assert.ok(lowest > .9 + .083 * hob.scale[0]! / metre + .12, message);
+        }
         assert.ok(clearance > 0 && depth > -.002, message);
         assert.ok(gap[0]! < .005 && gap.slice(1).every(d => d < .003) && angles.filter(a => a > 90).length >= 3, message);
       }
     } finally { tools.dispose(); material.dispose(); }
   }, 15000);
+
+  test("the blade meets the carrot end and the board at the bottom of the stroke", () => {
+    const { tools } = cooking(.5, tall);
+    const board = tools.find(p => p.name === "board")!.at, blade = tools.find(p => p.name === "knife")!.at;
+    const end = board[0] - .037 + .111 / 2;
+    assert.ok(Math.abs(blade[0] - .00165 - end) < .0003);
+    assert.ok(Math.abs(blade[1] - .0345 - board[1] - .0165) < .0001);
+    assert.ok(Math.abs(blade[2] - .115 - board[2]) < .0665);
+  });
+
+  test("the spoon moves through the food above the pan base", () => {
+    for (let tick = 0; tick < 48; tick++) {
+      const { tools } = cooking(11 + tick / 24, tall);
+      const pan = tools.find(p => p.name === "pan")!, spoon = tools.find(p => p.name === "spoon")!;
+      const bowl = new Vector3(0, -.135, 0).applyQuaternion(rotation(spoon))
+        .add(new Vector3(...spoon.at)).sub(new Vector3(...pan.at));
+      assert.ok(Math.hypot(bowl.x, bowl.z) + .028 < .12);
+      assert.ok(bowl.y - .028 > .052 && bowl.y - .028 < .079);
+    }
+  });
 
   test("the base sits flat on the working ring until the cook lifts the pan", () => {
     const material = new RawShaderMaterial(), tools = new Tools(material);

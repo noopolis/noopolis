@@ -29,7 +29,7 @@ export function cooking(seconds: number, taller = true): Hands {
   const t = seconds % 28;
   const change = pulse(t, 6, 8, 26, 28);
   const lift = pulse(t, 17, 18.6, 23.8, 25.8), pour = pulse(t, 19, 20.5, 22.8, 24);
-  const board: Triple = [-.59, 0, .158], plate: Triple = [-.36, 0, .14];
+  const board: Triple = [-.584, 0, .158], plate: Triple = [-.36, 0, .14];
   const pan: Placement = { name: "pan", at: [-.14 - .067 * lift, .004 + .16 * lift, .13 - .0134 * lift],
     yaw: taller ? -.78 + .107 * lift : -.78 + .118 * lift, roll: .52 * pour };
   const handle = new Vector3(0, .056, .186).applyQuaternion(rotation(pan)).add(new Vector3(...pan.at)).toArray();
@@ -37,12 +37,12 @@ export function cooking(seconds: number, taller = true): Hands {
   const knife: Placement = { name: "knife", at: [-.564, .051 + dip, .243] };
   // The spoon turns about its bowl, tracing a small circle in the pan. Rest it across the rim before letting go.
   const stirring = pulse(t, 8, 9.3, 24.7, 26);
-  const roll = -1.51 + .791 * stirring + .319 * pour;
-  const radius = .034 * stirring * (1 - lift);
-  const spoon: Placement = { name: "spoon", roll, at: [
+  const upright = stirring * (1 - lift), radius = .022 * upright;
+  const roll = -1.51 + .791 * stirring + .369 * upright + .319 * pour;
+  const spoon: Placement = { name: "spoon", roll, yaw: .35 * upright, at: [
     pan.at[0] - .05 + .066 * stirring + radius * Math.sin(t * 3.6) - .135 * Math.sin(roll) - .0872 * pour,
-    pan.at[1] + .055 + .135 * Math.cos(roll) - .042 * pour,
-    pan.at[2] + .046 + radius * Math.cos(t * 3.6) + .0019 * lift] };
+    pan.at[1] + .055 + .044 * upright + .135 * Math.cos(roll) - .042 * pour,
+    pan.at[2] + .046 - (taller ? .046 : .019) * upright + radius * Math.cos(t * 3.6) + .0019 * lift] };
   const tools: Placement[] = [{ name: "board", at: board }, { name: "plate", at: plate }, pan, knife, spoon];
   if (t >= 21 && t < 27) tools.push({ name: "serving", at: [-.36, .016, .14] });
   const carrot: Triple = [board[0] - .037, board[1] + .034, board[2]];
