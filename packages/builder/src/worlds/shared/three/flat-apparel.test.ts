@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { BufferAttribute, Mesh, RawShaderMaterial, type Object3D } from "three";
-import { clothes, giveWay, Spectacles } from "./flat-apparel.ts";
+import { BufferAttribute, Mesh, RawShaderMaterial, Vector3, type Object3D } from "three";
+import { clothes, giveWay, skirtSeat, Spectacles } from "./flat-apparel.ts";
 import { crowdFragment, crowdVertex } from "./library/shader.ts";
 
 test("sleepwear reads the same bone indices in both solid and hair-edge passes, leaving the crowd alone", () => {
@@ -151,19 +151,33 @@ test("only Mara wears the same plain cloth down to the hem over leggings at nigh
   }
 });
 
-test("only the fitted nightshirt tucks its inner hem before the hips separate", () => {
+test("the fitted hem tucks the night lining before skinning and rests on the seat after skinning", () => {
   for (const [tall, own] of [[false, true], [true, true], [false, false]] as const) {
     const material = new RawShaderMaterial({ vertexShader: crowdVertex(true), fragmentShader: crowdFragment(true) });
     const actor = new Mesh(undefined, material);
     clothes(actor, { value: 1 }, tall, undefined, undefined, undefined, undefined, own);
     const shader = material.vertexShader;
     const tuck = shader.indexOf("if(inBed>.5 && uv.y>.8 && abs(uv.x-.5)<.2)");
+    const fold = shader.indexOf("if(hemSeat.z>0. && rearHem>0.");
+    assert.equal(fold >= 0, own && !tall);
     assert.equal(tuck >= 0, own && !tall);
     if (tuck >= 0) {
+      assert.ok(fold > shader.indexOf("stretched(P);") && fold < shader.indexOf("P=personAt.xyz"));
       const skin = shader.indexOf("body(p,n,j,weights,P,N)");
       assert.ok(tuck < skin && shader.slice(tuck, skin).includes("p.z-=.021"));
     }
     actor.geometry.dispose();
     material.dispose();
   }
+});
+
+test("the skirt follows the sofa and bed in body metres and releases on standing", () => {
+  const seat = new Vector3(), scale = .709;
+  skirtSeat(seat, { floor: -.048 * scale, front: .23, seat: .305 }, scale, scale);
+  assert.ok(Math.abs(seat.x - .372) < .001 && Math.abs(seat.y - .324) < .001 && seat.z === 1);
+  skirtSeat(seat, { floor: .02, seat: .305, settled: .5 }, scale, scale);
+  assert.ok(Math.abs(seat.x - .558) < .001 && Math.abs(seat.y - .254) < .001);
+  assert.equal(seat.z, .5);
+  skirtSeat(seat, undefined, scale, scale);
+  assert.equal(seat.z, 0);
 });

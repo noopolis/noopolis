@@ -5,7 +5,7 @@ import { loadResidentBody, type NearResident } from "./library/index.ts";
 import type { ResidentMetrics } from "./library/near.ts";
 import type { HomeResident } from "./library/split.ts";
 import { armTwist, residentClothes, updateHands } from "./flat-body.ts";
-import { clothes, fittedRims, giveWay, nightStyle, shareRoomLight, Spectacles } from "./flat-apparel.ts";
+import { clothes, fittedRims, giveWay, nightStyle, shareRoomLight, skirtSeat, Spectacles } from "./flat-apparel.ts";
 import { primeRoom } from "./flat-fade.ts";
 import { sockDrop, walkingDrop } from "./flat-socks.ts";
 import { mattressTop } from "./flat-furniture.ts";
@@ -78,6 +78,7 @@ class Resident {
   private readonly tone = new Vector3(1, 1, 1);
   /** What a real head needs to know of the body it sits on. */
   wearer: Wearer | undefined;
+  private readonly hemSeat = new Vector3();
   private readonly twist: ReturnType<typeof armTwist>;
   readonly build: Build;
 
@@ -93,7 +94,7 @@ class Resident {
       ? loadResidentBody(build.file, own, renderer, joints, build.tall)
       : loadResidentBody(build.file, own, renderer);
     const start = !headed ? library : async (): Promise<Worn | undefined> => {
-      const made = await residentClothes(build.file, { ...own, ...this.twist.uniforms, nearLimb: { value: this.contacts.segments } }, phoneTier()).catch(() => undefined);
+      const made = await residentClothes(build.file, { ...own, ...this.twist.uniforms, hemSeat: { value: this.hemSeat }, nearLimb: { value: this.contacts.segments } }, phoneTier()).catch(() => undefined);
       this.dressed = !!made;
       return made ?? library();
     };
@@ -208,6 +209,7 @@ class Resident {
       ? (draw.sleep ? sockDrop(draw.sleep.exit) : walkingDrop(this.data)) * this.size : 0;
     const at = drop ? [item.at[0]!, item.at[1]! - drop, item.at[2]!] as Triple : item.at;
     if (drop && this.held) this.held.item = { ...item, at };
+    if (this.dressed && !this.build.tall) skirtSeat(this.hemSeat, draw.surfaces, draw.metre ?? 1, this.size / scale);
     if (this.dressed) { this.twist.update(this.data); updateHands(this.body!, this.data, at, this.size); }
     this.contacts.update(this.data, at, turn, this.size, floor, this.build.tall, this.dressed, metrics?.ankleX);
     this.motion.needsUpdate = true;
