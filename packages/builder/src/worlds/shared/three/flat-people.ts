@@ -348,6 +348,7 @@ export class FlatPeople {
       const at = shift ? { ...item, at: [item.at[0]! - shift * item.turn[1]!,
         item.at[1]!, item.at[2]! + shift * item.turn[0]!] as Triple } : item;
       const dressed: ResidentDraw = sleep ? tuckedIn(draw, sleep) : { ...draw };
+      if (sleep && dressed.targets && flat.lockdown) dressed.targets.floor = (floor - at.at[1]!) / item.scale;
       if (!resident.build.home) resident.listen(dressed, before.find(other => other !== resident), seconds, voices);
       if (sleep?.night && bed) {
         const pillow = linenFrame(bed).point(0, 0, .064);

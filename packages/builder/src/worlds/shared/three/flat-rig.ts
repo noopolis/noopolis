@@ -2,9 +2,10 @@
 import { forearms } from "./flat-twist.ts";
 import { Matrix4, Quaternion, Vector3 } from "three";
 import { smooth } from "../../core/index.ts";
+import { bedSupports, bedTargets, easeReach, legTurn, riseArm, riseFoot, riseLeg, unroll } from "./sleep-limbs.ts";
 import { recline, type pillowOutline } from "./sleep-joints.ts";
 import type { Night, SleeperMotion } from "./sleep-poses.ts";
-import { rigTargets, type PartFrame, type PersonCharacterDraw, type Triple } from "../layout/index.ts";
+import { bone, sleeperMatrices, rigTargets, type PartFrame, type PersonCharacterDraw, type Triple } from "../layout/index.ts";
 import { applyHand, cuffWrist } from "./flat-hand.ts";
 import { closeHand, type Grip, type HandProp, type PropFrame } from "./flat-fingers.ts";
 import { followWrist, holdProp, holdTool, reachCounter, turnWithGrip, type ToolHold } from "./flat-holds.ts";
@@ -97,6 +98,21 @@ const scaleBind = (b: typeof small, r: number) => ({
 
 /** Write one pose into the library's two texels per bone. Returns the body's units per metre. */
 export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolean, metrics?: ResidentMetrics, bodyScale?: number): number {
+  const sleep = draw.sleep, night = sleep?.night;
+  if (!sleep || !night || !draw.pillow || !sleep.exit || !night.strength || metrics) return writePose(dst, draw, taller, metrics, bodyScale);
+  // Only the roll under the cover needs the two end frames. Once upright
+  // the shoulders and hands follow their moving targets directly.
+  const rest = new Int16Array(dst.length), open = new Int16Array(dst.length);
+  writePose(rest, { ...draw, sleep: { ...sleep, exit: 0, night: { ...night, strength: 1 } } }, taller, metrics, bodyScale);
+  const end = { cover: sleep.cover, side: sleep.side, exit: .23, roll: 0, stretch: 1, fold: 0 };
+  const away = tuckedIn({ ...draw, pose: sleeperMatrices(draw, end, 1, 0) }, end);
+  away.targets!.floor = draw.targets?.floor ?? 0;
+  writePose(open, away, taller, metrics, bodyScale);
+  return writePose(dst, draw, taller, metrics, bodyScale, unroll(rest, open, night.strength));
+}
+
+function writePose(dst: Int16Array, draw: ResidentDraw, taller: boolean, metrics?: ResidentMetrics, bodyScale?: number,
+  transition?: ReturnType<typeof unroll>): number {
   const ratio = metrics?.ratio ?? 1;
   const bind = metrics ? scaleBind(restJoints(taller), ratio) : restJoints(taller);
   const targets = draw.targets ?? rigTargets(draw.rest, draw.pose, draw.surfaces);
@@ -144,10 +160,12 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
       for (const q of [pelvis, chest, head]) q.slerp(turn, leaving);
     }
   }
+  const rise = draw.sleep && !metrics && draw.sleep.exit > 0 ? draw.sleep.exit : 0;
   if (draw.sleep) {
     const rest = 1 - smooth(.08, .55, draw.sleep.exit);
     hips.z += (metrics ? .483 - (metrics.skullY - bind.hip.y) : taller ? -.252 : -.21) * rest;
     hips.y += (.022 + .019 * Math.abs(draw.sleep.roll)) * rest + .047 * (smooth(.34, .58, draw.sleep.exit) - smooth(.83, .98, draw.sleep.exit));
+    if (rise) hips.y += (bind.hip.y - draw.rest.joints[bone.pelvis]![1] / scale) * smooth(.82, 1, rise);
   } else if (targets.kind !== "seated") {
     hips.y += bind.hip.y - .45 / scale;
   }
@@ -230,23 +248,7 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
     }
     const toe = point(leg.tip);
     if (draw.sleep) {
-      const rest = 1 - smooth(.08, .55, draw.sleep.exit);
-      e.z -= .145 * rest;
-      const extend = (taller ? .20 : .13) * rest;
-      w.z -= (.174 * rest + extend);
-      tip.z -= (.174 * rest + extend);
-      const roll = Math.abs(draw.sleep.roll) * rest;
-      k.y += .043 * roll + (taller ? .009 * rest : 0);
-      // Settle the knees into the bed without moving the ankles during the swing out.
-      if (draw.metre) k.y -= .028 * rest;
-      const swing = smooth(.32, .405, draw.sleep.exit) - smooth(.46, .52, draw.sleep.exit);
-      const heelLift = .021 * roll + (taller ? .02 : .008) * rest + .03 * swing;
-      f.y += heelLift;
-      toe.y += heelLift;
-      k.y += .02 * swing;
-      k.z -= (taller ? .408 : .369) * rest;
-      f.z -= (taller ? .54 : .513) * rest;
-      toe.z -= (taller ? .54 : .513) * rest;
+      bedTargets(draw.sleep, !!draw.metre, taller, e, w, tip, k, f, toe);
     } else if (prop && !prop.hold && (draw.prop !== "fork" || i) && (sit || !leaving) && lap?.free !== 1) {
       const hold = handOn(draw.prop!, prop, draw.time, sign, metre / scale, floor, drop);
       w.copy(hold.wrist);
@@ -311,29 +313,19 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
     const knuckles = taller ? joint(sign * .091, -.083, .058) : joint(sign * .055, -.095, .071);
     if (sleeping && night) {
       sleeping.guide(sign, s, h, e, w, tip, k, f, toe, thigh.distanceTo(knee), knee.distanceTo(heel), knuckles.length());
-      pole.lerp(e, night.strength);
+      if (!rise) pole.lerp(e, night.strength);
     }
+    if (rise && draw.sleep) facingProp = riseArm(draw.sleep, sign, pelvis, floor + mattressTop * metre / scale, h, k, s, w, tip, pole);
+    let foot = aim(heel, heel.clone().add(joint(0, -.048, .166)), f, toe);
+    if (rise) riseLeg(rise, pelvis, thigh, knee, heel, h, k, f, floor);
     if (sample?.elbows) pole.copy(sample.elbows[i]);
     const wBefore = w.clone();
+    if (rise) easeReach(s, w, l1 + l2, .019 * smooth(0, .04, rise));
     e.copy(heldTool && (target || heldTool.fitted) ? sampleElbow(s, w, l1, wrist.clone().sub(elbow), pole, heldTool.turn,
       !target || target.held?.weight === 1, drop !== undefined ? heldTool.weight ** 4 : target?.held?.weight ?? heldTool.weight) : solveArm(s, w, l1, l2, pole));
-    if (sleeping && e.y < .074 * ratio) e.copy(solveArm(s, w, l1, l2, yAxis));
+    if (sleeping && !rise && e.y < .074 * ratio) e.copy(solveArm(s, w, l1, l2, yAxis));
     tip.add(w).sub(wBefore);
-    const soft = (sleeping?.relax(sign, e, w, tip) ?? 0) * 1.3; // these fingers bend at their own joints, nearer to the tips: the same touch needs a little more
-    if (sleeping) {
-      sleeping.support(s, .069, .122);
-      sleeping.support(s.clone().lerp(e, .45), .081);
-      sleeping.support(e, .094);
-      sleeping.support(e.clone().lerp(w, .5), .082);
-      sleeping.support(w, .068);
-      sleeping.support(tip, .056);
-      sleeping.support(h, .205);
-      sleeping.support(h.clone().lerp(k, .54), taller ? .160 : .193);
-      sleeping.support(k, taller ? .136 : .201);
-      sleeping.support(k.clone().lerp(f, .48), .097);
-      sleeping.support(f, .077);
-      sleeping.support(toe, .078);
-    }
+    const soft = (rise ? 0 : sleeping?.relax(sign, e, w, tip) ?? 0) * 1.3; // these fingers bend at their own joints, nearer to the tips: the same touch needs a little more
     const { upper, lower, bindLower, posedLower } = armFrames(shoulder, elbow, wrist, s, e, w, pole);
     const posedHand = tip.clone().sub(w).normalize();
     const fingers = new Quaternion().setFromUnitVectors(knuckles.clone().normalize().applyQuaternion(lower), posedHand).multiply(lower);
@@ -347,7 +339,9 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
       lower.premultiply(new Quaternion().setFromAxisAngle(posedLower.clone().normalize(), twist * .6));
     }
     if (heldTool) turnWithGrip(heldTool, fingers, posedHand, lower, bindLower, posedLower, drop);
-    else if ((tool && draw.fittedHands) || drop !== undefined) limitWrist(fingers, bindLower.clone().normalize().applyQuaternion(fingers), posedLower);
+    else if ((tool && draw.fittedHands) || drop !== undefined || rise) limitWrist(fingers, bindLower.clone().normalize().applyQuaternion(fingers), posedLower);
+    transition?.arm(a, upper, lower, fingers, shoulder, elbow, wrist, s, e, w, tip, knuckles);
+    if (sleeping) bedSupports(sleeping.support, taller, s, e, w, tip, h, k, f, toe);
     put(dst, a, a, girdle, collar, place(collar, bind.waist, chest, waist));
     put(dst, a + 1, a + 1, upper, shoulder, s);
     put(dst, a + 2, a + 3, lower, elbow, e);
@@ -361,7 +355,6 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
         : draw.grip || draw.held?.[i] ? .46 : draw.sleep ? .42 * (1 - (night ? held(night) * night.strength : 0)) : .26));
       closeHand(a, sign, taller, bend, fingers, wrist, w, (b, q, from, to) => put(dst, b, b, q, from, to), heldTool?.fingers.length === 15 ? heldTool : undefined);
     }
-    let foot = aim(heel, heel.clone().add(joint(0, -.048, .166)), f, toe);
     if (targets.kind === "seated" || !draw.sleep) {
       if (targets.kind === "seated") {
         f.z = h.z + thigh.distanceTo(knee) + (mattress ? .045 : cushion ? -.046 : .006);
@@ -386,13 +379,12 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
       const ahead = shin?.knee ?? joint(0, 0, 1), bend = ahead.addScaledVector(direction, -direction.dot(ahead)).normalize();
       k.copy(h).addScaledVector(direction, along).addScaledVector(bend, Math.sqrt(Math.max(0, upperLeg ** 2 - along ** 2)));
     }
-    const legTurn = (a: Vector3, end: Vector3, from: Vector3, to: Vector3) => {
-      if (!sleeping) return aim(a, end, from, to);
-      const axis = end.clone().sub(a).applyQuaternion(pelvis).normalize();
-      return new Quaternion().setFromUnitVectors(axis, to.clone().sub(from).normalize()).multiply(pelvis);
-    };
-    put(dst, b, b, legTurn(thigh, knee, h, k), thigh, h);
-    put(dst, b + 1, b + 1, legTurn(knee, heel, k, f), knee, k);
+    const upperLeg = sleeping || rise ? legTurn(pelvis, thigh, knee, h, k) : aim(thigh, knee, h, k);
+    const lowerLeg = sleeping || rise ? legTurn(pelvis, knee, heel, k, f) : aim(knee, heel, k, f);
+    if (rise) foot = riseFoot(rise, pelvis, lowerLeg);
+    transition?.ankle(b + 2, rise, lowerLeg, foot);
+    put(dst, b, b, upperLeg, thigh, h);
+    put(dst, b + 1, b + 1, lowerLeg, knee, k);
     put(dst, b + 2, b + 2, foot, heel, f);
   }
   return scale;
