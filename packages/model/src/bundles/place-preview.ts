@@ -2,7 +2,7 @@
 // from the project alone, so authors check the result without running a city.
 import { carriedNetworks } from "./items.ts";
 import { heldItemBundles, installedPackages } from "./package-items.ts";
-import { defaultBundles, placeSetup, type PlaceSetup } from "./place-setup.ts";
+import { defaultBundles, householdSurfaceArea, placeSetup, type PlaceSetup } from "./place-setup.ts";
 import { heldEntry, setupThings, wakeText, type WakePerson } from "./wake.ts";
 import { placeMembers, societyNetworks } from "../project/networks.ts";
 import type { Person, Society, Team } from "../project/schema.ts";
@@ -35,9 +35,17 @@ export function previewWake(s: Society, team: Team, sample: Person | undefined, 
     const by = carried.find((c) => c.recipe === n.recipe);
     return by ? [n.name + " (" + by.item + ")"] : [];
   });
+  const things = setupThings(setup, staff);
+  if (team.groupType === "Household") {
+    const area = householdSurfaceArea(spot ?? "") ?? spot ?? "living room";
+    if (area === "living room") for (const label of setup.entryItems ?? []) things.push(label + " at the doorway (take)");
+    for (const { at, label } of setup.placedItems ?? []) {
+      if (householdSurfaceArea(at) === area) things.push(label + " on the " + at + " (take)");
+    }
+  }
   return wakeText({
     time, place: { name: team.name, kind: team.buildingUse ?? team.groupType?.toLowerCase() }, spot,
-    rules: setup.rules, people, things: setupThings(setup, staff), holding: items.map((item) => heldEntry(item, can(item))), reach,
+    rules: setup.rules, people, things, holding: items.map((item) => heldEntry(item, can(item))), reach,
     news: { heard: 0, notices: setup.signs.length, posts: [], messages: 0 },
     spots: setup.spots.map((entry) => entry.name), leaveTo: setup.space === "open" ? undefined : "the street",
     places: [...mindPlaceTeams(s).filter((other) => other.id !== team.id).map((other) => other.name), ...(s.outdoorPlaces ?? []).map((place) => place.name)],

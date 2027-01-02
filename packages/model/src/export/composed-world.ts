@@ -3,7 +3,7 @@
 // `world_sidecar` blocks, plus a portable composed/ folder (the binding, the kernel, the stage and a small
 // dynamics provider). Nothing here names an absolute path: the run supplies the Simfile and Spawnfile paths.
 import { parse } from "yaml";
-import payload from "./composed-payload.json" with { type: "json" };
+import { exportPayload } from "#export-payload";
 import type { ProjectFiles, Society } from "../project/schema.ts";
 import type { ExportTeam } from "./spawnfile-model.ts";
 
@@ -123,7 +123,7 @@ export function withComposedWorld(
   const live = liveSettings(files);
   if (live.world === "Simfile") return files;
   const added: ProjectFiles = {};
-  for (const [name, text] of Object.entries(payload)) added[name] = text;
+  for (const [name, text] of Object.entries(exportPayload()?.composed ?? {})) added[name] = text;
   const ticks = typeof live.ticks === "number" && Number.isSafeInteger(live.ticks) && live.ticks > 0 ? live.ticks : undefined;
   added["composed/run-meta.json"] = JSON.stringify({
     version: 1,

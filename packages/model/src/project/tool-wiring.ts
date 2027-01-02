@@ -1,5 +1,4 @@
 import { gunzipSync } from "fflate";
-import { compressedFilter } from "./filter-payload.ts";
 import { DEFAULT_RUNTIME } from "./agent-execution.ts";
 import type { Connection, Person } from "./schema.ts";
 
@@ -11,7 +10,8 @@ export interface AgentManifest {
 }
 export const filterTar = "infrastructure/tool-access.tar";
 const fileArg = "${workspace}/.noopolis-tools/tool-access.cjs";
-export function filterArchive(): Uint8Array {
+/** The tool filter archive, from its packed text (#export-payload). */
+export function filterArchive(compressedFilter: string): Uint8Array {
   return gunzipSync(Uint8Array.from(atob(compressedFilter), (ch) => ch.charCodeAt(0)));
 }
 export function wireTools(person: Person, manifest: AgentManifest): boolean {

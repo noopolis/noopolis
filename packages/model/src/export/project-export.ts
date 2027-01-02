@@ -23,9 +23,10 @@ export const seatAll = (society: Society): Society => !isSimulation(society) ? s
   people: society.people.map((person): Person => isLlmAgent(society, person) ? person : { ...person, runtime: BROWSER_BODY_RUNTIME }),
 };
 
-/** The files the browser compiles its live session from: every person seated in one organization. */
-export const compileBrowserSession = (society: Society, liveSession: LiveSessionFiles): ProjectFiles =>
-  compileOrganization(seatAll(society), society.dynamics ? (_seated, files) => liveSession(society, files) : liveSession);
+/** The files the browser compiles its live session from: every person seated in one organization. `innerMinds: false`
+ *  leaves out the seats of a person's inner parts, as in saves from before inputs were kept. */
+export const compileBrowserSession = (society: Society, liveSession: LiveSessionFiles, innerMinds = true): ProjectFiles =>
+  compileOrganization(seatAll(society), society.dynamics ? (_seated, files) => liveSession(society, files) : liveSession, undefined, innerMinds);
 
 const unlink = (simfile: string): string => simfile.replace(/^spawnfile:.*\n/mu, "");
 const isWorld = (path: string): boolean => path === "Simfile" || path.endsWith("/Simfile");

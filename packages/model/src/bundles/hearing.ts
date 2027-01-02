@@ -18,13 +18,25 @@ export function bodyHearing(senses?: Senses): Hearing {
   return { body, hearing: 1, gist: true };
 }
 
-/** Where a body is inside one space: its spot, and whether that spot is outside the walls (a terrace). */
-export interface Earshot { spot?: string | undefined; outside: boolean }
+/** Where a body is inside one space: its spot, whether that spot is outside the walls (a terrace), its indoor room, or optional local 2D floor coords (metres). */
+export interface Earshot { spot?: string | undefined; outside: boolean; room?: string | undefined; xy?: readonly [number, number] | undefined }
 
-/** Metres between two positions in one place: same spot 1 m, other spot 4 m, and an open wall between inside and
- * outside adds 8 m. Different places are different spaces: closed walls, no sound (null). */
+const CLOSED_ROOMS = new Set(["bathroom", "bath", "bedroom", "child's room", "child’s room"]);
+
+/** Metres between two positions in one place: same spot 1 m, local 2D xy distance when present, other spot 4 m,
+ * different open rooms 7 m, closed-door rooms (bedroom/bathroom) 13 m (normal speech muffles to gist, shouting carries
+ * clearly), and an open wall between inside and outside adds 8 m. Different places are closed walls, no sound. */
 export function spotDistance(a: Earshot, b: Earshot): number {
-  const base = (a.spot ?? "") === (b.spot ?? "") ? 1 : 4;
+  if (a.room && b.room && a.room !== b.room) {
+    const closed = CLOSED_ROOMS.has(a.room.toLowerCase()) || CLOSED_ROOMS.has(b.room.toLowerCase());
+    return (closed ? 13 : 7) + (a.outside !== b.outside ? 8 : 0);
+  }
+  const sameSpot = (a.spot ?? "") === (b.spot ?? "");
+  if (a.xy && b.xy && !sameSpot) {
+    const dist = Math.hypot(a.xy[0] - b.xy[0], a.xy[1] - b.xy[1]);
+    return Math.max(2, Math.round(dist * 10) / 10) + (a.outside !== b.outside ? 8 : 0);
+  }
+  const base = sameSpot ? 1 : 4;
   return base + (a.outside !== b.outside ? 8 : 0);
 }
 
@@ -92,13 +104,15 @@ export function hear(line: Utterance, listener: Listener, quiet: number, seed: s
   const named = band === "clear" || listener.knows(line.speaker);
   const who = named ? line.speaker : line.stranger ?? "someone";
   const place = line.at.spot ? " at the " + line.at.spot : "";
-  if (band === "gist") return { band, text: who + " " + DOING[line.volume] + place, speaker: named ? line.speaker : null, who };
+  const voice = (): Heard => ({ band: "gist", text: who + " " + DOING[line.volume] + place, speaker: named ? line.speaker : null, who });
+  if (band === "gist") return voice();
   if (listener.hearing.body === "dog") {
     const called = new RegExp("(^|\\W)@?" + listener.name.split(" ")[0]?.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(\\W|$)", "i").test(line.text);
     return { band, text: who + (called ? " calls your name" : " speaks") + ", " + TONE[line.volume], speaker: named ? line.speaker : null, who };
   }
   if (band === "clear") return { band, text: line.text, speaker: line.speaker, who };
-  return { band, text: maskWords(line.text, keptShare(distance / reach), seed + "/" + line.id + "/" + listener.id), speaker: named ? line.speaker : null, who };
+  const text = maskWords(line.text, keptShare(distance / reach), seed + "/" + line.id + "/" + listener.id);
+  return /[\p{L}\p{N}]/u.test(text) ? { band, text, speaker: named ? line.speaker : null, who } : voice();
 }
 
 /** Gist lines from one spot within a minute, as one: "two people talking at the counter". */

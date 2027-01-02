@@ -50,9 +50,14 @@ const plural = (n: number, one: string, many = one + "s"): string => n + " " + (
 
 /** One person in the People line: "Max (staff, next to you, holds out flat white to you)". */
 export function personEntry(person: WakePerson, here: string | undefined): string {
+  const loc = person.at
+    ? (/^(?:passing|walking|just |right |on the |in the )/i.test(person.at)
+      ? person.at
+      : (person.sitting ? "sitting at " : "at ") + person.at)
+    : undefined;
   const notes = [
     ...(person.staff ? ["staff"] : []),
-    ...(person.at && person.at === here ? ["next to you"] : person.at ? [(person.sitting ? "sitting at " : "at ") + person.at + (person.since ? " since " + person.since : "")] : []),
+    ...(person.at && person.at === here ? ["next to you"] : loc ? [loc + (person.since ? " since " + person.since : "")] : []),
     ...(person.offers ? ["holds out " + person.offers + " to you"] : []),
   ];
   return person.name + (notes.length ? " (" + notes.join(", ") + ")" : "");

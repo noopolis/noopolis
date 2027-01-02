@@ -1,6 +1,6 @@
 // The starter bundles (TOOLS_DESIGN.md section 2), and the wardrobe the Clothing package adds to homes. Data only:
 // the eight verbs and the hearing rule are the only code, and every action here is carried out by the one generic `use`.
-import type { Bundle } from "./bundle-schema.ts";
+import { HOME_SURFACES, type Bundle } from "./bundle-schema.ts";
 import { bankingBundles, byCard, inCash } from "./banking-bundles.ts";
 
 const starters: Bundle[] = [
@@ -20,9 +20,16 @@ const starters: Bundle[] = [
       rules: { type: "text", label: "House rules", default: "", long: true },
       spots: { type: "list", label: "Spots", default: [] },
       signs: { type: "list", label: "Signs and notices", default: [] },
+      entryItems: { type: "list", label: "Items to pick up by the door", default: [] },
       quiet: { type: "number", label: "Quiet (1 calm, 0.3 loud)", default: 1, min: 0.3, max: 1, step: 0.1 },
     },
-    quiet: "{quiet}", rules: "{rules}", spots: ["{spots}"], signs: ["{signs}"],
+    quiet: "{quiet}", rules: "{rules}", spots: ["{spots}"], signs: ["{signs}"], entryItems: "{entryItems}",
+  },
+  {
+    id: "household-items", name: "Household items", on: ["place"], needs: ["room-with-rules"],
+    description: "One portable item per line. Each starts on the named surface and stays where someone puts it.",
+    params: Object.fromEntries(HOME_SURFACES.map(at => [at.replaceAll(" ", ""), { type: "list" as const, label: "On the " + at, default: [] }])),
+    placedItems: HOME_SURFACES.map(at => ({ at, items: "{" + at.replaceAll(" ", "") + "}" })),
   },
   {
     id: "counter-service", name: "Counter service", on: ["place"], needs: ["room-with-rules"],
@@ -42,6 +49,16 @@ const starters: Bundle[] = [
       reader: { label: "card reader", at: "counter", actions: byCard("pay for {menu.item}", "{menu.price}", undefined, { payment: ["card", "both"] }) },
       till: { label: "till", at: "counter", actions: inCash("pay for {menu.item}", "{menu.price}", { payment: ["cash", "both"] }) },
     },
+  },
+  {
+    id: "work-stock", name: "Work stock", on: ["place"], needs: ["room-with-rules"],
+    description: "Supplies on a work desk and what the staff make from them. A job uses supplies up and leaves the result on the desk. It is open only while supplies last and there is room.",
+    params: {
+      at: { type: "text", label: "Work desk", default: "work desk" },
+      stock: { type: "list", label: "Supplies, with a count each", default: [] },
+      jobs: { type: "list", label: "Jobs (pack a kit: mask 2, soap 1 = kit 1, room for 3, 2m)", default: [] },
+    },
+    spots: ["{at}"], work: { at: "{at}", stock: "{stock}", jobs: "{jobs}" },
   },
   {
     id: "seating", name: "Seating", on: ["place"],
