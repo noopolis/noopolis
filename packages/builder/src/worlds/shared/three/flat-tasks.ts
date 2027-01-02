@@ -1,4 +1,4 @@
-import { portionAt, portions, vegetable, type Serving } from "./flat-bites.ts";
+import { biteCentre, biteHeight, portionAt, portions, vegetable, type Serving } from "./flat-bites.ts";
 import { seatedWork } from "./flat-meal.ts";
 import { diningFork, diningSeat, sampleChair, sampleDiningPhone } from "./flat-dining.ts";
 import { nightMatrices } from "./sleep-skin.ts";
@@ -31,7 +31,7 @@ export function mealTarget(table: PlacedFixture, item: TrafficItem, unit: number
   const x = table.at[0]!, z = table.at[2]!, s = Math.sin(table.heading), c = Math.cos(table.heading);
   const offset = vegetable(piece, .066, portions).multiplyScalar(serving);
   const side = placeSide(table, item) * width + offset.x;
-  const food = new Vector3(x + side * s + offset.z * c, table.at[1]! + .75 * unit + .037 * serving, z - side * c + offset.z * s)
+  const food = new Vector3(x + side * s + offset.z * c, table.at[1]! + .75 * unit + (biteCentre + biteHeight) * serving, z - side * c + offset.z * s)
     .applyMatrix4(bodyFrame(item, unit, floor).invert());
   food.x = -food.x;
   return food;
@@ -149,9 +149,9 @@ export class FlatTasks {
         if (bite && fitted.frame) fitted.frame.bite = bite.jaw;
         if (table && bite?.carried && fitted.frame) {
           const outer = 1 - Math.min(1, (bite.phase - .92) / 1.65);
-          const centre = new Vector3(-.012 * outer, .002 * outer, .1055).applyMatrix4(propMatrix(fitted.frame))
+          const centre = new Vector3(-.0099 * outer, .0002 * outer, .1055).applyMatrix4(propMatrix(fitted.frame))
             .applyMatrix4(bodyFrame(item, unit, floor));
-          centre.y -= .012 * tableSetting(table).unit * outer;
+          centre.y -= biteHeight * tableSetting(table).unit * outer;
           this.servings.set(placeSide(table, item), { removed: bite.removed, centre, scale: bite.scale });
         }
         if (seat) fitted.sample = seat;

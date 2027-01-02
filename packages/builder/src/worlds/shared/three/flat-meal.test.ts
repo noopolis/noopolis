@@ -82,7 +82,7 @@ for (const tall of [false, true]) {
             expect(mouth.x - wrist.x * size).toBeGreaterThan(.10);
           }
           lips = Math.min(lips, tip.distanceTo(mouth));
-          const tine = new Vector3(.012, .002, 0).applyQuaternion(turn).add(tip);
+          const tine = new Vector3(.0099, .0002, 0).applyQuaternion(turn).add(tip);
           food = Math.min(food, tine.distanceTo(target));
           const grip = handContact(tall, "fork")!.propFromWrist;
           gap = Math.max(gap, new Vector3(...grip.position).applyQuaternion(turn).addScaledVector(centre, 1 / size).distanceTo(wrist));

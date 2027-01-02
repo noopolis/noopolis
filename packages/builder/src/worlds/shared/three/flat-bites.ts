@@ -1,7 +1,8 @@
 import { type BufferAttribute, type Mesh, Vector3 } from "three";
 import { smooth } from "../../core/index.ts";
 
-export const portions = 10;
+export const portions = 12;
+export const biteHeight = .0084, biteCentre = .012 + biteHeight;
 export interface Serving { removed: number; centre?: Vector3; scale?: number }
 
 export function portionAt(clock: { elapsed: number; duration: number }, tall: boolean) {
@@ -36,7 +37,7 @@ export function servingEnd(mesh: Mesh, first: number, x: number, z: number, vert
   let last = -1;
   function move(i: number, state?: Serving) {
     const start = (x < 0 ? i : portions - 1 - i) * count;
-    const origin = vegetable(i, .066, portions).add(new Vector3(x, .025, z));
+    const origin = vegetable(i, .066, portions).add(new Vector3(x, biteCentre, z));
     if (state?.centre) centre.copy(state.centre).applyMatrix4(local);
     else centre.copy(origin);
     const v = new Vector3();

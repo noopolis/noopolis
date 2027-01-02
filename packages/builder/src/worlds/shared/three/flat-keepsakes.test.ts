@@ -61,7 +61,7 @@ test("the fork takes one vegetable from each end and seeking restores the origin
       mesh!.makeRoom!([], 0, new Map([[side, { removed, ...(centre && { centre }) }]]));
       return g.drawRange.count;
     };
-    const empty = draw(10), step = (total - empty) / 10;
+    const empty = draw(12), step = (total - empty) / 12;
     assert.ok(step > 0);
     assert.equal(draw(5), total - step * 5);
     const mouth = new Vector3(side * .31, 2.15, .12);

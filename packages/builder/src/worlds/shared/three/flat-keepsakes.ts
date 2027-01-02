@@ -1,4 +1,4 @@
-import { portions, servingEnd, type Serving } from "./flat-bites.ts";
+import { biteCentre, biteHeight, portions, servingEnd, type Serving } from "./flat-bites.ts";
 import { roomMetre, tableSetting } from "./flat-furniture.ts";
 import { Box3, Matrix4, type Mesh, type Object3D, type RawShaderMaterial, Vector3 } from "three";
 import type { OpenFlat, PlacedFixture } from "../layout/index.ts";
@@ -19,7 +19,7 @@ function breakfast(width: number, back: number) {
     p.ring(teal, x, .029, back, .138, .002);
 
   }
-  food(p, .025, .066, -width, back, portions);
+  food(p, biteCentre, .066, -width, back, portions, false, biteHeight);
   const vertices = p.vertices, indices = p.count / portions;
   plate(-width);
   const start = p.count;
@@ -45,7 +45,7 @@ function breakfast(width: number, back: number) {
   const end = p.count;
   plate(width);
   const last = p.vertices;
-  food(p, .025, .066, width, back, portions, true);
+  food(p, biteCentre, .066, width, back, portions, true, biteHeight);
   return { p, start, end, vertices, indices, last };
 }
 

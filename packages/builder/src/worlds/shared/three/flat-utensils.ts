@@ -92,11 +92,11 @@ export class Pieces {
   }
 }
 
-export function food(p: Pieces, height: number, radius: number, x = 0, z = 0, count = 21, reverse = false) {
+export function food(p: Pieces, height: number, radius: number, x = 0, z = 0, count = 21, reverse = false, size = .012) {
   for (let j = 0; j < count; j++) {
     const i = reverse ? count - 1 - j : j;
     const point = vegetable(i, radius, count), tint = [0xba4627, olive, 0xe9a03c, 0xf2da9e][i % 4]!;
-    p.round(tint, x + point.x, height, z + point.z, .018, .012, .012, i);
+    p.round(tint, x + point.x, height, z + point.z, 1.5 * size, size, size, i);
   }
 }
 

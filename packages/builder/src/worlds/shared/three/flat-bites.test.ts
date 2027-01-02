@@ -16,15 +16,15 @@ for (const tall of [true, false]) {
   test("a seek restores each pickup and the empty plate for " + (tall ? "tall" : "small"), () => {
     for (const duration of [120, 2100, 2700]) {
       const at = (elapsed: number) => portionAt({ elapsed, duration }, tall);
-      expect(at(duration).removed).toBe(10);
-      expect(at(duration / 2).removed).toBe(5);
+      expect(at(duration).removed).toBe(12);
+      expect(at(duration / 2).removed).toBe(6);
       expect(at(0).removed).toBe(0);
       const seen = new Set<number>();
       for (let t = 0; t <= duration; t += .25) {
         const bite = at(t);
         if (bite.carried) seen.add(bite.removed);
       }
-      expect([...seen]).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+      expect([...seen]).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     }
   });
 }

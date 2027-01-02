@@ -1,3 +1,4 @@
+import { dinnerFork } from "./flat-fork.ts";
 import { type Box3, Euler, type Object3D, Matrix4, Vector3, type Mesh, type RawShaderMaterial } from "three";
 import type { RestTag, Triple } from "../layout/index.ts";
 import type { TrafficItem } from "./scene-input.ts";
@@ -93,9 +94,7 @@ export function makeProp(prop: HandProp): Pieces {
       p.round(paper, 0, .142, 0, .029, .042, .029);
       break;
     case "fork":
-      p.box(steel, 0, 0, 0, .012, .005, .155);
-      p.box(steel, 0, 0, .075, .027, .005, .015);
-      for (const x of [-.012, -.004, .004, .012]) p.box(steel, x, 0, .092, .003, .004, .027);
+      p.add(dinnerFork(), steel, 0, 0, 0);
   }
   return p;
 }

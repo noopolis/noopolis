@@ -53,7 +53,7 @@ export function seatedWork(sample: BodySample, tall: boolean, prop: "fork" | "la
   const rotation = new Quaternion().setFromEuler(new Euler(tilt, yaw, -roll, "YXZ"));
   // Meet the food with the lowest tine and the lips with the fork centre.
   const contact = 1 - lift;
-  const centre = new Vector3(-.012 * contact, -.002 * contact, -.1055).applyQuaternion(rotation);
+  const centre = new Vector3(-.0099 * contact, -.0002 * contact, -.1055).applyQuaternion(rotation);
   const reach = (food?.z ?? .479) - .479;
   const scale = (1 + lift * (size - 1)) / 1000;
   centre.x += value(3) * scale + (food?.x ?? 0) * contact;
