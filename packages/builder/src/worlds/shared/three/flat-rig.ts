@@ -269,10 +269,10 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
       // Unoccupied hands rest on the thighs, above the edge of the chair.
       w.copy(h).add(joint(.024 * sign, .15, .108));
       tip.copy(w).add(joint(-.035 * sign, -.048, .128));
-      if (prop?.hold) {
+      if (prop?.hold || (base?.seatedBase && taller && draw.prop === "fork")) {
         // The free hand lies flat on the thigh.
         facingProp = joint(-sign * .12, -1, -.1).normalize();
-        w.copy(h).add(joint(.03 * sign, taller ? .11 : .14, .16));
+        w.copy(h).add(base?.seatedBase ? joint(.047, .122, .138) : joint(.03 * sign, taller ? .11 : .14, .16));
         tip.copy(w).add(joint(-.03 * sign, -.02, .13));
         close = .1;
       }

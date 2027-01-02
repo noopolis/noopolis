@@ -52,6 +52,9 @@ export function chairGroups(rest: Float32Array, unit: number) {
   return groups;
 }
 
+// Keep the hips about 24 cm behind the front edge, with the feet on the floor.
+export const chairInset = .02;
+
 export class DiningSet {
   private readonly seats = new Map<BufferGeometry, { first: number; rest: Float32Array; unit: number; groups: ReturnType<typeof chairGroups> }>();
   private readonly sets = new Map<Float32Array, BufferGeometry>();
@@ -93,7 +96,7 @@ export class DiningSet {
         if (!other.indices.length || !seat.indices.length) continue;
         const here = traffic.find(t => t.body?.rest?.kind === "table" &&
           Math.hypot(t.at[0]! - seat.x, t.at[2]! - seat.z) < .8 * unit);
-        const delta = here ? here.body?.sit?.dining ? slideAt(chairFrame(here.body.sit)) : 0 : -.32;
+        const delta = chairInset + (here ? here.body?.sit?.dining ? slideAt(chairFrame(here.body.sit)) : 0 : -.32);
         if (seat.last === delta) continue;
         seat.last = delta;
         const dx = other.x - seat.x, dz = other.z - seat.z, offset = delta * unit / Math.hypot(dx, dz);

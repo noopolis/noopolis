@@ -5,7 +5,9 @@ import { loadHeadFile } from "./heads/files-node.ts";
 import { openPack, unzip } from "./library/pack.ts";
 import { poseResident } from "./flat-rig.ts";
 import { clothesOf, skinned } from "./flat-sit-test-support.ts";
-import { armTwist } from "./flat-twist.ts";
+import { chairInset } from "./flat-furniture.ts";
+import { handData } from "./flat-hand-data.ts";
+import { armTwist, forearms } from "./flat-twist.ts";
 import { expect, test } from "vitest";
 import { chairFrame, decodeDining, diningPose, phoneFrameAt } from "./flat-dining.ts";
 
@@ -63,11 +65,22 @@ for (const tall of [false, true]) {
       const contact = [Infinity, Infinity, Infinity];
       for (let i = 0; i < bones.length; i++) {
         if (![0, 59, 62].includes(bones[i]!)) continue;
-        const x = places[i * 3]!, y = places[i * 3 + 1]!, z = places[i * 3 + 2]!;
+        const x = places[i * 3]!, y = places[i * 3 + 1]!, z = places[i * 3 + 2]! - chairInset;
         if (Math.abs(x) > .296 || z > .127 || z < -.451) continue;
         const bx = bind[i * 4]! * clothes.span[1] / 65535 + clothes.span[0];
         const by = bind[i * 4 + 1]! * clothes.span[1] / 65535 + clothes.span[0];
-        if (Math.abs(bx) < .064 && by < .72) continue;
+        // Cloth carried by both thighs spans the gap between them. Check the
+        // underside here, and measure weight on each thigh independently.
+        if (by < .72) {
+          const weight = (joint: number) => {
+            for (let k = i * 4; k < i * 4 + 4; k++) if ((clothes.joints[k]! & 127) === joint) return clothes.weights[k]! / 255;
+            return 0;
+          };
+          if (Math.abs(bx) < .064 || Math.min(weight(59), weight(62)) > .12) {
+            expect(y).toBeGreaterThan(.396);
+            continue;
+          }
+        }
         const side = x > 0 ? 0 : 1;
         contact[side] = Math.min(contact[side]!, y);
         if (by > .74 && z < -.05) contact[2] = Math.min(contact[2]!, y);
@@ -79,3 +92,23 @@ for (const tall of [false, true]) {
     }
   });
 }
+
+test("the right elbow stays low and near the trunk as the phone hand returns to the thigh", async () => {
+  const data = await decodeDining(await readFile(new URL("./dining-julian.bin", import.meta.url)));
+  const measures = { armZ: .118, legZ: .051, legR: .049, tune: .095 };
+  const rest = restSkeleton("seated", measures), dst = new Int16Array(67 * 8);
+  const point = (bone: number, p: Vector3) => p.applyQuaternion(new Quaternion().fromArray(dst, 8 * bone).normalize())
+    .add(new Vector3().fromArray(dst, bone * 8 + 4).multiplyScalar(4 / 32767));
+  const [x, y, z] = forearms.tall.elbow;
+  for (let frame = 305; frame <= 328; frame++) {
+    const { sample } = diningPose(data, frame, true, true);
+    poseResident(dst, { id: "julian", character: "", measures, rest, legs: .385, metre: 1, time: 0,
+      blink: false, talk: 0, surfaces: { floor: 0, seat: .45, top: .75 }, fittedHands: true, fittedSeat: true, sample }, true, undefined, 1);
+    const shoulder = point(31, new Vector3(-.187, 1.38, -.008));
+    const elbow = point(32, new Vector3(-x, y, z));
+    const wrist = point(34, new Vector3(...handData(true).wrist));
+    expect(elbow.z).toBeGreaterThan(sample.hips.z - .1);
+    expect(elbow.y).toBeLessThan(shoulder.y - .06);
+    expect(elbow.clone().sub(shoulder).angleTo(wrist.sub(elbow)) * 180 / Math.PI).toBeLessThan(110);
+  }
+});
