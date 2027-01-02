@@ -285,3 +285,17 @@ test("the final touch reports a stationary map immediately and a flick only afte
   advance(800);
   assert.equal(settled.mock.calls.length, 2);
 });
+
+test("the map settles only on the last lift after a pinch without a final pan", () => {
+  const { space, send } = map();
+  const settled = vi.fn();
+  space.addEventListener("noopolis-orbit-settled", settled);
+  send("pointerdown", 1, 120, 330);
+  send("pointerdown", 2, 240, 330);
+  send("pointermove", 1, 100, 330);
+  send("pointermove", 2, 260, 330);
+  send("pointerup", 1, 100, 330);
+  assert.equal(settled.mock.calls.length, 0);
+  send("pointerup", 2, 260, 330);
+  assert.equal(settled.mock.calls.length, 1);
+});

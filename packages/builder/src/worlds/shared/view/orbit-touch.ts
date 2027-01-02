@@ -217,7 +217,7 @@ export function bindOrbitTouch(space: HTMLElement, u: OrbitUi, actions: OrbitAct
         }
       }
     }
-    if (!touches.size && moved && !coast.active && e.type === "pointerup") settled();
+    if (!touches.size && !coast.active && e.type === "pointerup") settled();
     space.classList.remove("dragging");
     rebase(e.timeStamp);
   }
