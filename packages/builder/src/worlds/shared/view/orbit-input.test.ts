@@ -247,3 +247,23 @@ test("a single tap on a district starts its flight once the double tap window cl
   vi.advanceTimersByTime(300);
   assert.equal(flight.mock.calls.length, 1);
 });
+
+test.each([-1, 1])("a pinch joining a twist crosses the zoom threshold without a jump (%i)", direction => {
+  const { send, track, ui } = map();
+  const middle = track(195, 330);
+  send("pointerdown", 1, 135, 330);
+  send("pointerdown", 2, 255, 330);
+  const move = (angle: number, radius: number) => {
+    const dx = radius * Math.cos(angle), dy = radius * Math.sin(angle);
+    send("pointermove", 1, 195 - dx, 330 - dy);
+    send("pointermove", 2, 195 + dx, 330 + dy);
+  };
+  for (let i = 1; i <= 10; i++) move(i * Math.PI / 60, 60);
+  for (const change of [.095, .105, .16, .08]) {
+    move(Math.PI / 6, 60 * 2 ** (change * direction));
+    const expected = change === .095 ? 2 : 2 * 2 ** ((change - .1) * direction);
+    assert.ok(Math.abs(ui.zoom - expected) < .0001, `zoom ${ui.zoom} instead of ${expected}`);
+    middle(195, 330, 1);
+    assert.ok(Math.abs(ui.yaw - .45 - Math.PI / 6) < .001);
+  }
+});
