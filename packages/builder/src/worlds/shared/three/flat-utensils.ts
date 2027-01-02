@@ -90,10 +90,10 @@ export class Pieces {
   }
 }
 
-function food(p: Pieces, height: number, radius: number) {
-  for (let i = 0; i < 21; i++) {
-    const x = Math.sqrt(i / 21) * radius, tint = [0xba4627, olive, 0xe9a03c, 0xf2da9e][i % 4]!;
-    p.round(tint, x * Math.cos(i * 2.4), height, x * Math.sin(i * 2.4), .018, .012, .012, i);
+export function food(p: Pieces, height: number, radius: number, x = 0, z = 0, count = 21) {
+  for (let i = 0; i < count; i++) {
+    const r = Math.sqrt(i / count) * radius, tint = [0xba4627, olive, 0xe9a03c, 0xf2da9e][i % 4]!;
+    p.round(tint, x + r * Math.cos(i * 2.4), height, z + r * Math.sin(i * 2.4), .018, .012, .012, i);
   }
 }
 

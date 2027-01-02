@@ -24,12 +24,17 @@ export function handProp(rest: RestTag | undefined): HandProp | undefined {
   return handAction(rest?.act, rest?.kind)?.prop;
 }
 
+// Only props resting on the surface claim a place. A held utensil can touch the food.
+const onTable = {
+  laptop: { x: 0, y: .75, z: .385, tilt: 0, width: .067, lift: .049, reach: -.025 },
+  lamp: { x: 0, y: .75, z: .36, tilt: 0, width: .057, lift: .16, reach: -.025 },
+};
+
 /** `lounge`: whoever holds it sits back in the deep sofa, or forward over the knees with the game, or has laid it down on them. */
 export function propFrame(prop: HandProp, seconds: number, seat: number, lounge?: Lounge): PropFrame {
   const pulse = Math.sin(seconds * 2.4);
   switch (prop) {
-    case "laptop": return { x: 0, y: .75, z: .318, tilt: 0, width: .067, lift: .049, reach: -.025 };
-    case "lamp": return { x: 0, y: .75, z: .321, tilt: 0, width: .057, lift: .16, reach: -.025 };
+    case "laptop": case "lamp": return { ...onTable[prop] };
     case "book": return { x: 0, y: seat + .36 + .008 * pulse, z: .312, tilt: -.63, width: .123, lift: .007, reach: -.011 };
     case "phone": return phoneFrame(false, seconds, "reading", seat, lounge);
     case "controller": {
@@ -138,8 +143,10 @@ export class HeldProps {
     let mesh = this.meshes.get(prop);
     if (!mesh) {
       mesh = makeProp(prop).mesh(material);
-      mesh.geometry.computeBoundingBox();
-      bounds.set(mesh, mesh.geometry.boundingBox!);
+      if (prop in onTable) {
+        mesh.geometry.computeBoundingBox();
+        bounds.set(mesh, mesh.geometry.boundingBox!);
+      }
       this.meshes.set(prop, mesh);
     }
     mesh.material = material;

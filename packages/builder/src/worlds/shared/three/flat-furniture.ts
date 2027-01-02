@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Mesh, type RawShaderMaterial } from "three";
-import type { OpenFlat } from "../layout/index.ts";
+import type { OpenFlat, PlacedFixture } from "../layout/index.ts";
 import { linenFrame, MODEL_PER_METRE } from "../layout/index.ts";
 import type { Span } from "./scene-frame.ts";
 
@@ -12,6 +12,11 @@ export function roomMetre(flat: OpenFlat): number {
   if (fixture) return fixture.scale[1]!;
   const keeper = flat.beds[0]!.plan.keeper;
   return flat.residents ? keeper.cover.height / .31 * MODEL_PER_METRE : linenFrame(keeper).unit;
+}
+
+/** Offset of either plate from the table centre along local X, and serving scale, in world units. */
+export function tableSetting(table: PlacedFixture) {
+  return { width: .434 * table.scale[0]!, unit: Math.min(table.scale[0]!, table.scale[2]! * .58) };
 }
 
 export const mattressTop = .53;

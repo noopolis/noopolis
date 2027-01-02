@@ -5,6 +5,7 @@ import { citySolids, fixtureSheet, linenAt, placeFixture, type OpenFlat, type Pl
 import { cityMesh } from "./city-mesh.ts";
 import { preloadInteriorKit } from "./interior-kit-files.ts";
 import { keepsakes } from "./flat-keepsakes.ts";
+import { tableSetting } from "./flat-furniture.ts";
 import { FlatRoom } from "./flat-room.ts";
 import { HeldProps, placeProp, propFrame } from "./flat-props.ts";
 
@@ -69,6 +70,11 @@ test("no two table objects overlap at meals, work, repairs or on leaving either 
       return x < 0 ? z < .16 ? "flask" : "gourd" : z < .16 ? "mug" : "paper";
     }, boxes);
     for (const key of ["flask", "gourd", "mug", "paper"]) assert.ok(boxes.has(key));
+    for (const [name, box] of boxes) {
+      if (name.startsWith("fork")) continue; // Held above the table.
+      assert.ok(Math.max(-box.min.x, box.max.x) <= .42 * plan, name + " over the seat edge");
+      assert.ok(Math.max(-box.min.z, box.max.z) <= .425 * plan, name + " over the side edge");
+    }
     for (const [a, box] of boxes) for (const [b, other] of boxes) {
       if (a < b) assert.ok(!box.intersectsBox(other), `${left}/${right}: ${a} touches ${b}`);
     }
@@ -104,4 +110,23 @@ test("the wooden top has no raised strips above the surface supporting the dishe
     const top = Math.max(...mesh.faces.flatMap(face => face.points.map(point => point[1]!)));
     assert.ok(Math.abs(top - height) < .00005, `${detail} tabletop at ${top}, expected ${height}`);
   }
+});
+
+test("touching the food with a fork keeps the place set", () => {
+  const room = new FlatRoom(), material = new RawShaderMaterial(), props = new HeldProps();
+  const flat = kitchen(0), setting = tableSetting(flat.fixtures[0]!);
+  room.prepare(flat);
+  const fork = props.get("fork", material);
+  const x = -.6 * plan, reach = (-x - setting.width) / unit;
+  placeProp(fork, { at: [x, 0, 0], turn: [1, 0], scale: unit, mesh: cityMesh(), step: 0, ink: [] },
+    unit, 0, { ...propFrame("fork", 0, .42), x: 0, y: .75 + .025 * setting.unit / unit, z: reach - .1055, tilt: 0 });
+  vi.spyOn(room.people, "emit").mockImplementation(list => { list.push(fork); });
+  const list: Object3D[] = [];
+  room.emit(list, material);
+  const table = list[1];
+  assert.ok(table instanceof Mesh);
+  const { start, count } = table.geometry.drawRange;
+  assert.equal(start, 0);
+  assert.ok(count >= table.geometry.index!.count);
+  props.dispose(); room.dispose(); material.dispose();
 });

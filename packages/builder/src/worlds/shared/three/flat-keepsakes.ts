@@ -1,10 +1,10 @@
-import { roomMetre } from "./flat-furniture.ts";
+import { roomMetre, tableSetting } from "./flat-furniture.ts";
 import { Box3, Matrix4, type Mesh, type Object3D, type RawShaderMaterial, Vector3 } from "three";
 import type { OpenFlat, PlacedFixture } from "../layout/index.ts";
 
 import { chargedPhone } from "./flat-household.ts";
 import { propBounds } from "./flat-props.ts";
-import { Pieces } from "./flat-utensils.ts";
+import { food, Pieces } from "./flat-utensils.ts";
 
 const pearl = 0xe9e4da, paper = 0xece1c3, steel = 0xb9c4cc, teal = 0x426b70, red = 0xb14f35;
 
@@ -16,8 +16,7 @@ function breakfast(width: number, back: number) {
     p.vessel(pearl, x, back, [[.002, .003], [.084, .003], [.105, .011], [.143, .024],
       [plateRadius, .028], [.141, .031], [.104, .02], [.082, .012], [.002, .012]], 1, 1);
     p.ring(teal, x, .029, back, .138, .002);
-    p.eased(0xc28646, x, .023, back, .107, .019, .096, .007);
-    p.eased(0xf0c782, x, .033, back, .093, .003, .084, .001);
+    food(p, .025, .066, x, back, 10);
   }
   plate(-width);
   const start = p.count;
@@ -105,8 +104,8 @@ export function keepsakes(flat: OpenFlat, material: RawShaderMaterial): Ornament
   const bed = flat.beds[0]?.plan.keeper;
   const tableTop = bed && table ? .75 * roomMetre(flat) / table.scale[1]! : .76;
   if (table) {
-    const unit = Math.min(table.scale[0]!, table.scale[2]! * .58), forward = table.scale[2]! * .29;
-    const width = .434 * table.scale[0]! / unit, back = -forward / unit;
+    const { width: offset, unit } = tableSetting(table), forward = table.scale[2]! * .29;
+    const width = offset / unit, back = -forward / unit;
     const { p, start, end } = breakfast(width, back);
     settings(set(table, p, tableTop, unit, forward), width, back, start, end);
   }
