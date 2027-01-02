@@ -1,3 +1,4 @@
+import { seatedWork } from "./flat-meal.ts";
 import { diningFork, diningSeat, sampleChair, sampleDiningPhone } from "./flat-dining.ts";
 import { nightMatrices } from "./sleep-skin.ts";
 import type { SleeperMotion } from "./sleep-poses.ts";
@@ -112,11 +113,14 @@ export class FlatTasks {
       if (rest?.act === "applaud") fitted.handPose = "open";
       if (rest?.act === "linen") fitted.handPose = "curl";
       if (draw.surfaces) fitted.surfaces = { ...draw.surfaces, floor: (floor - item.at[1]!) / item.scale };
-      if (flat.lockdown && rest?.kind === "table" && !body?.sit) {
-        const seat = diningSeat(tallResident(draw.character, roster?.get(draw.id)));
+      if (flat.lockdown && (rest?.kind === "table" || rest?.kind === "desk") && !body?.sit) {
+        const tall = tallResident(draw.character, roster?.get(draw.id));
+        const active = prop === "fork" || prop === "laptop";
+        const seat = active ? sampleChair(tall, { settled: 1 })?.sample : diningSeat(tall);
+        if (seat && active) fitted.frame = seatedWork(seat, tall, prop, seconds);
         if (seat) fitted.sample = seat;
       }
-      if (flat.lockdown && body?.sit?.dining && rest?.kind === "table") {
+      if (flat.lockdown && body?.sit?.dining) {
         const tall = tallResident(draw.character, roster?.get(draw.id)), { reading, settled, rising } = body.sit;
         const motion = reading && settled === 1 && !rising
           ? sampleDiningPhone(tall, reading.elapsed, reading.remaining)
@@ -129,7 +133,7 @@ export class FlatTasks {
           delete fitted.sees;
           const posed = { ...item, turn: [c * x + s * z, c * z - s * x], character: fitted };
           const phone = motion.phone;
-          const fork = body.sit.meal ? diningFork(motion.sample, body.sit, tall, propFrame("fork", draw.time, .45)) : undefined;
+          const fork = body.sit.meal ? diningFork(motion.sample, body.sit, tall, seconds) : undefined;
           if (phone && motion.sample.wrists?.[1].held?.weight) {
             fitted.prop = "phone";
             fitted.frame = phone;

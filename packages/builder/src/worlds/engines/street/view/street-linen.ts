@@ -126,7 +126,7 @@ export function streetLinen(project: Society, schedule: Schedule) {
       if (!berth) return spot;
       const floor = spot.at[1] + robotSeatHeight * spot.scale - (berth.at[1] - berth.cover.height);
       const seat = { ...spot, rest: { ...spot.rest, floor } };
-      if (spot.rest.kind === "table" && diningUnit) {
+      if ((spot.rest.kind === "table" || spot.rest.kind === "desk") && diningUnit) {
         const c = Math.cos(spot.heading), s = Math.sin(spot.heading);
         const side = id === "mara" ? .97 : -.97;
         const stand: HouseRoutineSpot["stand"] = [spot.at[0] + (s * side - c * .235) * diningUnit, spot.floorY,

@@ -94,7 +94,7 @@ export class DiningSet {
       for (const seat of groups) {
         const other = groups[seat === groups[0] ? 1 : 0]!;
         if (!other.indices.length || !seat.indices.length) continue;
-        const here = traffic.find(t => t.body?.rest?.kind === "table" &&
+        const here = traffic.find(t => (t.body?.rest?.kind === "table" || t.body?.rest?.kind === "desk") &&
           Math.hypot(t.at[0]! - seat.x, t.at[2]! - seat.z) < .8 * unit);
         const delta = chairInset + (here ? here.body?.sit?.dining ? slideAt(chairFrame(here.body.sit)) : 0 : -.32);
         if (seat.last === delta) continue;

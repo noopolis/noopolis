@@ -1,3 +1,4 @@
+import { seatedWork } from "./flat-meal.ts";
 import { smooth } from "../../core/index.ts";
 import { Euler, Quaternion, Vector3 } from "three";
 import { handContact } from "./flat-hand-data.ts";
@@ -95,19 +96,21 @@ export function sampleDiningPhone(taller: boolean, elapsed: number, remaining: n
 
 // One second with the chair still. Park the tines on the table and let the
 // handle project over the edge so the fingers can pass below it.
-export function diningFork(sample: BodySample, clock: DiningClock, tall: boolean, eating: PropFrame) {
+export function diningFork(sample: BodySample, clock: DiningClock, tall: boolean, seconds: number) {
   const n = clock.rising ? 133 : 136;
   const time = ((n + 24) * clock.settled - n) / 24;
   const lift = smooth(.57, 1, time), weight = smooth(.04, .57, time);
+  const eating = seatedWork(sample, tall, "fork", seconds, lift);
   const x = .18 + (eating.x - .18) * lift, y = .754 + (eating.y - .754) * lift;
   const z = .248 + (eating.z - .248) * lift, tilt = eating.tilt * lift;
-  const frame = { ...eating, x, y, z, tilt };
+  const yaw = (eating.yaw ?? 0) * lift, roll = (eating.roll ?? 0) * lift;
+  const frame = { ...eating, x, y, z, tilt, yaw, roll };
   if (weight > 0) {
     const hand = handContact(tall, "fork")!, wrist = sample.wrists![1];
     wrist.position.y += .065 * Math.sin(weight * Math.PI);
-    wrist.held = { key: "fork", centre: new Vector3(-x, y, z), rotation: new Quaternion().setFromEuler(new Euler(tilt, 0, 0)),
+    wrist.held = { key: "fork", centre: new Vector3(-x, y, z), rotation: new Quaternion().setFromEuler(new Euler(tilt, yaw, -roll, "YXZ")),
       grip: hand.propFromWrist, weight };
-    sample.elbows![1].lerp(new Vector3(...hand.pole), weight);
-  }
+    sample.elbows![1].lerp(new Vector3(...hand.pole), weight * (1 - lift));
+  } else delete sample.wrists![1].held;
   return frame;
 }

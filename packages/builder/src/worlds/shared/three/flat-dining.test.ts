@@ -9,7 +9,7 @@ import { chairInset } from "./flat-furniture.ts";
 import { handData } from "./flat-hand-data.ts";
 import { armTwist, forearms } from "./flat-twist.ts";
 import { expect, test } from "vitest";
-import { propFrame } from "./flat-props.ts";
+import { seatedWork } from "./flat-meal.ts";
 import { diningFork, chairFrame, decodeDining, diningPose, phoneFrameAt } from "./flat-dining.ts";
 
 for (const name of ["mara", "julian"]) {
@@ -116,13 +116,13 @@ test("the right elbow stays low and near the trunk as the phone hand returns to 
 
 test("the fork lies beside the plate until the fingers close and returns before the chair moves", async () => {
   const data = await decodeDining(await readFile(new URL("./dining-julian.bin", import.meta.url)));
-  const eating = propFrame("fork", 0, .45);
+  const eating = seatedWork(diningPose(data, 150, true).sample, true, "fork", 0);
   for (const rising of [false, true]) {
     const n = rising ? 133 : 136;
     for (const tick of [0, 5, 12, 16, 24]) {
       const clock = { settled: (n + tick) / (n + 24), meal: true, rising };
       const { sample, slide } = diningPose(data, chairFrame(clock), true);
-      const frame = diningFork(sample, clock, true, eating);
+      const frame = diningFork(sample, clock, true, 0);
       expect(slide).toBe(0);
       if (tick < 13) expect(frame.y).toBe(.754);
       if (tick === 0) expect(sample.wrists![1].held).toBeUndefined();
@@ -155,5 +155,16 @@ test("free hands rest on the dressed thigh after a meal or setting down the phon
     expect(near.get(5)).toBeLessThan(.012);
     expect([8, 12, 16, 20].filter(tip => near.get(tip)! < .016).length).toBeGreaterThanOrEqual(3);
     expect(Math.min(...near.values())).toBeGreaterThan(-.004);
+  }
+});
+
+test("Mara's trunk follows her hips through the turn in both directions", async () => {
+  const data = await decodeDining(await readFile(new URL("./dining-mara.bin", import.meta.url)));
+  for (let i = 40; i <= 75; i++) {
+    for (const index of [i, 462 - i]) {
+      const { sample } = diningPose(data, index, false);
+      const neck = new Vector3(0, .3, -.013).applyQuaternion(sample.chest).add(sample.waist!);
+      expect(neck.z - sample.hips.z).toBeGreaterThan(.02);
+    }
   }
 });

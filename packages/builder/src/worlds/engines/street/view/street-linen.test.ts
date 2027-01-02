@@ -128,8 +128,8 @@ test("street traffic opens the room on a cold seek and keeps the resident on the
     assert.deepEqual(await leaving(2), both);
     await set(515 + 2 / 60);
     assert.equal(live.traffic(cut, camera).items.filter(t => t.body?.sit?.dining && t.body.sit.rising).length, 2);
-    for (const [start, end] of [[780, 820], [1275, 1320], [560, 700], [905, 1020], [1100, 1140]] as const) {
-      const expected = start === 780 || start === 1275 ? ["julian", "mara"] : ["julian"];
+    for (const [start, end] of [[527, 645], [655, 770], [845, 930], [940, 1050], [780, 820], [1275, 1320], [560, 700], [905, 1020], [1100, 1140]] as const) {
+      const expected = start === 780 || start === 1275 ? ["julian", "mara"] : [527, 655, 845, 940].includes(start) ? ["mara"] : ["julian"];
       for (const [minute, rising] of [[start, false], [end, true]] as const) {
         const ids = new Set<string>();
         for (const second of [2, 6, 10, 14, 18, 22, 26, 30, 34, 38]) {
