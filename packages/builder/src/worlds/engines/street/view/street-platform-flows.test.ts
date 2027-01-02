@@ -5,7 +5,7 @@ import { inFootprint } from "../../../shared/layout/index.ts";
 import { loadVehicleFile } from "../../../shared/three/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { PEOPLE_SCALE } from "../layout/city-map-levels.ts";
-import { createPlatformFlows, platformRides } from "./street-platform-flows.ts";
+import { createPlatformSteps, createPlatformFlows, platformRides } from "./street-platform-flows.ts";
 import { platformRidePose, supportedApproach } from "./street-platform-path.ts";
 import { doorsOpen } from "./street-transit-consists.ts";
 
@@ -153,4 +153,16 @@ it("places riders at the recorded time when a distant station comes into view", 
   expect(expected.walkers.length).toBeGreaterThan(0);
   expect(local([], [train], 620, 5, () => true)).toEqual(expected);
   expect(local([], [train], 620, 5, () => false).walkers).toEqual([]);
+});
+
+it("spreads a train exchange over the riders and publishes only the complete motion", () => {
+  const city = { mapCity: "berlin", bodyScale: PEOPLE_SCALE } as const;
+  const pose = { ...stop, railSeats: boarding, priorRailSeats: alighting, passengers: boarding, priorPassengers: alighting };
+  const prepare = createPlatformSteps(city);
+  const steps = prepare([], [pose], 620, 5);
+  let count = 0, part = steps.next();
+  while (!part.done) { count++; part = steps.next(); }
+  expect(count).toBeGreaterThanOrEqual(boarding.length + alighting.length);
+  expect(part.value).toEqual(createPlatformFlows(city)([], [pose], 620, 5));
+  expect(prepare([], [pose], 620, 5).next().done).toBe(true);
 });

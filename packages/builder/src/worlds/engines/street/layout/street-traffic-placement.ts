@@ -2,6 +2,7 @@
 // road-route tables directly from the live session's metadata (1:1 IDs, positions, and phases),
 // draws unrecorded cohort drivers strictly from `flows.byProfile`, emits real parked vehicles only
 // when the session reports them, and enforces non-overlapping spacing on both moving and parked poses.
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { worldUnitsPerMeter } from "@noopolis/model";
 import { RESIDENT_SCALE, ROAD_Y } from "./city-map-levels.ts";
 import { metres, roadVehicleSize, VEHICLE_SIZES } from "../../../shared/layout/index.ts";
@@ -14,7 +15,7 @@ import { readBusLines, type BusLine } from "./street-bus-lines.ts";
 import { prepareRoadTransit, type RoadTrafficPose } from "./street-bus-traffic.ts";
 import { CROWD_CLOCK_SECONDS } from "./street-walk-pace.ts";
 import {
-  buildLegacyRoadRoutes, buildRoadRoutes, laneOffsetXZ, signalControlledDistance, signalPhaseAt, visibleFlowVehicles,
+  buildLegacyRoadRoutes, buildRoadRoutes, laneOffsetXZ, signalControlledDistance, signalPhaseAt, flowVehicleSteps, visibleFlowVehicles,
   type FlowWarmUp, type RoadSignalPhase, type ThroughDrive, type ViewRoadRoute,
 } from "./street-traffic-routes.ts";
 
@@ -254,7 +255,11 @@ export function enforceRoadSpacing<T extends RoadTrafficPose>(poses: readonly T[
  * Appends session-driven unrecorded cohort vehicles (`flows.byProfile` minus recorded moving),
  * visible signals, and non-overlapping parked vehicles to `base` with lane spacing.
  */
-export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
+export function appendRoadTrafficPoses<T extends RoadTrafficPose>(...args: Parameters<typeof roadTrafficSteps<T>>) {
+  return finishSteps(roadTrafficSteps(...args));
+}
+
+export function* roadTrafficSteps<T extends RoadTrafficPose>(
   view: ViewRoadTraffic,
   base: readonly T[],
   snapshot: RoadTrafficSnapshot,
@@ -262,7 +267,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
   renderTick: number,
   scale: number,
   architecture: string,
-): (T | RoadTrafficPose)[] {
+): WorkSteps<(T | RoadTrafficPose)[]> {
   const recordedByMode: Record<string, number> = { car: 0, van: 0, taxi: 0 };
   for (const p of base) {
     if (p.parked || p.offstage || !p.mode) continue;
@@ -280,7 +285,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
       ? snapshot.cycleClock / snapshot.sessionTick : 1;
     const motionKey = drivers.clear, simBefore = drivers.atTick(), library = Boolean(snapshot.library), modeChanged = (lastLibrary.get(motionKey) ?? library) !== library;
     lastLibrary.set(motionKey, library);
-    const reset = Boolean(snapshot.jumped || modeChanged || simBefore === undefined);
+    const reset = Boolean(snapshot.jumped || modeChanged || simBefore === undefined || !drivers.bounds());
     let motion = recordedMotion.get(motionKey);
     if (!motion || reset) recordedMotion.set(motionKey, (motion = new Map()));
     const recSpeed = new Map<RoadTrafficPose, number>();
@@ -329,7 +334,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
         }
       },
     };
-    flows = visibleFlowVehicles(
+    flows = yield* flowVehicleSteps(
       view.routes, view.totalRouteLength, view.signals, view.driveSide,
       snapshot.flowsByProfile, recordedByMode, bounds, renderTick, scale, architecture, snapshot.seed ?? "noopolis",
       undefined, snapshot.tickSeconds, snapshot.through, drivers, warm,

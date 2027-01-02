@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { buildLegacyRoadRoutes, buildRoadRoutes, visibleFlowVehicles, type ViewRoadRoute } from "./street-traffic-routes.ts";
+import { roadDrivers, SIM_STEP } from "./street-car-following.ts";
+import { flowVehicleSteps, buildLegacyRoadRoutes, buildRoadRoutes, visibleFlowVehicles, type ViewRoadRoute } from "./street-traffic-routes.ts";
 
 const route: ViewRoadRoute = {
   index: 0, points: new Float32Array([0, 0, 400, 0]), cumLen: new Float32Array([0, 400]), length: 400,
@@ -37,4 +38,25 @@ test("a street with a short hole in its mapping stays one route, and an old reco
   assert.ok(Math.abs(totalLength - 220) < 2, `${totalLength} long`);
   assert.equal(buildLegacyRoadRoutes(road, "right").routes.length, 2);
   assert.equal(buildRoadRoutes({ ...road, nodes: "0,0,100,0,130,0,150,0,220,0" }, "right").routes.length, 2, "a wide hole stays");
+});
+
+test("a cold road gives each complete physics step back to the view and can restart mid-warmup", () => {
+  const drivers = roadDrivers();
+  const cars = () => flowVehicleSteps([route], route.length, [], "right", { car: 6 }, {},
+    [-10, 410, -10, 10], 43, .7, "modern", "landing", undefined, 1, undefined, drivers);
+  const start = cars();
+  assert.equal(start.next().done, false);
+  assert.equal(drivers.atTick(), 3);
+  assert.equal(start.next().done, false);
+  assert.equal(drivers.atTick(), 3 + SIM_STEP);
+  // A new camera abandons those steps. The next placements need the full warm-up.
+  const next = cars();
+  assert.equal(next.next().done, false);
+  assert.equal(drivers.atTick(), 3);
+  let result = next.next();
+  while (!result.done) result = next.next();
+  const whole = visibleFlowVehicles([route], route.length, [], "right", { car: 6 }, {},
+    [-10, 410, -10, 10], 43, .7, "modern", "landing", undefined, 1, undefined, roadDrivers());
+  assert.ok(whole.length > 0);
+  assert.deepEqual(result.value.map(({ id, at }) => [id, at]), whole.map(({ id, at }) => [id, at]));
 });

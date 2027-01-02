@@ -13,7 +13,7 @@ import { SIM_STEP, type Drive, type RoadDrivers } from "./street-car-following.t
 import type { RoadRoom, Room } from "./street-road-room.ts";
 import { throughRoads, type ThroughRoads } from "./through-traffic.ts";
 import { worldUnitsPerMeter } from "@noopolis/model";
-import type { ThroughFlow } from "../../../core/index.ts";
+import { finishSteps, type WorkSteps, type ThroughFlow } from "../../../core/index.ts";
 import { metres, routeMotion, VEHICLE_SIZES, type VehicleMotion } from "../../../shared/layout/index.ts";
 
 export type RoadSignalPhase = "green" | "amber" | "red";
@@ -162,13 +162,17 @@ interface RouteWork {
  * Places unrecorded moving cohort road vehicles strictly from the session's `flows.byProfile` counts
  * minus already-recorded moving vehicles, along the session's directed road routes with live signal queuing.
  */
-export function visibleFlowVehicles(
+export function visibleFlowVehicles(...args: Parameters<typeof flowVehicleSteps>): FlowVehiclePose[] {
+  return finishSteps(flowVehicleSteps(...args));
+}
+
+export function* flowVehicleSteps(
   routes: readonly ViewRoadRoute[], totalLength: number, signals: readonly RoadSignalTiming[], driveSide: RoadDriveSide,
   flowsByProfile: Readonly<Record<string, number>> | undefined, recordedByMode: Readonly<Record<string, number>>,
   bounds: readonly [number, number, number, number], renderTick: number, scale: number, architecture: string, seed: string,
   accept?: (x: number, z: number, heading: number, mode: "car" | "van" | "taxi") => boolean,
   tickSeconds = 1, through?: ThroughDrive, drivers?: RoadDrivers, warm?: FlowWarmUp,
-): FlowVehiclePose[] {
+): WorkSteps<FlowVehiclePose[]> {
   if (!(flowsByProfile || through) || !routes.length || totalLength <= 0) return [];
   const [minX, maxX, minZ, maxZ] = bounds, seedHash = hashString(seed || "noopolis");
   const out: FlowVehiclePose[] = [];
@@ -338,7 +342,8 @@ export function visibleFlowVehicles(
     const outside = !cov || minX < cov[0] - 1e-6 || maxX > cov[1] + 1e-6 || minZ < cov[2] - 1e-6 || maxZ > cov[3] + 1e-6;
     const disjoint = Boolean(cov && (maxX < cov[0] || minX > cov[1] || maxZ < cov[2] || minZ > cov[3]));
     const paused = sim !== undefined && Math.abs(target - sim) <= 1e-9 && prevRender !== undefined && Math.abs(renderTick - prevRender) <= 1e-6;
-    const fresh = warm?.jumped || sim === undefined || target < sim - 1e-9 || target - sim > 3 || disjoint || (paused && outside);
+    // Only a complete warm-up sets coverage. A cancelled first view must start again.
+    const fresh = warm?.jumped || !cov || sim === undefined || target < sim - 1e-9 || target - sim > 3 || disjoint || (paused && outside);
     if (fresh && sim !== undefined) drivers.clear();
     if (fresh || target > sim! + 1e-9) {
       const start = fresh ? (target <= 0 ? 0 : Math.max(0, target - WARMUP_TICKS)) : sim! + SIM_STEP;
@@ -347,6 +352,8 @@ export function visibleFlowVehicles(
         drivers.begin(atTick, !first, fresh);
         warm?.block?.(first, !fresh || atTick >= target - 4 - 1e-9, atTick, fresh);
         stepAt(atTick, false, fresh);
+        // Keep a physics step atomic, including trains, road users and their claims.
+        if (atTick < target - 1e-9) yield;
       }
       drivers.cover(bounds);
     }
