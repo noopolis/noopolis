@@ -1,6 +1,16 @@
 // Single hairs, 48 bytes each, drawn as thin bands that face the eye. Light for each point of a hair, three shines, light that comes through the hair around it.
 import { common, lights, pose } from './pass-glsl.ts'
-export const strandVert = (seg: number): string => /* glsl */ `${common}${lights}${pose}
+// Only the hanging hair can reach the collar. Its distance from the neck varies across the back.
+export const collarGLSL = /* glsl */ `float collar(inout vec3 P, mat4 rigid) {
+  float inside = P.z + 0.095 - 12.0 * P.x * P.x + 0.35 * max(0.0, -0.17 - P.y);
+  // A bowed forehead can be below the collar in chest space. Check height in head space too.
+  float headY = dot(P - rigid[3].xyz, rigid[1].xyz);
+  float low = 1.0 - smoothstep(-0.085, -0.05, max(P.y, headY));
+  if (inside > 0.05) return low > 0.9 ? 0.0 : 1.0;
+  P.z -= max(inside, 0.0) * low;
+  return 1.0;
+}`
+export const strandVert = (seg: number): string => /* glsl */ `${common}${lights}${pose}${collarGLSL}
 uniform highp usampler2D uHair; uniform sampler2DArray uBase; uniform mat4 uViewProj; uniform mat4 uRigid; uniform mat3 uTurn; uniform vec3 uEye; uniform float uDot; uniform float uWide; uniform float uFirst; uniform vec3 uTone; uniform vec3 uShines; uniform float uOpen; uniform vec2 uKeyFill; uniform float uThick; uniform float uMin; uniform vec3 uFaceTone; uniform vec3 uSide; uniform float uTail;
 out vec3 vCol; out vec2 vSide; out float vA;
 vec4 four(uint q) { ivec4 v = ivec4(int(q << 24) >> 24, int(q << 16) >> 24, int(q << 8) >> 24, int(q) >> 24); return vec4(v) / 63.5; }
@@ -12,9 +22,8 @@ void main() { int id = gl_InstanceID + int(uFirst), W = textureSize(uHair, 0).x;
   int row = gl_VertexID >> 1; float side = float(gl_VertexID & 1) * 2.0 - 1.0, t = float(row) / float(${seg});
   float q = 1.0 - t; vec3 P = 3.0 * t * q * q * P1 + 3.0 * t * t * q * P2 + t * t * t * P3, T = 3.0 * q * q * P1 + 6.0 * t * q * (P2 - P1) + 3.0 * t * t * (P3 - P2); T = normalize(T + 1e-7);
   P = root + M * (off + P); T = normalize(M * T);
-  // a tail lies over the back of a collar, not through it: 8 cm behind the middle of the neck, nearer at the sides, lower down the back. Hairs that a turned head brings inside the collar end at its top
   float free_ = 1.0;
-  if (kind == 0 && uTail > 0.0) { float in_ = P.z + 0.095 - 12.0 * P.x * P.x + 0.35 * max(0.0, -0.17 - P.y), low = 1.0 - smoothstep(-0.085, -0.05, P.y); if (in_ > 0.05) free_ = low > 0.9 ? 0.0 : 1.0; else if (in_ > 0.0) P.z -= in_ * low; }
+  if (kind == 0 && uTail > 0.0) free_ = collar(P, uRigid);
   vec3 V = normalize(uEye - P); float dist = length(uEye - P), dot_ = uDot * dist; // size of one dot of the picture here
   float thin = (kind == 0 ? 1.0 : mix(1.0, 0.7, t)), rb = r * uThick * uWide * thin, w = max(rb, dot_ * uMin); float stay = fract(seed * 97.0 + float(id) * 0.61803); if (stay > rb / w * 1.02 || free_ < 0.5) w = 0.0; // too thin for this distance: fewer hairs, not fainter ones
   vA = kind == 0 ? mix(1.0, 0.35, smoothstep(0.82, 1.0, t)) * mix(0.2, 1.0, smoothstep(0.0, 0.16, t)) : mix(kind == 2 ? 0.5 : 0.85, kind == 2 ? 0.12 : 0.3, smoothstep(0.4, 1.0, t)); w *= mix(1.0, 0.55, smoothstep(0.55, 1.0, t)); vSide = vec2(side, t);
