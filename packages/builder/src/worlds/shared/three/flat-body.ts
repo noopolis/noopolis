@@ -17,8 +17,8 @@ export function swapped(shader: string, part: string, by: string): string {
 /** The picture is already linear, the three zones (skin, upper, lower) are one map, and folds lie on a square. `cavity`: how open a place is. */
 export function tailored(material: Pick<RawShaderMaterial, "vertexShader" | "fragmentShader">): void {
   material.vertexShader = swapped(swapped(material.vertexShader, "void main(){", "uniform sampler2D picture; out float cavity; in vec3 seatOffset; uniform float seated;\nvoid main(){"), "nearBody(p,j,P,N);", "nearBody(p,j,P,N); cavity=normal.w; if(normal.z<-.9) vPaint=vec4(textureLod(picture,uv,0.).rgb,1.);");
-  // A signed 0.4 mm offset at each corner runs before skinning. The arms and hands have zero offset.
-  material.vertexShader = swapped(material.vertexShader, "atRest(p,n);", "atRest(p,n); p+=seatOffset*(seated*.0004);");
+  // A signed 0.85 mm offset at each corner runs before skinning. The arms and hands have zero offset.
+  material.vertexShader = swapped(material.vertexShader, "atRest(p,n);", "atRest(p,n); p+=seatOffset*(seated*.00085);");
   const posed = "void posed(int j,vec3 p,vec3 n,out vec3 P,out vec3 N){";
   material.vertexShader = swapped(material.vertexShader, posed, `${armShader}\n${posed} unwind(j,p,n);`);
   let own = swapped(material.fragmentShader, "void main(){", "in float cavity;\nvoid main(){");

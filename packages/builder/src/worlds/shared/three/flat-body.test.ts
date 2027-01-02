@@ -30,7 +30,7 @@ describe("the own clothes of the people at home", () => {
     const material = { vertexShader: crowdVertex(true), fragmentShader: crowdFragment(true) };
     tailored(material);
     expect(material.vertexShader).toContain("unwind(j,p,n);");
-    expect(material.vertexShader).toContain("p+=seatOffset*(seated*.0004);");
+    expect(material.vertexShader).toContain("p+=seatOffset*(seated*.00085);");
     expect(material.fragmentShader).toContain("skin=z.r");
     expect(material.fragmentShader).not.toContain("1856");
     expect(() => swapped("void main(){}", "no such line", "")).toThrow("no such line");

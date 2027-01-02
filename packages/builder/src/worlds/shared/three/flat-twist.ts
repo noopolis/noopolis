@@ -38,7 +38,8 @@ export function armTwist(tall: boolean) {
     update(data: Int16Array): void {
       pelvis.fromArray(data).normalize().invert();
       const bend = Math.min(flexion(data, 59), flexion(data, 62));
-      seated.value = Math.max(0, Math.min(1, (bend - 8) / 43));
+      const t = Math.max(0, Math.min(1, (bend - 30) / 60));
+      seated.value = t * t * (3 - 2 * t);
       angles.value[0] = half(data, 7 * 8, 1);
       angles.value[1] = half(data, 31 * 8, -1);
     },

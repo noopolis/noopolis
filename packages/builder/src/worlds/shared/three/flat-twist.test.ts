@@ -16,8 +16,10 @@ describe("distributed forearm rotation", () => {
     rotate(59, 30);
     expect(rotate(62, 30)).toBe(0);
     expect(rotate(59, -60)).toBe(0);
-    expect(rotate(62, .5)).toBeCloseTo(.5, 3);
-    expect(rotate(62, -60)).toBe(1);
+    expect(rotate(62, 1)).toBe(0);
+    expect(rotate(62, 0)).toBeCloseTo(0, 6);
+    expect(rotate(62, -30)).toBeCloseTo(.5, 3);
+    expect(rotate(62, -60)).toBeCloseTo(1, 6);
   });
 
   for (const tall of [false, true]) it(`keeps the wrist while unwinding the elbow, tall=${tall}`, () => {
