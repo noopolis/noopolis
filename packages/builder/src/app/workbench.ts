@@ -3,4 +3,3 @@ export { blankProject, startSimulation } from "../simulation/catalog/index.ts";
 export { StartProject } from "../workbench/home/index.ts";
 export { createDispatcher } from "./actions.ts";
 export { EditorWorkspace } from "./EditorWorkspace.tsx";
-export { libraryPage } from "./LibraryPage.tsx";

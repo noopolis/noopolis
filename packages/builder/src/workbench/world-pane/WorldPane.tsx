@@ -14,7 +14,7 @@ import { WorldMarkup } from "./WorldMarkup.tsx";
 import { WorldToolsDock } from "./WorldToolsDock.tsx";
 import { AddSystemHost } from "./AddSystemSheet.tsx";
 import { BridgeHost } from "./BridgePanel.tsx";
-import { LinkSheetHost } from "./LinkSheet.tsx";
+import { LinkSheetHost } from "./LinkSheetHost.tsx";
 import { StartOfferCard } from "./StartOfferCard.tsx";
 import { useDockClearance } from "./dock-clearance.ts";
 import { useFirstViewLoading } from "./first-view-loading.ts";

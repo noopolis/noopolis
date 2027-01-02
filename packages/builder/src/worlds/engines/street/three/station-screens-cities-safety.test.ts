@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, it } from "vitest";
+import { beforeAll, describe, it } from "vitest";
 import { citySolids, inFootprint, pointInRing } from "../../../shared/layout/index.ts";
 import { cityMesh, drawSignLine } from "../../../shared/three/index.ts";
 import {
@@ -11,12 +11,16 @@ import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { passingTrains } from "../layout/city-map-trains.ts";
 import { computePlatformDepartures, resolveTransitCircuits } from "../layout/station-departures.ts";
 import { furnishTransit, type TransitCity } from "../layout/street-transit-world.ts";
-import { cityStationScreenInstances, cityStationScreenPlacements } from "./station-screens-cities.ts";
+import { loadCityStationScreens, cityStationScreenInstances, cityStationScreenPlacements } from "./station-screens-cities.ts";
 import {
   computeSmnSceneryDeparture, florenceStationPlacements, sceneryTrainDistanceMetres,
 } from "./station-screens-florence.ts";
 import { liveRoofHeightAbove, platformEdgeGapMetres } from "./station-screens-kit.ts";
 import { parisPlatformMountsForTest } from "./station-screens-paris.ts";
+
+beforeAll(async () => {
+  await Promise.all(["amsterdam", "paris", "tokyo", "florence", "new-york", "buenos-aires-almagro", "berlin"].map(loadCityStationScreens));
+});
 
 function insideAnySolidBuilding(cityId: string, pt: readonly [number, number]): boolean {
   const map = cityMap(cityId);

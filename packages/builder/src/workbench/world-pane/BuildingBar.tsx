@@ -8,7 +8,7 @@ import { Icon } from "@noopolis/ui/react";
 import { closeSurfaces, endBuilding } from "../shared/index.ts";
 import { OPEN_ADD_SYSTEM_EVENT } from "./add-system-model.ts";
 import { buildCategories, type BuildCategoryId } from "./build-configurators.ts";
-import { useRunPlaying, worldSupport } from "./BuildDock.tsx";
+import { useRunPlaying, worldSupport } from "./build-support.ts";
 
 export interface BuildingBarProps {
   project: Society;

@@ -10,3 +10,4 @@ export { TimelineHistory, type TimelineSnapshot } from "./timeline-history.ts";
 export { replyOf, type WorkerReply } from "./live-log.ts";
 export { checkpointFrame, checkpointSource } from "./session-resume.ts";
 export type { RecordedTick } from "./live-replay.ts";
+export { loadSessionActivityPanel, loadTimelineDrawer } from "./lazy-timeline-panels.tsx";

@@ -13,6 +13,7 @@ import { useTransmissions } from "../shared/index.ts";
 import { eventsUpTo, spreadView, type SpreadView } from "../shared/index.ts";
 import { InstrumentForm, KINDS, Library, placesOf, type FormValue } from "./MeasureForms.tsx";
 import { CITY_SCOPE, resolveScopes, scopeReadings, scopesOf } from "../shared/index.ts";
+import type { MeasureRequest } from "./measure-request.ts";
 import { OPEN_SYSTEMS_EVENT } from "./systems-panel-model.ts";
 import { loadPrefs, savePrefs, type InstrumentPrefs } from "./use-instrument-readings.ts";
 
@@ -29,10 +30,6 @@ export interface MeasureDockProps {
   /** Tells the dock whether the library or settings sheet is showing, which docks to the right of the world. */
   onSide?: (side: boolean) => void;
 }
-
-/** Window event other panels send to open the Measure tool: `detail.view` is "library" or "readings". */
-export const OPEN_MEASURE_EVENT = "noopolis:open-measure";
-export type MeasureRequest = { view: "library" | "readings"; nonce: number };
 
 type View = { id: "readings" } | { id: "library" } | { id: "form"; kind: InstrumentKind };
 

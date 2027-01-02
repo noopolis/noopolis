@@ -1,4 +1,3 @@
-// The live dock plays the session in a worker and sends each observed frame to the world.
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { mergeRoadChanges, ownChoice, type Society } from "@noopolis/model";
@@ -7,8 +6,7 @@ import { skins } from "../../worlds/contract/index.ts";
 import { frameLaws, lawLogLine, newLawEntries, type LawEntry } from "./LawPanel.tsx";
 import { LiveStripDock, type ClockView } from "./LiveStripDock.tsx";
 import { useProfileMinds } from "./mind-run.ts";
-import { SessionActivityPanel, type SessionActivitySavedState } from "./SessionActivityPanel.tsx";
-import { TimelineDrawer } from "./TimelineDrawer.tsx";
+import { SessionActivityPanel, TimelineDrawer, type SessionActivitySavedState } from "./lazy-timeline-panels.tsx";
 import { TimelineHistory, type TimelineSnapshot } from "./timeline-history.ts";
 import { reducedMotion, stepIntervalMs, targetTickForTime, weatherTiming } from "./live-speed.ts";
 import { SpeedMeter } from "./live-speed-meter.ts"; import { StepBurst } from "./step-burst.ts";
@@ -73,7 +71,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const [recording, setRecording] = React.useState(false);
   const frameRef = React.useRef<Frame | null>(null), previousFrame = React.useRef<Frame | null>(null), stepSentAt = React.useRef(0), skyEpoch = React.useRef(0);
   const playback = React.useRef<Playback>({}), paintGate = React.useRef(createPaintGate()), burst = React.useRef(new StepBurst()), sessionOf = React.useRef("");
-  const roads = React.useRef<{ edits: FrameRoadEdits; played: PlayedEdit[]; preview: { closedRoads: string[]; roadsNextPass: boolean } | null }>({ edits: [], played: [], preview: null });
+  const roads = React.useRef<{ edits: ReturnType<typeof mergeRoadChanges>; played: PlayedEdit[]; preview: { closedRoads: string[]; roadsNextPass: boolean } | null }>({ edits: [], played: [], preview: null });
   const panelRef = React.useRef<HTMLElement | null>(null), [output, setOutput] = React.useState<FrameReply | null>(null), [error, setError] = React.useState("");
   const handover = useHandover(), [resets, reset] = React.useReducer((n: number) => n + 1, 0);
   const warm = useWarmWorker(world, worker, output && !compiling && !handover.busy ? prepared?.key ?? null : null);
@@ -399,4 +397,3 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     {replayed && createPortal(<ReplayBanner tick={replayed.tick} time={minute === undefined ? "" : timeText(minute)} liveTime={output && input ? timeText(output.localMinute ?? input.settings.startMinute + output.simTime / 60) : ""} playing={running} onTogglePlay={toggleRun} onBackToLive={replay.backToLive} />, drawerHost)}
   </>;
 }
-type FrameRoadEdits = ReturnType<typeof mergeRoadChanges>;

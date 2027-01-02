@@ -3,18 +3,15 @@ import * as React from "react";
 import type { Society } from "@noopolis/model";
 import type { LibraryWorkspace } from "../simulation/catalog/index.ts";
 import { hasLocalLauncher } from "../simulation/export/index.ts";
-import { Agents } from "../workbench/agents/index.ts";
 import { LazyChatWindow } from "../workbench/chat/index.ts";
 import { LazyCivicsSection, LazyGovernmentPanel } from "../workbench/civics/index.ts";
-import { Palette } from "../workbench/editor/index.ts";
-import { Inspector } from "../workbench/inspector/index.ts";
 import { LazyLiveRunPanel } from "../workbench/live-run/index.ts";
 import { ProjectOutline, type OutlineAction } from "../workbench/outline/index.ts";
 import type { ViewState } from "../workbench/shared/index.ts";
-import { WorldBuilderDrawer } from "../workbench/world-pane/index.ts";
 import { Action } from "@noopolis/ui/react";
 import { EditorSurface, type EditorSurfaceProps } from "./EditorSurface.tsx";
 import { TopBar, WorkspaceNav } from "./Navigation.tsx";
+import { Agents, Inspector, Palette, useIdleEditorPanels, WorldBuilderDrawer } from "./lazy-editor-panels.ts";
 
 export interface EditorWorkspaceProps {
   data: LibraryWorkspace;
@@ -25,6 +22,8 @@ export interface EditorWorkspaceProps {
 }
 
 export function EditorWorkspace({ data, project, ui, editor, onAction }: EditorWorkspaceProps): React.JSX.Element | null {
+  const root = React.useRef<HTMLDivElement>(null);
+  useIdleEditorPanels(root, ui.page === "map" ? project?.id : undefined);
   // The map and agents pages open only with a project; the app sends them home without one.
   if (!project) return null;
 
@@ -43,6 +42,7 @@ export function EditorWorkspace({ data, project, ui, editor, onAction }: EditorW
   const outline = ui.page === "map" && (ui.outline ?? !!project.dynamics);
   return (
     <div
+      ref={root}
       className={
         "shell" +
         (palette ? " palette-open" : aside ? " inspect-open" : "") +
@@ -68,7 +68,7 @@ export function EditorWorkspace({ data, project, ui, editor, onAction }: EditorW
         sections={<LazyCivicsSection project={project} persist={() => editor.tools.persist()} />} />}
       <main className="work-area">
         {ui.page === "agents" ? (
-          <Agents project={project} ui={ui} />
+          <React.Suspense fallback={<div aria-busy="true" />}><Agents project={project} ui={ui} /></React.Suspense>
         ) : (
           <EditorSurface project={project} ui={ui} {...editor} overlay={liveRun ? (
             <LazyLiveRunPanel
@@ -80,21 +80,23 @@ export function EditorWorkspace({ data, project, ui, editor, onAction }: EditorW
           ) : chat ? <LazyChatWindow key={project.id + "/" + chat} society={project} teamId={chat} /> : null} />
         )}
       </main>
-      {palette ? (
-        <Palette data={data} project={project} ui={ui} />
-      ) : worldBuilder ? (
-        <WorldBuilderDrawer
-          key={project.id}
-          project={project}
-          persist={editor.tools.persist}
-          tab={ui.worldBuilderTab}
-          close={() => editor.tools.setWorldBuilder(false)}
-        />
-      ) : inspector ? (
-        <Inspector data={data} project={project} ui={ui} />
-      ) : government ? (
-        <LazyGovernmentPanel key={project.id + (ui.governmentStart ?? "")} project={project} start={ui.governmentStart} persist={() => editor.tools.persistLive(false)} />
-      ) : null}
+      <React.Suspense fallback={<aside className="inspector" aria-busy="true" />}>
+        {palette ? (
+          <Palette data={data} project={project} ui={ui} />
+        ) : worldBuilder ? (
+          <WorldBuilderDrawer
+            key={project.id}
+            project={project}
+            persist={editor.tools.persist}
+            tab={ui.worldBuilderTab}
+            close={() => editor.tools.setWorldBuilder(false)}
+          />
+        ) : inspector ? (
+          <Inspector data={data} project={project} ui={ui} />
+        ) : government ? (
+          <LazyGovernmentPanel key={project.id + (ui.governmentStart ?? "")} project={project} start={ui.governmentStart} persist={() => editor.tools.persistLive(false)} />
+        ) : null}
+      </React.Suspense>
     </div>
   );
 }

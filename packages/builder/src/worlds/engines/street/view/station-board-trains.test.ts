@@ -1,6 +1,6 @@
 // The live boards of the platforms against the trains of a real session: a board names only trains that open their
 // doors beside it, in the direction they go, at the minute they come. Nightly only: it compiles and plays four cities.
-import { afterEach, expect, it } from "vitest";
+import { afterEach, beforeAll, expect, it } from "vitest";
 import type { Society } from "@noopolis/model";
 import { pinLook } from "../../../core/index.ts";
 import { pointInRing } from "../../../shared/layout/index.ts";
@@ -13,11 +13,15 @@ import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { PEOPLE_SCALE } from "../layout/city-map-levels.ts";
 import { computePlatformDepartures, resolveTransitCircuits, type LiveTransitVehicle, type PlatformDepartureSpec } from "../layout/station-departures.ts";
 import { berlinFriedrichstrasseBoards } from "../three/city-departure-boards.ts";
-import { cityStationScreenPlacements } from "../three/station-screens-cities.ts";
+import { loadCityStationScreens, cityStationScreenPlacements } from "../three/station-screens-cities.ts";
 import { doorPositions } from "../three/train-car-mesh.ts";
 import { carLength } from "../three/train-sets.ts";
 import { DOOR_REACH_M, platformSide } from "./street-platform-side.ts";
 import { placedFleet, stationHallTrains } from "./street-transit-consists.ts";
+
+beforeAll(async () => {
+  await Promise.all(["amsterdam", "paris", "tokyo", "florence", "new-york", "buenos-aires-almagro", "berlin"].map(loadCityStationScreens));
+});
 
 afterEach(() => pinLook(null));
 

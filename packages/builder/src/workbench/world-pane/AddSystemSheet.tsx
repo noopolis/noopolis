@@ -8,10 +8,10 @@ import { fillWallets, installBanking, type Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
 import { editProject, endBuilding, holdBuilding, OPEN_LINKS_EVENT, startBuilding, useBuildSurface } from "../shared/index.ts";
 import { addSystemRows, OPEN_ADD_SYSTEM_EVENT, type SystemRow } from "./add-system-model.ts";
-import { OPEN_MEASURE_EVENT } from "./MeasureDock.tsx";
+import { OPEN_MEASURE_EVENT } from "./measure-request.ts";
 import { SystemsArt, type SystemsArtKind } from "./SystemsArt.tsx";
-import { openWeather } from "./SystemsPanel.tsx";
-import { worldSupport } from "./BuildDock.tsx";
+import { openWeather } from "./open-weather-panel.ts";
+import { worldSupport } from "./build-support.ts";
 
 const ART: Record<string, SystemsArtKind> = { weather: "weather", bulletin: "tv", visits: "instruments", linked: "weather", transit: "services" };
 /** World builder sections the cards open through the app's own world-mode action. */

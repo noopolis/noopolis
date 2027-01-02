@@ -82,3 +82,5 @@ export { unpackRgb } from "./shared/layout/index.ts";
 
 // The portrait preview of a person on a customizable base, from the same file and look the world draws.
 export { drawCharacterPortrait, type PortraitFrame } from "./shared/three/index.ts";
+
+export { preloadScenePeople } from "./shared/three/index.ts";

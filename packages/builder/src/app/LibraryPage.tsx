@@ -2,7 +2,7 @@
 import * as React from "react";
 import { LibraryHeader, LibraryResults, LibrarySidebar, libraryBrowser } from "../workbench/library/index.ts";
 import type { WorldSlot } from "../workbench/shared/index.ts";
-import type { BrowseSlots, LibraryPageProps } from "./BrowseWorkspace.tsx";
+import { BrowseWorkspace, type BrowseSlots, type BrowseWorkspaceProps, type LibraryPageProps } from "./BrowseWorkspace.tsx";
 import { WorldPreview } from "./EditorSurface.tsx";
 
 const world: WorldSlot = (props) => <WorldPreview {...props} />;
@@ -17,4 +17,9 @@ export function libraryPage({ state, data, project, ui, libraries, onAction }: L
     workKey: library.source + "/" + library.tab,
     children: <LibraryResults library={library} project={project} data={data} libraries={libraries} world={world} onAction={onAction} />,
   };
+}
+
+
+export function LibraryWorkspace(props: BrowseWorkspaceProps): React.JSX.Element {
+  return <BrowseWorkspace {...props} library={libraryPage} />;
 }

@@ -8,54 +8,64 @@ import {
   resolveTransitCircuits, type LiveTransitVehicle, type ServiceCircuit,
 } from "../layout/station-departures.ts";
 import type { SceneryTrain } from "../layout/street-router-types.ts";
-import {
-  amsterdamStationPlacements, amsterdamStationScreenInstances,
-} from "./station-screens-amsterdam.ts";
-import { berlinAlexanderplatzLiveInstances } from "./berlin-alexanderplatz-live.ts";
-import { berlinFriedrichstrasseLiveInstances } from "./berlin-friedrichstrasse-live.ts";
-import { berlinHbfLiveScreenInstances } from "./berlin-hbf-live-boards.ts";
-import {
-  buenosAiresStationPlacements, buenosAiresStationScreenInstances,
-} from "./station-screens-buenos-aires.ts";
-import {
-  florenceStationPlacements, florenceStationScreenInstances,
-} from "./station-screens-florence.ts";
-import {
-  newYorkStationPlacements, newYorkStationScreenInstances,
-} from "./station-screens-new-york.ts";
-import {
-  parisStationPlacements, parisStationScreenInstances,
-} from "./station-screens-paris.ts";
-import {
-  tokyoStationPlacements, tokyoStationScreenInstances,
-} from "./station-screens-tokyo.ts";
 import type { ScreenPlacementRecord, StationScreenContext } from "./station-screens-kit.ts";
+
+interface CityScreens {
+  placements?(map: CityMap): ScreenPlacementRecord[];
+  instances(context: StationScreenContext, cutawayFloor?: number | null): TrafficInstance[];
+}
+
+const cityScreenLoaders: Readonly<Record<string, () => Promise<CityScreens>>> = {
+  "amsterdam": () => import("./station-screens-amsterdam.ts").then(m => ({
+    placements: m.amsterdamStationPlacements, instances: m.amsterdamStationScreenInstances,
+  })),
+  "buenos-aires-almagro": () => import("./station-screens-buenos-aires.ts").then(m => ({
+    placements: m.buenosAiresStationPlacements, instances: m.buenosAiresStationScreenInstances,
+  })),
+  "florence": () => import("./station-screens-florence.ts").then(m => ({
+    placements: m.florenceStationPlacements, instances: m.florenceStationScreenInstances,
+  })),
+  "new-york": () => import("./station-screens-new-york.ts").then(m => ({
+    placements: m.newYorkStationPlacements, instances: m.newYorkStationScreenInstances,
+  })),
+  "paris": () => import("./station-screens-paris.ts").then(m => ({
+    placements: m.parisStationPlacements, instances: m.parisStationScreenInstances,
+  })),
+  "tokyo": () => import("./station-screens-tokyo.ts").then(m => ({
+    placements: m.tokyoStationPlacements, instances: m.tokyoStationScreenInstances,
+  })),
+  berlin: () => Promise.all([
+    import("./berlin-hbf-live-boards.ts"), import("./berlin-friedrichstrasse-live.ts"), import("./berlin-alexanderplatz-live.ts"),
+  ]).then(([hbf, friedrichstrasse, alexanderplatz]) => ({
+    instances: (ctx, floor) => [
+      ...hbf.berlinHbfLiveScreenInstances(ctx, floor), ...friedrichstrasse.berlinFriedrichstrasseLiveInstances(ctx),
+      ...alexanderplatz.berlinAlexanderplatzLiveInstances(ctx),
+    ],
+  })),
+};
+
+const ready = new Map<string, CityScreens>();
+const requests = new Map<string, Promise<void>>();
+
+export function loadCityStationScreens(cityId: string): Promise<void> | undefined {
+  const load = Object.hasOwn(cityScreenLoaders, cityId) ? cityScreenLoaders[cityId] : undefined;
+  if (!load || ready.has(cityId)) return undefined;
+  let request = requests.get(cityId);
+  if (!request) {
+    request = load().then(screens => { ready.set(cityId, screens); }).finally(() => { requests.delete(cityId); });
+    requests.set(cityId, request);
+  }
+  return request;
+}
 
 /** Returns inspectable placement metadata for a city's station screens, clocks and signs. */
 export function cityStationScreenPlacements(cityId: string | undefined, map: CityMap): ScreenPlacementRecord[] {
-  switch (cityId) {
-    case "amsterdam": return amsterdamStationPlacements(map);
-    case "paris": return parisStationPlacements(map);
-    case "tokyo": return tokyoStationPlacements(map);
-    case "new-york": return newYorkStationPlacements(map);
-    case "buenos-aires-almagro": return buenosAiresStationPlacements(map);
-    case "florence": return florenceStationPlacements(map);
-    default: return [];
-  }
+  return cityId ? ready.get(cityId)?.placements?.(map) ?? [] : [];
 }
 
 /** Builds live TrafficInstance meshes for the city's station screens, clocks and signs. */
 export function cityStationScreenInstances(ctx: StationScreenContext, cutawayFloor?: number | null): TrafficInstance[] {
-  switch (ctx.cityId) {
-    case "berlin": return [...berlinHbfLiveScreenInstances(ctx, cutawayFloor), ...berlinFriedrichstrasseLiveInstances(ctx), ...berlinAlexanderplatzLiveInstances(ctx)];
-    case "amsterdam": return amsterdamStationScreenInstances(ctx);
-    case "paris": return parisStationScreenInstances(ctx);
-    case "tokyo": return tokyoStationScreenInstances(ctx);
-    case "new-york": return newYorkStationScreenInstances(ctx);
-    case "buenos-aires-almagro": return buenosAiresStationScreenInstances(ctx);
-    case "florence": return florenceStationScreenInstances(ctx);
-    default: return [];
-  }
+  return ready.get(ctx.cityId)?.instances(ctx, cutawayFloor) ?? [];
 }
 
 /** Computes exact simulation time of day in seconds from live frame state and sub-tick interpolation. */

@@ -1,6 +1,5 @@
 // The inspector: the selected node's panel with its tabs, the setup panels of new groups and agents, and the forms that edit
 // the project, relationships, trips and the simulation.
-export { Inspector } from "./Inspector.tsx";
 export { createEditing, type EditingContext } from "./editing.ts";
 export { placingOf } from "./group-draft.ts";
 export { editSimulation } from "./SimulationPanel.tsx";
@@ -12,3 +11,5 @@ export { RoutineLegend, RoutineMonthBar, RoutineMonthView, type RoutineMonthView
 export { buildRoutineCalendar, parseIsoDate } from "./routine-calendar.ts";
 export type { RecordedSessionEvent, RoutineSessionSnapshot } from "./routine-calendar-types.ts";
 export { primaryOutcome } from "./branch-primary.ts";
+
+export const loadInspector = () => import("./Inspector.tsx");

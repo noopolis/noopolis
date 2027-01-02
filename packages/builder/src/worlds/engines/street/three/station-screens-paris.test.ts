@@ -1,12 +1,16 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, beforeAll, expect, it } from "vitest";
 import { pinLook } from "../../../core/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { worldToBirHakeimLocal } from "../layout/paris-bir-hakeim-track.ts";
 import type { StationDeparture } from "../layout/station-departures.ts";
-import { cityStationScreenInstances } from "./station-screens-cities.ts";
+import { loadCityStationScreens, cityStationScreenInstances } from "./station-screens-cities.ts";
 import { clearStationScreenCaches, type ScreenPlacementRecord } from "./station-screens-kit.ts";
 import { parisBirHakeimFrameForTest } from "./station-place-paris.ts";
 import { buildParisSielMesh, parisStationPlacements } from "./station-screens-paris.ts";
+
+beforeAll(async () => {
+  await loadCityStationScreens("paris");
+});
 
 afterEach(() => { pinLook(null); clearStationScreenCaches(); });
 

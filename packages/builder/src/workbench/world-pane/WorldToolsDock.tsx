@@ -9,9 +9,9 @@ import {
   computeDockAnchor, groupIcon, Portrait, startBuilding, useBuilding, useBuildSurface,
   type DockAnchorStyle, type ProjectView,
 } from "../shared/index.ts";
-import { BuildDock } from "./BuildDock.tsx";
-import { MeasureDock, OPEN_MEASURE_EVENT, type MeasureRequest } from "./MeasureDock.tsx";
-import { SystemsHost } from "./SystemsPanel.tsx";
+import { BuildDock, MeasureDock } from "./lazy-world-docks.tsx";
+import { OPEN_MEASURE_EVENT, type MeasureRequest } from "./measure-request.ts";
+import { SystemsHost } from "./SystemsHost.tsx";
 import { useClockLift } from "./clock-lift.ts";
 import { useInstrumentReadings } from "./use-instrument-readings.ts";
 import { BuildingBar } from "./BuildingBar.tsx";

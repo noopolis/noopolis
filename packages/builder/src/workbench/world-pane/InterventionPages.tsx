@@ -6,7 +6,7 @@ import type { Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
 import { buildingChats, cancelTransmission, scheduleTransmission, transmissionQueue } from "../../simulation/live/index.ts";
 import { useTransmissions, type ProjectChange } from "../shared/index.ts";
-import { OPEN_MEASURE_EVENT } from "./MeasureDock.tsx";
+import { OPEN_MEASURE_EVENT } from "./measure-request.ts";
 import { CHANNEL_NAME, channelPage, clockText, dayLabel, deliveryLine, draftDay, draftIssued, draftTransmission, newDraft, pageChannel, queueRows, rowSummary,
   sourceIssueOf, type DeliveryLine, type Draft, type InterventionPage, type IssueSeed, type LinePhase, type SourceIssue } from "./intervention-model.ts";
 
