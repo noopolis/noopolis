@@ -1,18 +1,30 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { Matrix4, Mesh, Quaternion, Vector3 } from "three";
+import { Matrix4, Mesh, Quaternion, RawShaderMaterial, Vector3 } from "three";
 import { restLegLength, restSkeleton, STANDING_PHONE_REACH } from "../layout/index.ts";
 import type { PhoneHold } from "./flat-fingers.ts";
 import { phoneFrame } from "./flat-phone.ts";
-import { handAction, placeProp, propMatrix } from "./flat-props.ts";
-import { gripMesh } from "./flat-grip-test-support.ts";
+import { handAction, makeProp, placeProp, propMatrix } from "./flat-props.ts";
+import { clothesOf, gripMesh } from "./flat-grip-test-support.ts";
 import { poseResident, type ResidentDraw } from "./flat-rig.ts";
-import { armTurns, jointsOf, skinned, type Sitter } from "./flat-sit-test-support.ts";
+import { armTurns, jointsOf, skinned, Surface, type Sitter } from "./flat-sit-test-support.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
 const measures = { armZ: .118, legZ: .051, legR: .049, tune: .095 };
 
 const joints = [38, 42, 46, 50, 53, 35];
+
+test("the phone fits an 11 mm case including the camera and screen", () => {
+  const material = new RawShaderMaterial(), mesh = makeProp("phone").mesh(material);
+  try {
+    mesh.geometry.computeBoundingBox();
+    const size = mesh.geometry.boundingBox!.getSize(new Vector3());
+    assert.ok(size.y <= .011 && size.y >= .009, String(size.y));
+  } finally {
+    mesh.geometry.dispose();
+    material.dispose();
+  }
+});
 
 test("the activity selects the grip, independent of the seat", () => {
   for (const kind of ["stand", "sofa"] as const) {
@@ -40,6 +52,26 @@ describe.each([true, false])("phone, tall=%s", tall => {
         .addScaledVector(new Vector3().fromArray(data, bone * 8 + 4), 4 / 32767).multiplyScalar(scale) };
     return { data, who, frame, size, floor, metre };
   }
+
+  test.each([false, true])("the free hand rests on the clothed thigh while reading, phone mesh=%s", async phone => {
+    const body = await clothesOf(tall, phone);
+    for (const shared of [0, .5, 1]) {
+      const { who } = pose(true, "reading", 5.3, shared, 1);
+      const { places, bones } = skinned(body, who);
+      const thigh = new Surface(places, body.index, k => bones[k]! > 58);
+      const near = new Map<number, number>();
+      bones.forEach((bone, i) => {
+        if (bone < 10 || bone > 29) return;
+        const d = thigh.gap(places[3 * i]!, places[3 * i + 1]!, places[3 * i + 2]!);
+        near.set(bone, Math.min(near.get(bone) ?? Infinity, d));
+      });
+      const tips = [14, 18, 22, 26].map(bone => near.get(bone)!);
+      const label = JSON.stringify([...near]);
+      assert.ok(tips.filter(d => d < .005).length >= 2, label);
+      assert.ok(Math.min(...near.values()) > -.003, label);
+      assert.ok(near.get(11)! < .012 && tips.filter(d => d < .016).length >= 3, label);
+    }
+  });
 
   test("moving the torso and shoulders preserves the grip in both hands", () => {
     const { data, who } = pose(false, "texting", .65);
@@ -136,7 +168,7 @@ describe.each([true, false])("phone, tall=%s", tall => {
           const p = t.fromArray(places, i * 3);
           clearance = Math.min(clearance, -side * p.x);
           // Signed distance to the body of the case, including edges and corners.
-          const x = Math.abs(p.x) - .038, y = Math.abs(p.y) - .006, z = Math.abs(p.z) - .075;
+          const x = Math.abs(p.x) - .038, y = Math.abs(p.y) - .005, z = Math.abs(p.z) - .075;
           const d = Math.min(0, Math.max(x, y, z)) + Math.hypot(Math.max(0, x), Math.max(0, y), Math.max(0, z));
           depth = Math.min(depth, d);
           const j = joints.indexOf(joint);
@@ -158,7 +190,9 @@ describe.each([true, false])("phone, tall=%s", tall => {
           continue;
         }
         assert.ok(nearest.slice(0, 3).every(p => p.x < -.008 && p.y < -.004) && nearest[5]!.y < -.004, label);
-        assert.ok(nearest[3]!.z < -.07, label);
+        assert.ok(nearest[3]!.z < -.074, label);
+        assert.ok(nearest[0]!.z > .012 && nearest[1]!.z > -.016, label);
+        assert.ok(nearest[4]!.x <= .0335 && nearest[4]!.y < .008, label);
         assert.ok(nearest[4]!.y > .004 && nearest[4]!.x > 0, label);
       }
     }

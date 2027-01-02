@@ -94,3 +94,18 @@ export function sitIn({ front, inner, away = 0 }: Lounge, prop: HandProp | undef
     },
   };
 }
+
+// The left hand settles on the clothed thigh while the right holds the screen.
+export function restReadingHand(rest: NonNullable<ReturnType<Sit["arm"]>["rest"]>, pole: Vector3, tall: boolean) {
+  if (tall) {
+    pole.set(.8579, -.6687, -.42);
+    rest.wrist.set(.0444, .1198, .1295);
+    rest.way.add(new Vector3(-.15, -.01, 0)).normalize();
+    rest.palm.x -= .1;
+  } else {
+    pole.set(.5079, -.6687, -.61);
+    rest.wrist.set(.0564, .1358, .1015);
+    rest.way.add(new Vector3(.07, 0, 0)).normalize();
+    rest.palm.x -= .11;
+  }
+}
