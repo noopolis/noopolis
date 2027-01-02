@@ -14,7 +14,7 @@ import { aim, applySample, armFrames, limitWrist, sampleElbow, solveArm, type Bo
 import { atEar, phonePosture, readScreen } from "./flat-phone.ts";
 import { handOn, propFrame } from "./flat-props.ts";
 import { between } from "./flat-shift.ts";
-import { sitIn, type Lounge } from "./flat-sit.ts";
+import { restReadingHand, sitIn, type Lounge } from "./flat-sit.ts";
 import type { ResidentMetrics } from "./library/near.ts";
 export interface ResidentDraw extends PersonCharacterDraw {
   metre?: number;
@@ -41,7 +41,6 @@ const axes = ({ right, up, forward }: PartFrame) => new Quaternion().setFromRota
   new Matrix4().makeBasis(toBody(right).negate(), toBody(up), toBody(forward)));
 /** How much of a night's turn the two spend in each other's arms. There the reviewed flat hand stays: a bent finger would press into the partner. */
 const held = ({ from, to, phase }: Night): number => (from.contact === "apart" ? 0 : 1 - smooth(0, .37, phase)) + (to.contact === "apart" ? 0 : smooth(.59, 1, phase));
-
 const xAxis = new Vector3(1, 0, 0), yAxis = new Vector3(0, 1, 0);
 const joint = (x: number, y: number, z: number) => new Vector3(x, y, z);
 const small = {
@@ -88,7 +87,6 @@ export function tuckedIn(draw: PersonCharacterDraw, sleep: SleeperMotion): Resid
   }
   return { ...draw, targets, sleep };
 }
-
 const scaleBind = (b: typeof small, r: number) => ({
   hip: b.hip.clone().multiplyScalar(r), waist: b.waist.clone().multiplyScalar(r), neck: b.neck.clone().multiplyScalar(r),
   shoulder: b.shoulder.clone().multiplyScalar(r), elbow: b.elbow.clone().multiplyScalar(r), wrist: b.wrist.clone().multiplyScalar(r),
@@ -216,6 +214,8 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
     const shoulder = mirror(bind.shoulder), elbow = mirror(bind.elbow), wrist = draw.fittedHands ? cuffWrist(taller, sign).multiplyScalar(ratio) : mirror(bind.wrist);
     const thigh = mirror(bind.hip), knee = mirror(bind.knee), heel = mirror(bind.heel);
     const lap = sit ? sit.arm(sign) : undefined, shin = sit ? sit.leg(sign) : undefined, collar = joint(sign * .02, bind.shoulder.y + .02, .02);
+    const reading = draw.fittedHands && !i && prop?.hold === "reading" && lap?.rest;
+    if (reading) restReadingHand(reading, lap.pole, taller);
     const girdle = sample ? chest.clone().multiply(sample.shoulders[i]) : lap && prop?.hold !== "calling" ? chest.clone().multiply(lap.girdle) : chest;
     const s = place(shoulder, collar, girdle, place(collar, bind.waist, chest, waist)).add(joint(0, .004 * air, 0)), h = place(thigh, root, pelvis, hips);
     const e = point(arm.middle), w = point(arm.end), k = point(leg.middle), f = point(leg.end), tip = point(arm.tip);
@@ -355,7 +355,7 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
     if (draw.fittedHands) {
       const idle = targets.palms ? "palms" : draw.held?.[i] ? "curl" : "rest";
       applyHand(dst, taller, sign, w, fingers, heldTool?.fitted ? heldTool.fingers : undefined,
-        target?.held?.weight ?? heldTool?.weight, draw.sleep ? "sleep" : draw.prop ?? draw.grip ?? draw.handPose ?? idle, ratio);
+        target?.held?.weight ?? heldTool?.weight, draw.sleep || reading ? "sleep" : draw.prop ?? draw.grip ?? draw.handPose ?? idle, ratio);
     } else {
       const bend = close ?? (soft || (draw.grip === "cook" ? 1 : draw.grip === "wash" ? .33 + .14 * Math.sin(draw.time * 8 + sign)
         : draw.grip || draw.held?.[i] ? .46 : draw.sleep ? .42 * (1 - (night ? held(night) * night.strength : 0)) : .26));

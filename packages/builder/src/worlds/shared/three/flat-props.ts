@@ -60,10 +60,10 @@ export function makeProp(prop: HandProp): Pieces {
       }
       break;
     case "phone":
-      p.box(dark, 0, 0, 0, .076, .012, .15);
-      p.box(0x759cb2, 0, .006, 0, .067, .002, .132);
-      for (let i = 0; i < 4; i++) p.box(i % 2 ? 0xbee3d2 : paper, (i % 2 - .5) * .014, .007, .041 - .027 * i, .044, .001, .016);
-      p.round(0x111823, -.024, -.006, .055, .009, .003, .009);
+      p.box(dark, 0, 0, 0, .076, .01, .15);
+      p.box(0x759cb2, 0, .005, 0, .067, .0004, .132);
+      for (let i = 0; i < 4; i++) p.box(i % 2 ? 0xbee3d2 : paper, (i % 2 - .5) * .014, .0052, .041 - .027 * i, .044, .0002, .016);
+      p.round(0x111823, -.024, -.005, .055, .009, .00065, .009);
       break;
     case "controller":
       p.smooth(dark, 0, 0, .01, .07, .0185, .034);
