@@ -33,11 +33,6 @@ function breakfast(width: number, back: number) {
   for (const h of [.006, .222]) p.ring(steel, -.105, h, -.096, .05, .004);
   p.cylinder(steel, -.105, .248, -.096, .038, .05, .023);
   p.cylinder(0x372c29, -.105, .28, -.096, .038, .039, .043);
-  // Keep the coffee above the ceramic cap to avoid competing depth values.
-  p.cylinder(pearl, .067, .043, -.093, .044, .032, .086);
-  p.ring(teal, .067, .086, -.093, .044, .002);
-  p.cylinder(0x563622, .067, .087, -.093, .041, .041, .001);
-  p.ring(pearl, .115, .052, -.093, .022, .005, 0);
   // Folded paper and two pencils.
   p.box(paper, .115, .003, .085, .152, .006, .176);
   for (let i = 0; i < 6; i++) p.box(0x847962, .099, .0064, .037 + .012 * i, .086 - .014 * Math.sin(i), .0005, .001);

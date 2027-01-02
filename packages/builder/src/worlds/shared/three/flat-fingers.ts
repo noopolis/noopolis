@@ -9,7 +9,7 @@ export type JointTurns = readonly (readonly [number, number, number, number])[];
 export interface Grip { fingers: readonly (readonly [number, number])[]; thumb: { root: Triple; bend: readonly [number, number] } }
 
 /** What a hand holds at home. */
-export type HandProp = "book" | "phone" | "controller" | "laptop" | "lamp" | "fork";
+export type HandProp = "book" | "phone" | "controller" | "laptop" | "lamp" | "fork" | "cup";
 
 // In metres, +x towards the right hand, +z forward. The same transform places
 // the prop and both hand contacts, including the small movements in the wrists.

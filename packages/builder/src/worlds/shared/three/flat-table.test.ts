@@ -1,13 +1,15 @@
+import { biteCentre, biteHeight, portions, vegetable } from "./flat-bites.ts";
+import { restingFork } from "./flat-sip.ts";
+import { dinnerFork } from "./flat-fork.ts";
 import assert from "node:assert/strict";
 import { Box3, Matrix4, Mesh, type Object3D, RawShaderMaterial, Vector3 } from "three";
 import { test, vi } from "vitest";
 import { citySolids, fixtureSheet, linenAt, placeFixture, type OpenFlat, type PlacedBed } from "../layout/index.ts";
 import { cityMesh } from "./city-mesh.ts";
 import { preloadInteriorKit } from "./interior-kit-files.ts";
-import { keepsakes } from "./flat-keepsakes.ts";
 import { tableSetting } from "./flat-furniture.ts";
 import { FlatRoom } from "./flat-room.ts";
-import { HeldProps, placeProp, propFrame } from "./flat-props.ts";
+import { HeldProps, makeProp, placeProp, propFrame, propMatrix } from "./flat-props.ts";
 
 const unit = .417, plan = .587;
 const bed: PlacedBed = { id: "bed", at: [2, .31, 0], heading: 0, scale: plan,
@@ -60,6 +62,13 @@ test("no two table objects overlap at meals, work, repairs or on leaving either 
         unit, 0, propFrame(name, 0, .42));
       held.push(mesh);
       bounds(mesh, toTable, () => name + side, boxes);
+      if (name === "fork") {
+        const cup = props[i]!.get("cup", material);
+        placeProp(cup, { at: [x * c, 0, x * s], turn: [-side * c, -side * s], scale: unit, mesh: cityMesh(), step: 0, ink: [] },
+          unit, 0, propFrame("cup", 0, .42));
+        held.push(cup);
+        bounds(cup, toTable, () => "cup" + side, boxes);
+      }
     }
     const list: Object3D[] = [];
     room.emit(list, material);
@@ -69,7 +78,8 @@ test("no two table objects overlap at meals, work, repairs or on leaving either 
       if (z < .1) return "plate" + Math.sign(x);
       return x < 0 ? z < .16 ? "flask" : "gourd" : z < .16 ? "mug" : "paper";
     }, boxes);
-    for (const key of ["flask", "gourd", "mug", "paper"]) assert.ok(boxes.has(key));
+    for (const key of ["flask", "gourd", "paper"]) assert.ok(boxes.has(key));
+    assert.ok(!boxes.has("mug")); // Coffee is now a separate prop.
     for (const [name, box] of boxes) {
       if (name.startsWith("fork")) continue; // Held above the table.
       assert.ok(Math.max(-box.min.x, box.max.x) <= .42 * plan, name + " over the seat edge");
@@ -85,19 +95,21 @@ test("no two table objects overlap at meals, work, repairs or on leaving either 
 });
 
 test("the mug has a raised handle and one unobstructed coffee surface", () => {
-  const material = new RawShaderMaterial(), [table] = keepsakes(kitchen(0), material);
-  const g = table!.geometry, p = g.getAttribute("position"), color = g.getAttribute("color");
+  const material = new RawShaderMaterial();
+  const g = makeProp("cup").mesh(material).geometry, p = g.getAttribute("position"), color = g.getAttribute("color");
   const handle = new Box3(), ceramic = new Box3(), coffee = new Box3(), v = new Vector3();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
-    if (v.x < 0 || v.z > -.03 || v.z < -.16) continue;
     if (color.getY(i) < .3) coffee.expandByPoint(v);
-    else if (color.getX(i) < .4) continue;
-    else if (v.x > .112) handle.expandByPoint(v);
+    else if (v.x > .041) handle.expandByPoint(v);
     else ceramic.expandByPoint(v);
   }
-  assert.ok(handle.min.y > .02 && handle.max.y > .07);
-  assert.ok(coffee.min.y > ceramic.max.y && coffee.max.y < .09);
+  assert.ok(handle.min.y > -.03 && handle.max.y > .02);
+  assert.ok(coffee.min.y > ceramic.min.y && coffee.max.y < ceramic.max.y);
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    if (color.getY(i) >= .3 && v.y >= coffee.min.y) assert.ok(Math.hypot(v.x, v.z) > .035);
+  }
   g.dispose(); material.dispose();
 });
 
@@ -129,4 +141,28 @@ test("touching the food with a fork keeps the place set", () => {
   assert.equal(start, 0);
   assert.ok(count >= table.geometry.index!.count);
   props.dispose(); room.dispose(); material.dispose();
+});
+
+test("the fork rests across the plate clear of the food and the raised rim", () => {
+  const setting = tableSetting(kitchen(0).fixtures[0]!);
+  const plate = (.6 * plan - setting.width) / unit, scale = setting.unit / unit;
+  const fork = dinnerFork(), points = fork.getAttribute("position"), frame = propMatrix(restingFork);
+  const food = Array.from({ length: portions }, (_, i) => vegetable(i, .066, portions));
+  const contact = [Infinity, Infinity];
+  for (let i = 0; i < points.count; i++) {
+    const v = new Vector3().fromBufferAttribute(points, i).applyMatrix4(frame);
+    v.sub(new Vector3(0, .75, plate)).divideScalar(scale);
+    const r = Math.hypot(v.x, v.z);
+    const rim = Math.hypot(r - .138, v.y - .029) - .002;
+    const surface = r < .104 ? .02 : .02 + .011 * Math.min(1, (r - .104) / .037);
+    const gap = Math.min(rim, v.y - surface);
+    assert.ok(r < .145 && gap >= 0);
+    const end = points.getZ(i) > 0 ? 1 : 0;
+    contact[end] = Math.min(contact[end]!, gap);
+    for (const piece of food) {
+      assert.ok(Math.hypot((v.x - piece.x) / 1.5, v.y - biteCentre, (v.z - piece.z) / 1.5) > biteHeight);
+    }
+  }
+  assert.ok(contact.every(g => g * scale < .002));
+  fork.dispose();
 });

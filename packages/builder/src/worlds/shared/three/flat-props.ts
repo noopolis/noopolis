@@ -1,3 +1,4 @@
+import { restingCup } from "./flat-sip.ts";
 import { dinnerFork } from "./flat-fork.ts";
 import { type Box3, Euler, type Object3D, Matrix4, Vector3, type Mesh, type RawShaderMaterial } from "three";
 import type { RestTag, Triple } from "../layout/index.ts";
@@ -45,6 +46,7 @@ export function propFrame(prop: HandProp, seconds: number, seat: number, lounge?
       grasp: { fingers: [-.09, -.48, .87], palm: [.99, 0, .1], close: { fingers: [[.05, .84], [.32, .58], [.72, .55], [1.25, 1.14]], thumb: { root: [.09, -.75, -.25], bend: [.14, .4] } } } };
       return lounge?.away ? carried(held, lounge.inner, seat, lounge.away) : held;
     }
+    case "cup": return restingCup(false);
     case "fork": return { x: .114, y: .87 + .033 * pulse, z: .294, tilt: .32 + .14 * pulse, width: 0, lift: .003, reach: -.035 };
   }
 }
@@ -52,6 +54,16 @@ export function propFrame(prop: HandProp, seconds: number, seat: number, lounge?
 export function makeProp(prop: HandProp): Pieces {
   const p = new Pieces(), dark = 0x242c38, steel = 0x939ba1, brass = 0xb47c42, paper = 0xf6e6c6;
   switch (prop) {
+    case "cup": {
+      const glaze = 0x5b7a8c;
+      p.vessel(glaze, 0, 0, [[.001, -.0475], [.036, -.0475], [.04, -.0425], [.04, .0455],
+        [.039, .0475], [.036, .0475], [.036, -.0405], [.001, -.0405]], 1, 1);
+      p.ring(0xa8c6ce, 0, .0455, 0, .038, .0016);
+      p.cylinder(0x563622, 0, .0085, 0, .036, .036, .001);
+      const arc = [[.037, .026], [.061, .022], [.070, .011], [.07, -.009], [.064, -.021], [.037, -.024]] as const;
+      p.wire(glaze, arc.map(([d, y]) => [d * Math.cos(Math.PI / 6), y, -d / 2]), .0048);
+      break;
+    }
     case "book":
       for (const side of [-1, 1]) {
         p.box(0x913933, .066 * side, -.011, 0, .134, .005, .192, side * .08);
