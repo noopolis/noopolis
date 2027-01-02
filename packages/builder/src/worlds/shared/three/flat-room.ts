@@ -72,6 +72,7 @@ class Bed {
 }
 
 import { primeRoom, RoomFade } from "./flat-fade.ts";
+import { prepareDining } from "./flat-dining.ts";
 import { DiningSet, dining, mattressTop, roomMetre } from "./flat-furniture.ts";
 
 interface WarmJob { mesh: Mesh; state: "queued" | "compiling" | "compiled"; since: number }
@@ -110,6 +111,7 @@ export class FlatRoom {
   prepare(flat: OpenFlat, roster?: ReadonlyMap<string, HomeResident>, joints?: readonly string[]): void {
     if (this.flat && this.flat.fixtures !== flat.fixtures) this.releaseFixtures();
     this.flat = flat;
+    if (flat.lockdown && typeof window !== "undefined") void prepareDining().catch(() => {});
     this.roster = roster;
     this.joints = joints;
     if (flat.residents) this.people.expect(roster);
@@ -165,6 +167,7 @@ export class FlatRoom {
     roster?: ReadonlyMap<string, HomeResident>): readonly TrafficItem[] {
     if (this.flat !== flat) this.prepare(flat, roster, this.joints);
     this.seconds = seconds;
+    this.dining.move(traffic);
     this.asleep.clear();
     for (const { body } of traffic) if (body?.id && body.bed) this.asleep.set(body.id, body.bed);
     if (flat.night && this.asleep.size) settleSleepers(flat, this.asleep, roomMetre(flat), roster ?? this.roster);
@@ -262,6 +265,7 @@ export class FlatRoom {
     const first = list.length;
     this.people.emit(list, this.surface);
     this.dining.emit(list, this.surface);
+    this.tasks.tablePhones(list, this.surface);
     list.push(...this.ornaments);
     for (const mesh of this.ornaments) mesh.makeRoom?.(list, first);
     if (this.flat.lockdown) for (const f of this.flat.fixtures) {

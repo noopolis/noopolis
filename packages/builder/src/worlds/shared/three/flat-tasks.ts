@@ -1,3 +1,4 @@
+import { sampleChair, sampleDiningPhone } from "./flat-dining.ts";
 import { nightMatrices } from "./sleep-skin.ts";
 import type { SleeperMotion } from "./sleep-poses.ts";
 import type { Mesh, Object3D, RawShaderMaterial } from "three";
@@ -8,7 +9,7 @@ import { atCounter, cooking, taskAt, washing } from "./flat-hands.ts";
 import { handsSight, propSight, screenSight, workSight } from "./flat-life.ts";
 import { isFlatResident, tallResident } from "./flat-people.ts";
 import { phoneFrame } from "./flat-phone.ts";
-import { handAction, propFrame } from "./flat-props.ts";
+import { handAction, HeldProps, placeProp, propFrame } from "./flat-props.ts";
 import type { ResidentDraw } from "./flat-rig.ts";
 import { loungeOf } from "./flat-sit.ts";
 import type { HomeResident } from "./library/split.ts";
@@ -19,6 +20,8 @@ import type { TrafficItem } from "./scene-input.ts";
 
 interface Work { fixture: PlacedFixture; hands: ReturnType<typeof washing>; wearing?: TrafficItem }
 export class FlatTasks {
+  private readonly phones = new Map<string, HeldProps>();
+  private readonly onTable = new Map<string, (material: RawShaderMaterial) => Mesh>();
   readonly tending = new Map<string, TrafficItem>();
   private readonly hanging = washing(0, false).tools;
   private readonly working = new Map<string, Work>();
@@ -26,6 +29,7 @@ export class FlatTasks {
 
   update(flat: OpenFlat, traffic: readonly BodyTraffic[], posed: readonly TrafficItem[], seconds: number,
     roster?: ReadonlyMap<string, HomeResident>, nights?: ReadonlyMap<string, SleeperMotion>): readonly TrafficItem[] {
+    this.onTable.clear();
     this.working.clear();
     this.tending.clear();
     const peopled = !!(flat.lockdown || flat.residents);
@@ -108,6 +112,34 @@ export class FlatTasks {
       if (rest?.act === "applaud") fitted.handPose = "open";
       if (rest?.act === "linen") fitted.handPose = "curl";
       if (draw.surfaces) fitted.surfaces = { ...draw.surfaces, floor: (floor - item.at[1]!) / item.scale };
+      if (flat.lockdown && body?.sit?.dining && rest?.kind === "table") {
+        const tall = tallResident(draw.character, roster?.get(draw.id)), { reading, settled, rising } = body.sit;
+        const motion = reading && settled === 1 && !rising
+          ? sampleDiningPhone(tall, reading.elapsed, reading.remaining)
+          : sampleChair(tall, body.sit, !!reading);
+        if (motion) {
+          const c = Math.cos(motion.yaw), s = Math.sin(motion.yaw), [x = 0, z = 0] = item.turn;
+          fitted.sample = motion.sample;
+          delete fitted.prop;
+          delete fitted.frame;
+          delete fitted.sees;
+          const posed = { ...item, turn: [c * x + s * z, c * z - s * x], character: fitted };
+          const phone = motion.phone;
+          if (phone && motion.sample.wrists?.[1].held?.weight) {
+            fitted.prop = "phone";
+            fitted.frame = phone;
+          } else if (phone) {
+            this.onTable.set(draw.id, material => {
+              let props = this.phones.get(draw.id);
+              if (!props) this.phones.set(draw.id, props = new HeldProps());
+              const mesh = props.get("phone", material);
+              placeProp(mesh, posed, unit, floor, phone);
+              return mesh;
+            });
+          }
+          return posed;
+        }
+      }
       if (body?.bed) {
         const lift = flat.lockdown ? (mattressTop * unit - body.bed.cover.height) * (1 - body.bed.exit) : 0;
         const resident = !draw.character || isFlatResident(draw.character);
@@ -120,6 +152,9 @@ export class FlatTasks {
       }
       return { ...item, character: fitted };
     });
+  }
+  tablePhones(list: Object3D[], material: RawShaderMaterial): void {
+    for (const phone of this.onTable.values()) list.push(phone(material));
   }
   using(f: PlacedFixture): boolean {
     for (const work of this.working.values()) if (work.fixture === f && work.wearing) return true;
@@ -147,6 +182,10 @@ export class FlatTasks {
     tools.show(list, stove, [{ name: "board", at: [-.585, .003, .168] }]);
     return list[0] as Mesh | undefined;
   }
-  dispose(): void { for (const tools of this.tools.values()) tools.dispose(); this.tools.clear();
+  dispose(): void {
+    for (const props of this.phones.values()) props.dispose();
+    this.phones.clear();
+    this.onTable.clear();
+    for (const tools of this.tools.values()) tools.dispose(); this.tools.clear();
     this.tending.clear(); this.working.clear(); }
 }

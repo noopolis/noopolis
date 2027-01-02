@@ -1,3 +1,5 @@
+import type { BodyTraffic } from "./body-parts.ts";
+import { chairFrame, slideAt } from "./flat-dining.ts";
 import { BufferAttribute, BufferGeometry, Mesh, type RawShaderMaterial } from "three";
 import type { OpenFlat, PlacedFixture } from "../layout/index.ts";
 import { linenFrame, MODEL_PER_METRE } from "../layout/index.ts";
@@ -32,7 +34,26 @@ export function diningHeight(part: string, y: number): number {
   return .69 + (y - .53) * .031 / .071;
 }
 
+// Paint batches can interleave the two seats. A chair spans less than a metre
+// across its diagonal, with more than a metre between the two front edges.
+export function chairGroups(rest: Float32Array, unit: number) {
+  const groups = [0, 1].map(() => ({ indices: [] as number[], x: 0, z: 0, last: 0 }));
+  for (let i = 0; i < rest.length; i += 3) {
+    const x = rest[i]!, z = rest[i + 2]!;
+    const seat = groups[Number(Math.hypot(x - rest[0]!, z - rest[2]!) > unit)]!;
+    seat.indices.push(i);
+    seat.x += x;
+    seat.z += z;
+  }
+  for (const seat of groups) {
+    seat.x /= seat.indices.length || 1;
+    seat.z /= seat.indices.length || 1;
+  }
+  return groups;
+}
+
 export class DiningSet {
+  private readonly seats = new Map<BufferGeometry, { first: number; rest: Float32Array; unit: number; groups: ReturnType<typeof chairGroups> }>();
   private readonly sets = new Map<Float32Array, BufferGeometry>();
   add(vertices: Float32Array, figures: ReadonlyMap<string, readonly Span[]>, flat: OpenFlat): void {
     if (!flat.lockdown || this.sets.has(vertices) || !dining.some(part => figures.has(part))) return;
@@ -40,8 +61,9 @@ export class DiningSet {
     const floor = keeper.at[1] - keeper.cover.height, { unit } = linenFrame(keeper);
     const metre = roomMetre(flat);
     const xyz: number[] = [], rgb: number[] = [];
+    let first = 0, end = 0;
     for (const part of dining) {
-      if (part === "galley/room" && !flat.floor) continue;
+      if (part === "galley/chairs") first = xyz.length;
       if (part === "galley/room" && !flat.floor) continue;
       for (const [a, b] of figures.get(part) ?? []) for (let i = a * 6; i < b * 6; i += 6) {
         const h = (vertices[i + 1]! - floor) / unit;
@@ -51,11 +73,37 @@ export class DiningSet {
         xyz.push(vertices[i]!, y, vertices[i + 2]!);
         rgb.push(vertices[i + 3]!, vertices[i + 4]!, vertices[i + 5]!);
       }
+      if (part === "galley/chairs") end = xyz.length;
     }
     const geometry = new BufferGeometry();
     geometry.setAttribute("position", new BufferAttribute(new Float32Array(xyz), 3));
     geometry.setAttribute("color", new BufferAttribute(new Float32Array(rgb), 3));
+    if (end > first) {
+      const rest = new Float32Array(xyz.slice(first, end));
+      this.seats.set(geometry, { first, rest, unit: metre, groups: chairGroups(rest, metre) });
+    }
     this.sets.set(vertices, geometry);
+  }
+
+  move(traffic: readonly BodyTraffic[]): void {
+    for (const [geometry, { first, rest, unit, groups }] of this.seats) {
+      const attr = geometry.getAttribute("position");
+      for (const seat of groups) {
+        const other = groups[seat === groups[0] ? 1 : 0]!;
+        if (!other.indices.length || !seat.indices.length) continue;
+        const here = traffic.find(t => t.body?.rest?.kind === "table" &&
+          Math.hypot(t.at[0]! - seat.x, t.at[2]! - seat.z) < .8 * unit);
+        const delta = here ? here.body?.sit?.dining ? slideAt(chairFrame(here.body.sit)) : 0 : -.32;
+        if (seat.last === delta) continue;
+        seat.last = delta;
+        const dx = other.x - seat.x, dz = other.z - seat.z, offset = delta * unit / Math.hypot(dx, dz);
+        for (const i of seat.indices) {
+          attr.array[first + i] = rest[i]! + offset * dx;
+          attr.array[first + i + 2] = rest[i + 2]! + offset * dz;
+        }
+        attr.needsUpdate = true;
+      }
+    }
   }
 
   private readonly meshes = new Map<BufferGeometry, Mesh>();
@@ -72,6 +120,7 @@ export class DiningSet {
   }
 
   dispose(): void {
+    this.seats.clear();
     this.meshes.clear();
     for (const g of this.sets.values()) g.dispose();
     this.sets.clear();

@@ -77,9 +77,9 @@ export function slideAt(frame: number) {
   return (data[i]! * (1 - t) + data[i + channels]! * t) / 10000;
 }
 
-export function sampleChair(taller: boolean, clock: DiningClock) {
+export function sampleChair(taller: boolean, clock: DiningClock, reading = false) {
   const data = clips.get(taller);
-  return data && diningPose(data, chairFrame(clock), taller);
+  return data && diningPose(data, chairFrame(clock), taller, reading);
 }
 
 export function sampleDiningPhone(taller: boolean, elapsed: number, remaining: number) {
