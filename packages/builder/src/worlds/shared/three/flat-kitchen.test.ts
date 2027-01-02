@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { Line3, Mesh, Quaternion, RawShaderMaterial, Vector3 } from "three";
 import { restLegLength, restSkeleton, type PlacedFixture } from "../layout/index.ts";
-import { atCounter, cooking, rotation } from "./flat-hands.ts";
+import { atCounter, carrotHeight, carrotRadius, cooking, rotation } from "./flat-hands.ts";
+import { cuffWrist } from "./flat-hand.ts";
 import { gripMesh } from "./flat-grip-test-support.ts";
 import { poseResident } from "./flat-rig.ts";
 import { skinned, Surface } from "./flat-sit-test-support.ts";
@@ -60,10 +61,14 @@ describe.each([true, false])("kitchen grips, tall=%s", tall => {
     const s = tall ? point(7, .187, 1.38, -.008) : point(7, .159, 1.317, -.005);
     const e = tall ? point(8, .351, 1.191, -.01) : point(8, .324, 1.138, -.001);
     const w = distal(10, 0, 0, 0), forearm = tall ? distal(10, 132, -126, 187) : distal(10, 114, -125, 140);
+    // A fitted wrist has its own bind point. Compare the forearm axis on both sides of that joint.
+    const lower = cuffWrist(tall, side).sub(tall ? new Vector3(.351 * side, 1.191, -.01) : new Vector3(.324 * side, 1.138, -.001));
+    const turn = (bone: number) => new Quaternion().fromArray(data, (bone + (side < 0 ? 24 : 0)) * 8).normalize();
     const palm = tall ? distal(10, 74, -61, 35) : distal(10, 46, -71, 43), degrees = 180 / Math.PI;
     return { data, place, axis, radius, pads: pads.map(p => gap(p, 8)), thumb: gap(thumb, 10), palm: gap(palm, tall ? 14 : 10),
       opposition: radial(thumb).angleTo(radial(middle)) * degrees,
-      bend: w.clone().sub(e).angleTo(forearm.sub(w)) * degrees,
+      bend: fittedHands ? lower.clone().applyQuaternion(turn(8)).angleTo(lower.applyQuaternion(turn(10))) * degrees
+        : w.clone().sub(e).angleTo(forearm.sub(w)) * degrees,
       elbowRise: e.y - s.y,
       wrist: w.clone().sub(e).angleTo(palm.clone().sub(w)) * degrees,
       elbow: s.clone().sub(e).angleTo(w.clone().sub(e)) * degrees,
@@ -167,32 +172,44 @@ describe.each([true, false])("kitchen grips, tall=%s", tall => {
     } finally { tools.dispose(); material.dispose(); }
   });
 
-  test.each([false, true])("four fingertips steady the carrot clear of the blade, phone=%s", async phone => {
+  test.each([false, true])("both hands keep contact throughout the cut, phone=%s", async phone => {
     const skin = await gripMesh(tall, phone), material = new RawShaderMaterial(), tools = new Tools(material);
     try {
-      for (const t of [0, 1 / 6, .5]) {
-        const { place, data } = sample("knife", t, tools, true), body = skin(data), hands = cooking(t, tall);
+      for (let frame = 0; frame <= 144; frame++) {
+        const t = frame / 24;
+        const { place, data, axis, radius, bend } = sample("knife", t, tools, true), body = skin(data), hands = cooking(t, tall);
         const list: Mesh[] = [];
         tools.show(list, hob, hands.tools);
         const board = list[hands.tools.findIndex(tool => tool.name === "board")]!;
         const { places, bones } = skinned(body, { point: place });
         const local = board.matrixWorld.clone().invert(), p = new Vector3(), unit = hob.scale[0]! / metre;
-        const gap = Array<number>(4).fill(Infinity);
+        const gap = Array<number>(5).fill(Infinity), handleGap = Array<number>(6).fill(Infinity);
+        const on = new Vector3();
+        assert.ok(bend < 25, JSON.stringify({ t, bend }));
         let depth = Infinity;
         const blade = hands.tools.find(tool => tool.name === "knife")!.at[0] - hands.tools.find(tool => tool.name === "board")!.at[0];
         for (let i = 0; i < bones.length; i++) {
           const joint = bones[i]!;
+          if (joint >= 34 && joint <= 53) {
+            p.fromArray(places, i * 3);
+            const d = p.distanceTo(axis.closestPointToPoint(p, true, on)) - radius;
+            if (d < 0) assert.fail(JSON.stringify({ t, joint, d }));
+            const part = [35, 38, 42, 46, 50, 53].indexOf(joint);
+            if (part >= 0) handleGap[part] = Math.min(handleGap[part]!, d);
+            continue;
+          }
           if (joint < 10 || joint > 29) continue;
           p.fromArray(places, i * 3).multiplyScalar(metre).applyMatrix4(local);
           // The uncut end lies across the board. Its cylinder has a flat end at each side.
-          const d = Math.max(Math.hypot(p.y - .034, p.z) - .019, Math.abs(p.x + .037) - .0555);
+          const d = Math.max(Math.hypot(p.y - carrotHeight, p.z) - carrotRadius, Math.abs(p.x + .037) - .0555);
           depth = Math.min(depth, d * unit);
-          const part = [14, 18, 22, 26].indexOf(joint);
+          const part = [14, 18, 22, 26, 29].indexOf(joint);
           if (part >= 0) gap[part] = Math.min(gap[part]!, d * unit);
           assert.ok(p.x < blade - .02 && p.y > .016);
         }
-        assert.ok(depth > -.0025 && gap.every(d => d < .004), JSON.stringify({ gap, depth }));
+        assert.ok(handleGap.every(d => d < .002), JSON.stringify({ t, handleGap }));
+        assert.ok(depth >= 0 && gap.every(d => d < .002), JSON.stringify({ t, gap, depth }));
       }
     } finally { tools.dispose(); material.dispose(); }
-  });
+  }, 30000);
 });
