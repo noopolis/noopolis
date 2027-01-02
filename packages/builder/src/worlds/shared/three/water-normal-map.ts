@@ -43,6 +43,7 @@ function waveHeight(u: number, v: number): number {
 }
 
 let cachedPixels: Uint8Array<ArrayBuffer> | undefined;
+let pendingRows: WorkSteps<Uint8Array<ArrayBuffer>> | undefined;
 
 function* waterNormalSteps(): WorkSteps<Uint8Array<ArrayBuffer>> {
   const heights = new Float32Array(SIZE * SIZE);
@@ -76,14 +77,14 @@ function* waterNormalSteps(): WorkSteps<Uint8Array<ArrayBuffer>> {
 }
 
 export function buildWaterNormalPixels(): Uint8Array<ArrayBuffer> {
-  return cachedPixels ?? finishSteps(waterNormalSteps());
+  return cachedPixels ?? finishSteps(pendingRows ??= waterNormalSteps());
 }
 
 let preparing: Promise<Uint8Array<ArrayBuffer> | undefined> | undefined;
 
 /** Build a few rows per frame while the rest of the city loads. */
 export function prepareWaterNormalPixels(): Promise<Uint8Array<ArrayBuffer> | undefined> | undefined {
-  if (!cachedPixels) return preparing ??= decodeSteps(waterNormalSteps(), () => !!cachedPixels).finally(() => { preparing = undefined; });
+  if (!cachedPixels) return preparing ??= decodeSteps(pendingRows ??= waterNormalSteps(), () => !!cachedPixels).finally(() => { preparing = undefined; });
 }
 
 export function waterNormalMap(): DataTexture {

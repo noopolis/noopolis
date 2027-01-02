@@ -126,8 +126,8 @@ export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElem
     yield;
     painter.prepare(space.clientWidth, space.clientHeight, renderRatio());
     const hints = warmHintsFor(project), warm = painter.warm(hints);
-    const programs = warm?.then(() => decodeSteps(primePrograms(painter), () => !preparing), () => undefined);
-    const ripples = hints?.amsterdam && renderLook() === "detailed" ? prepareWaterNormalPixels() : undefined;
+    void warm?.then(() => decodeSteps(primePrograms(painter), () => !preparing)).catch(() => {});
+    if (hints?.amsterdam && renderLook() === "detailed") void prepareWaterNormalPixels()?.catch(() => {});
     const faces = chosenLook() ? roofs.load() : undefined;
     if (layoutReady) yield layoutReady;
     const city = yield* scene;
@@ -139,8 +139,8 @@ export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElem
     playback = streetLive(canvas, city, project, navigation.resolve, createStreetWalkers(city, project));
     yield;
     const floor = yield* openingFloor(city, project, ui, space);
-    yield ripples;
-    yield* loadSceneInSteps(painter, programs, city.mesh, floor.openingMesh);
+    preparing = false;
+    yield* loadSceneInSteps(painter, warm, city.mesh, floor.openingMesh);
     ready = true;
     return { ...floor, city, navigation, playback, painter, roofs, releaseCity };
   } finally {
