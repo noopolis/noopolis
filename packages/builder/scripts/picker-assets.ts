@@ -89,12 +89,14 @@ if(early)document.addEventListener("click",queueClick,true);
 const style=document.createElement("link");
 style.rel="stylesheet";style.href=early?${JSON.stringify(css)}:${JSON.stringify(full)};
 style.setAttribute("blocking","render");
+style.fetchPriority="high";
 const initialStyleReady=new Promise(resolve=>{style.onload=resolve;style.onerror=resolve});
 document.head.append(style);
-if(!early){const preload=document.createElement("link");preload.rel="modulepreload";preload.href=${JSON.stringify(entry)};document.head.append(preload)}
+
 </script>`;
   const start = `<script type="module">
 const frame=document.querySelector("[data-early-picker]");
+const painted=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 if(frame&&document.documentElement.dataset.openingScene){
  frame.dataset.workspaceKey=${JSON.stringify(STORAGE)};
  let clearOpening=()=>{};
@@ -107,7 +109,7 @@ if(frame&&document.documentElement.dataset.openingScene){
   for(const button of earlyClicks.splice(0))if(button.isConnected)button.click();
  } catch { document.removeEventListener("click",queueClick,true) }
  await initialStyleReady;
- await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ await painted();
  const style=document.createElement("link");style.rel="stylesheet";style.href=${JSON.stringify(full)};
  const styled=new Promise(resolve=>{style.onload=resolve;style.onerror=resolve});document.head.append(style);
  await styled;
@@ -122,7 +124,11 @@ if(frame&&document.documentElement.dataset.openingScene){
    retry?.focus();
   }
  }
-}else await import(${JSON.stringify(entry)})
+}else {
+ await initialStyleReady;
+ if(!document.hidden)await painted();
+ await import(${JSON.stringify(entry)});
+}
 </script>`;
   return html.replace(moduleTag, () => `<meta name="noopolis-picker-frame" content="${frame}">` + boot).replace(styleTag, (link) => "<noscript>" + link + "</noscript>")
     .replace("</body>", () => '<script type="application/json" id="picker-card-data">' + data + "</script>" + start + "</body>");

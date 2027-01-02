@@ -55,6 +55,22 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       }
     });
 
+  test("the landing stylesheet paints before the app download starts", async () => {
+    const page = await browser.newPage();
+    try {
+      await page.goto(site.origin, { waitUntil: "commit" });
+      await page.locator('.welcome-tools button[data-id="new"]').waitFor();
+      const timing = await page.evaluate(() => ({
+        paint: performance.getEntriesByName("first-contentful-paint")[0]?.startTime,
+        entry: performance.getEntriesByType("resource")
+          .find(({ name }) => /\/assets\/index-[^/]+\.js$/.test(name))?.startTime,
+      }));
+      assert.ok(timing.paint && timing.entry && timing.paint <= timing.entry, JSON.stringify(timing));
+    } finally {
+      await page.close();
+    }
+  });
+
   test("New simulation shows built-in choices while its full controls load", async () => {
     const page = await browser.newPage();
     try {
