@@ -123,7 +123,7 @@ export function utensil(name: Utensil): Pieces {
       food(p, .061, .096);
       break;
     case "spoon":
-      p.cylinder(0xb8874e, 0, -.046, 0, .0071, .0071, .186);
+      p.cylinder(0xb8874e, 0, -.031, 0, .0071, .0071, .216);
       p.round(0xb8874e, 0, -.135, 0, .019, .028, .008);
       break;
     case "plate": case "dish":

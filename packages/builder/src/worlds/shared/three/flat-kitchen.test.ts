@@ -93,8 +93,10 @@ describe.each([true, false])("kitchen grips, tall=%s", tall => {
   test.each([false, true])("the fingers wrap around each handle, clear of the jumper, phone=%s", async phone => {
     const skin = await gripMesh(tall, phone), material = new RawShaderMaterial(), tools = new Tools(material);
     try {
-      for (const [name, t] of [["knife", 0], ["knife", .5], ["spoon", 12], ["pan", 12], ["pan", 19], ["spoon", 21], ["pan", 21]] as const) {
-        const { axis, radius, place, data } = sample(name, t, tools, true), body = skin(data);
+      for (const [name, t] of [["knife", 0], ["knife", .5],
+        ["spoon", 8], ["spoon", 12], ["spoon", 19], ["spoon", 21], ["spoon", 26],
+        ["pan", 8], ["pan", 12], ["pan", 17.8], ["pan", 19], ["pan", 21], ["pan", 25], ["pan", 26]] as const) {
+        const { axis, radius, place, data, bend } = sample(name, t, tools, true), body = skin(data);
         const { places, bones } = skinned(body, { point: place });
         const torso = new Surface(places, body.index, i => bones[i]! < 6);
         const p = new Vector3(), on = new Vector3(), base = name === "pan" ? 0 : 24;
@@ -121,10 +123,11 @@ describe.each([true, false])("kitchen grips, tall=%s", tall => {
           }
         }
         const angles = nearest.slice(1, 5).map(v => v.angleTo(nearest[0]!) * 180 / Math.PI);
-        const message = name + " " + t + " " + JSON.stringify({ gap, depth, clearance, angles });
+        const message = name + " " + t + " " + JSON.stringify({ gap, depth, clearance, angles, bend });
+        if (name === "pan") assert.ok(bend < 25 && gap.every(d => d < .002) && angles.every(a => a > 90), message);
         if (name === "spoon") {
           assert.ok(exposed > .009 && gap[5]! < .001, message);
-          if (t === 12) assert.ok(lowest > .9 + .083 * hob.scale[0]! / metre + .12, message);
+          if (t === 12) assert.ok(lowest > .9 + .083 * hob.scale[0]! / metre + .15, message);
         }
         assert.ok(clearance > 0 && depth > -.002, message);
         assert.ok(gap[0]! < .005 && gap.slice(1).every(d => d < .003) && angles.filter(a => a > 90).length >= 3, message);
