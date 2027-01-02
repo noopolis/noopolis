@@ -137,11 +137,16 @@ export function pagedBackdrop(inner: Backdrop, workingMap: CityMap, options: Pag
         if (!pages.has(key)) start(key);
       }
       wanted.clear();
+      let advanced = false;
       for (const page of pages.values()) {
         if (page.state !== "indexing") continue;
         const source = page.backdrop.tiles;
         let done = !source.prepare;
-        while (!done && globalThis.performance.now() < deadline) done = source.prepare!();
+        // Even a spent frame gives the queue one step, shared across all indexing pages.
+        while (!done && (!advanced || globalThis.performance.now() < deadline)) {
+          advanced = true;
+          done = source.prepare!();
+        }
         if (!done) break;
         page.state = "ready";
         generation++;

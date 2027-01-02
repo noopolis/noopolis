@@ -134,6 +134,7 @@ export class MapTiles {
   get pending(): number { return this.waiting; }
   // Surveyed roofs use the same grid. Keep drawing each tile until its replacement is complete.
   refine(prepared: TileSource): void {
+    this.building.clear();
     this.current = prepared; this.replaced.surveyed = true;
     this.boxGeneration = NaN;
     for (const key of this.resident.keys()) if (!prepared.levels[Math.floor(key / LEVEL)]?.keepOnRoofChange) this.stale.add(key);
@@ -163,7 +164,7 @@ export class MapTiles {
       this.boxGeneration = generation;
       this.boxes.clear();
       this.street.length = 0;
-      this.building.clear();
+      this.building.invalidate(key => this.drawnFrom(key));
       for (const [key, held] of this.resident) if (held.from !== this.drawnFrom(key)) this.stale.add(key);
     }
     const tiles = new Set<MapTile>(), coverRanked: [number, number, number][] = [], later: number[] = [];

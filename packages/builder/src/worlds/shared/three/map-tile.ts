@@ -106,18 +106,30 @@ export class MapTile {
   }
 }
 
-type StepLevel = { build(column: number, row: number): TileData; buildInSteps?(column: number, row: number): WorkSteps<TileData>; buildFastInSteps?(column: number, row: number): WorkSteps<TileData> };
+type StepLevel = { drawnFrom?(column: number, row: number): unknown; build(column: number, row: number): TileData; buildInSteps?(column: number, row: number): WorkSteps<TileData>; buildFastInSteps?(column: number, row: number): WorkSteps<TileData> };
 
 /** A level's tile in its own steps, or in one when it builds a tile at once. */
 export const levelSteps = (level: StepLevel, column: number, row: number): WorkSteps<TileData> =>
   level.buildInSteps ? level.buildInSteps(column, row) : inOneStep(() => level.build(column, row));
 
+type TileWork = { key: number; steps: WorkSteps<TileData>; from: unknown };
+
 // The tiles a level builds in steps (`buildInSteps`), each picked up where the last frame's time ran out.
 export class TileBuilds {
-  private readonly running = new Map<number, WorkSteps<TileData>>();
+  private readonly running = new Map<number, TileWork>();
 
-  private partial: { key: number; steps: WorkSteps<TileData> } | undefined;
-  private finished: { key: number; data: TileData } | undefined;
+  private partial: TileWork | undefined;
+  private finished: { key: number; data: TileData; from: unknown } | undefined;
+
+  // An unrelated arrival must not restart a slow tile. Without a tag we cannot prove its drawing is unchanged.
+  invalidate(drawnFrom: (key: number) => unknown): void {
+    this.endSlice();
+    for (const [key, { from }] of this.running) {
+      if (from === undefined || from !== drawnFrom(key)) this.running.delete(key);
+    }
+    const done = this.finished;
+    if (done && (done.from === undefined || done.from !== drawnFrom(done.key))) this.finished = undefined;
+  }
 
   // Between paints, continue only the tile the latest frame ran out of time drawing.
   // Publication and eviction still happen together in the next frame.
@@ -127,7 +139,7 @@ export class TileBuilds {
     while (!spent()) {
       const next = active.steps.next();
       if (next.done) {
-        this.finished = { key: active.key, data: next.value };
+        this.finished = { key: active.key, data: next.value, from: active.from };
         this.running.delete(active.key);
         this.partial = undefined;
         return;
@@ -146,16 +158,19 @@ export class TileBuilds {
     }
     const stepFn = fast && level.buildFastInSteps ? level.buildFastInSteps : level.buildInSteps;
     if (!stepFn) return level.build(column, row);
-    let steps = this.running.get(key);
-    if (!steps) this.running.set(key, steps = stepFn.call(level, column, row));
+    let work = this.running.get(key);
+    if (!work) {
+      work = { key, steps: stepFn.call(level, column, row), from: level.drawnFrom?.(column, row) };
+      this.running.set(key, work);
+    }
     for (;;) {
-      const next = steps.next();
+      const next = work.steps.next();
       if (next.done) {
         this.running.delete(key);
         return next.value;
       }
       if (spent()) {
-        this.partial = { key, steps };
+        this.partial = work;
         return undefined;
       }
     }

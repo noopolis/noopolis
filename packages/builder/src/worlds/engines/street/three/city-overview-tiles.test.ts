@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CityOverview } from "../layout/city-overview-format.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { Backdrop, TileLevel } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
+import * as city from "./city-backdrop.ts";
 import { LAYERS } from "./city-ground-layers.ts";
 import { cutLine, overviewLevel } from "./city-overview-tiles.ts";
 import { pagedBackdrop, PAGES_FROM } from "./city-paged-backdrop.ts";
@@ -55,6 +56,25 @@ describe("paged backdrop", () => {
       reach: 500, land: new Float32Array(0), buildingsOf: () => [] };
   }
   const map = { bounds: [0, 384, 0, 384] } as unknown as CityMap;
+
+  it("indexes a waiting page one step at a time even when the frame has no time left", async () => {
+    const page = inner([]);
+    let steps = 0;
+    const build = vi.spyOn(city, "cityBackdrop").mockReturnValue({ ...page, tiles: { ...page.tiles, prepare: () => ++steps === 3 } });
+    try {
+      const { tiles } = pagedBackdrop(inner([]), map, { city: "buenos-aires", overview, working: ["0-0"], loadPage: async () => map });
+      const waiting = () => tiles.levels[2]!.pending!(5, 0);
+      expect(waiting()).toBe(true);
+      tiles.step!(0);
+      await Promise.resolve();
+      await Promise.resolve();
+      for (let i = 1; i <= 3; i++) {
+        tiles.step!(0);
+        expect(steps).toBe(i);
+        expect(waiting()).toBe(i < 3);
+      }
+    } finally { build.mockRestore(); }
+  });
 
   it("draws the working page through its own backdrop and loads another page only when a tile of it is wanted", async () => {
     const log: string[] = [], asked: string[] = [];
