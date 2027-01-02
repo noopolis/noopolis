@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { Box3, Euler, Quaternion, Vector3 } from "three";
+import { Box3, BufferGeometry, Mesh, Euler, Quaternion, Vector3 } from "three";
 import { armTurns, clothesOf, jointsOf, pressed, sitters, skinned, Surface, type Sitter } from "./flat-sit-test-support.ts";
 import type { HandProp } from "./flat-fingers.ts";
-import { bookFrame, makeProp, propFrame, propMatrix } from "./flat-props.ts";
+import { bookFrame, bookSupport, makeProp, propFrame, propMatrix } from "./flat-props.ts";
 import { restLegLength, restSkeleton, type SeatSurfaces } from "../layout/index.ts";
 import { handContact } from "./flat-hand-data.ts";
 import { poseResident } from "./flat-rig.ts";
@@ -103,25 +103,44 @@ test("the elbows follow the hands smoothly as they hold the controller", () => {
   }
 });
 
-test("the open book follows both wrists while the reader stands and turns", () => {
+test("a parked book rests on the local fold and drops to the pad on wash day", () => {
+  const book = makeProp("book").mesh(undefined as never);
+  const pad = new Mesh(new BufferGeometry().setFromPoints([new Vector3(0, .53, 0)]));
+  const sheet = new Mesh(new BufferGeometry().setFromPoints([new Vector3(.06, .61, .04), new Vector3(.2, .75, .3)]));
+  book.matrixWorld.copy(propMatrix(bookFrame(propFrame("book", 0, mattressTop), 1, 0)));
+  for (const cloth of [pad, sheet]) cloth.matrixWorld.makeTranslation(.35, 0, .036);
+  assert.ok(Math.abs(bookSupport(book, pad, sheet) - .629) < .001);
+  assert.ok(Math.abs(bookSupport(book, pad) - .549) < .001);
+});
+
+test("the outer hand takes the book to its corner before it lets go", () => {
   const measures = { armZ: .118, legZ: .051, legR: .049, tune: .095 };
   const rest = restSkeleton("seated", measures), data = new Int16Array(67 * 8);
   const metre = .59;
-  for (const tall of [false, true]) for (let tick = 0; tick <= 24; tick++) {
-    const surfaces = { seat: .31, floor: .022, settled: tick / 24, stand: [.24, 0, -.09], facing: [.8, 0, .6] } satisfies SeatSurfaces;
-    const frame = bookFrame(propFrame("book", 0, mattressTop), surfaces, metre, tall);
+  for (const tall of [false, true]) for (let tick = 0; tick <= 60; tick++) {
+    const surfaces = { seat: .31, floor: .022, settled: 1, stand: [.24, 0, -.09], facing: [.8, 0, .6] } satisfies SeatSurfaces;
+    const side = tall ? -1 : 1;
+    const frame = bookFrame(propFrame("book", 0, mattressTop), side, tick / 24);
+    if (tick <= 10) {
+      assert.ok(Math.abs(frame.x * side - .35) < .001);
+      assert.ok(frame.y > mattressTop && frame.y < mattressTop + .07);
+      assert.ok(frame.tilt === 0);
+    }
+    if (tick === 0) assert.deepEqual(frame.bookGrip, [0, 0]);
+    if (tick === 60) assert.deepEqual(frame.bookGrip, [1, 1]);
     const size = poseResident(data, {
       id: "reader", character: "", measures, rest, legs: restLegLength(rest), metre, time: 0,
       surfaces, fittedHands: true, fittedSeat: true, blink: false, talk: 0, prop: "book", frame,
     }, tall) / metre;
     const turn = new Quaternion().setFromEuler(new Euler(frame.tilt, frame.yaw, 0, "YXZ"));
     for (const left of [false, true]) {
+      if (frame.bookGrip![left ? 0 : 1] !== 1) continue;
       const grip = handContact(tall, left ? "bookLeft" : "bookRight")!;
       const goal = new Vector3(...grip.propFromWrist.position).multiplyScalar(size).applyQuaternion(turn)
         .add(new Vector3(-frame.x, frame.y + surfaces.floor / metre, frame.z));
       const wrist = new Vector3().fromArray(data, (left ? 11 : 35) * 8 + 4).multiplyScalar(size * 4 / 32767);
       assert.ok(goal.distanceTo(wrist) < .001, JSON.stringify({ tall, tick, left, goal, wrist }));
     }
-    if (!tick) assert.ok(frame.y > 1.1 && frame.z > .55);
+
   }
 });

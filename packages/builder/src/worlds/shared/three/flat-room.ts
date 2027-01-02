@@ -1,3 +1,4 @@
+import { bookSupport } from "./flat-props.ts";
 import { Scene, type Camera, type Mesh, type Object3D, type RawShaderMaterial, type WebGLRenderer } from "three";
 import { linenAt, linenFrame, type LinenState, type OpenFlat } from "../layout/index.ts";
 import type { BodyTraffic } from "./body-parts.ts";
@@ -26,6 +27,7 @@ class Bed {
   readonly sheet: Fabric;
   readonly basket: Fabric;
   private rest = "";
+  readonly support = new Map<string, number>();
   private readonly width: number;
 
   private readonly rise: number;
@@ -56,6 +58,7 @@ class Bed {
     const changed = rest !== this.rest;
     if (changed) {
       this.rest = rest;
+      this.support.clear();
       this.pad.update(write => {
         const point = this.raised(write); mattress(point, width, loads, state.gather); pillows(point, loads, width, state.straight); });
       if (state.plan.habit === "wash") this.basket.update(point => laundry(point, width, state));
@@ -283,6 +286,13 @@ export class FlatRoom {
       const waiting = (stage === "making" || stage === "fresh" || stage === "stripping") && !this.tasks.tending.has(plan.keeper.id);
       const still = waiting ? linenAt(plan, (stage === "fresh" ? plan.replace : plan.start) - .1) : state;
       bed.emit(list, still, this.asleep, this.seconds);
+      for (const berth of plan.berths) {
+        const book = this.tasks.parkedBooks.get(berth.id);
+        if (!book) continue;
+        const height = bed.support.get(berth.id) ?? bookSupport(book, bed.pad.mesh, list.includes(bed.sheet.mesh) ? bed.sheet.mesh : undefined);
+        bed.support.set(berth.id, height);
+        book.matrixWorld.elements[13] = height;
+      }
     }
   }
 
