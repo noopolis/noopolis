@@ -3,36 +3,40 @@ import type { AncientLook } from "./ancient-orders.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { cityById } from "./city-registry.ts";
 import { ancientPaint, inFootprint, type CitySolids, type Point2, type AncientFinish, type AncientPaint, type GardenFinish, type AncientPalette, type AncientPart, type BuildingFinishes } from "../../../shared/layout/index.ts";
-import { pompeiiBuildings, pompeiiFinishSites, pompeiiPalette } from "./skin-pompeii-materials.ts";
-import { romeBuildings } from "./skin-rome-materials.ts";
+import { cityBuildingMaterials } from "#city-materials";
+import type { CityBuildingMaterials } from "./city-materials.ts";
 
 export type { AncientPart, BuildingFinishes };
 
-export interface AncientFinishes {
+export interface AncientFinishes extends Partial<CityBuildingMaterials> {
   profile: 1 | 2 | 3;
   cartGaugeM?: number;
   lavaFootStreets?: readonly string[];
   // The lanes through the city gates carry the paving of the roads they join, with a kerb along the piers.
   pavedGateLanes?: boolean;
-  buildings?: ReadonlyMap<string, BuildingFinishes>;
-  sites?: readonly (readonly [string, number, number])[];
-  defaults?: BuildingFinishes;
   foundation?: AncientFinish;
   /** What the walls round gardens and yards are made of, one of these each. */
   gardenWalls?: readonly GardenFinish[];
 }
 
 const finishes: Readonly<Record<string, AncientFinishes>> = {
-  rome: { profile: 1, buildings: romeBuildings, pavedGateLanes: true, gardenWalls: ["gardenPlaster", "gardenTufa", "gardenPlaster", "gardenBrick"] },
+  rome: { profile: 1, pavedGateLanes: true, gardenWalls: ["gardenPlaster", "gardenTufa", "gardenPlaster", "gardenBrick"] },
   athens: { profile: 2 },
   pompeii: {
     // Via del Foro has its own surveyed pedestrian kerb. Do not mirror it or add a second row.
     profile: 3, cartGaugeM: 1.35, lavaFootStreets: ["Via Marina", "Via dell'Abbondanza"],
-    buildings: pompeiiBuildings, sites: pompeiiFinishSites, defaults: { palette: pompeiiPalette }, foundation: "incertum",
+    foundation: "incertum",
   },
 };
 
-export const ancientFinishes = (city: string): AncientFinishes | undefined => finishes[city];
+export function ancientFinishes(city: string): AncientFinishes | undefined {
+  const profile = finishes[city];
+  if (profile && !profile.buildings) {
+    const materials = cityBuildingMaterials(city);
+    if (materials) Object.assign(profile, materials);
+  }
+  return profile;
+}
 
 const positions = new Map<string, { key: string; at: Point2 }[]>();
 

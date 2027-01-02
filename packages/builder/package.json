@@ -93,6 +93,26 @@
   "imports": {
     "#registry": "./scripts/marketplace.js",
     "#picks": "./scripts/marketplace-picks.js",
+    "#city-landmark-builders": {
+      "browser": "./src/worlds/engines/street/layout/city-landmark-builders-browser.ts",
+      "default": "./src/worlds/engines/street/layout/city-landmark-builders.ts"
+    },
+    "#load-city-landmarks": {
+      "browser": "./src/worlds/engines/street/layout/city-landmark-builders-browser.ts",
+      "default": "./src/worlds/engines/street/layout/city-landmark-load-node.ts"
+    },
+    "#city-map-patches": {
+      "browser": "./src/worlds/engines/street/layout/city-map-patches-browser.ts",
+      "default": "./src/worlds/engines/street/layout/city-map-patches-node.ts"
+    },
+    "#pompeii-visit-fixtures": {
+      "browser": "./src/worlds/engines/street/layout/pompeii-visit-fixtures-browser.ts",
+      "default": "./src/worlds/engines/street/layout/pompeii-visit-fixtures.ts"
+    },
+    "#city-materials": {
+      "browser": "./src/worlds/engines/street/layout/city-materials-browser.ts",
+      "default": "./src/worlds/engines/street/layout/city-materials-node.ts"
+    },
     "#city-maps": {
       "browser": "./src/worlds/engines/street/layout/city-maps-browser.ts",
       "default": "./src/worlds/engines/street/layout/city-maps-node.ts"

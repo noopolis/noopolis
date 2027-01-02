@@ -45,6 +45,7 @@ const assetSpecs: Readonly<Record<string, CityAssetSpec>> = {
 
 const loaded = new Map<string, CityMapFiles>(), pending = new Map<string, Promise<CityMapFiles>>();
 
+export const cityMapFilesSynchronous = false;
 export const cityMapFiles = (id: string): CityMapFiles | undefined => loaded.get(cityFolder(id));
 
 // The texts a worker was handed. It gets each once and cannot read the document, so they stay when a map is let go.

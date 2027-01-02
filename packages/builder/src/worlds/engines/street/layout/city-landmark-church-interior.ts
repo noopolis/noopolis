@@ -3,10 +3,12 @@
 // facing the pulpit, the organ on its gallery against the west wall, and at the Oude Kerk the screened choir at the
 // east end, at the Westerkerk Rembrandt's memorial. Fixtures in the plan frame about its origin, heights above the
 // floor, as footprint-floor.ts draws them.
-import { citySolids, type CitySolids, inFootprint, placeFixture, toPlan } from "../../../shared/layout/index.ts";
+import { citySolids, type CitySolids, inFootprint, orientedBox, placeFixture, ringArea, toPlan } from "../../../shared/layout/index.ts";
 import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { lathe } from "./amsterdam-landmark-kit.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
+import type { MapBuilding } from "./city-map-data.ts";
+import type { LandmarkPlan } from "./city-landmark-types.ts";
 import type { LandmarkLook } from "./skin-amsterdam-landmarks.ts";
 
 export interface ChurchInterior {
@@ -153,4 +155,28 @@ function organCase(m: CitySolids, [x, z]: Point2, east: number, width: number, t
     const panel: Point3[] = [[face, y, zz - .45], [face + east * .25, y, zz + .45], [face + east * .25, top * .85, zz + .45], [face, top * .85, zz - .45]];
     m.face(panel, color, .95);
   }
+}
+
+// The span of some parts across an axis: from, to.
+export function spanAcross(pieces: readonly MapBuilding[], [ux, uz]: Point2): [number, number] {
+  const values = pieces.flatMap((p) => (p.rings[0] ?? []).map(([x, z]) => -x * uz + z * ux));
+  return [Math.min(...values), Math.max(...values)];
+}
+export const pointAcross = ([ux, uz]: Point2, at: Point2, v: number): Point2 => {
+  const now = -at[0] * uz + at[1] * ux;
+  return [at[0] - uz * (v - now), at[1] + ux * (v - now)];
+};
+
+// A hall church's plan: its nave (the largest gabled part) sets the axis, its body (the largest part standing) the
+// hall's width, and the organ stands at the west end of the hall.
+/** A hall church's plan: its nave the hall along the church's axis, the organ at its west end and the given furnishing. */
+export function hallChurch(pieces: readonly MapBuilding[], b: MapBuilding, eave: number, church: Omit<LandmarkPlan, "axis" | "hall" | "eave" | "fixtures">,
+  furnish: Omit<ChurchInterior, "organ" | "pillars">): LandmarkPlan {
+  const largest = (list: readonly MapBuilding[]): MapBuilding | undefined => [...list].sort((p, q) => ringArea(q.rings[0] ?? []) - ringArea(p.rings[0] ?? []))[0];
+  const nave = largest(pieces.filter((p) => p.roof === "gabled")), body = largest(pieces.filter((p) => p.top > 3)) ?? b;
+  const axis = orientedBox((nave ?? body).rings[0] ?? []).u, [lo, hi] = spanAcross([body], axis), through = pointAcross(axis, body.centre, (lo + hi) / 2);
+  const ends = (body.rings[0] ?? []).map(([x, z]) => x * axis[0] + z * axis[1]), west = axis[0] >= 0 ? Math.min(...ends) : Math.max(...ends);
+  const along = through[0] * axis[0] + through[1] * axis[1], organ: Point2 = [through[0] + axis[0] * (west - along + Math.sign(along - west) * .5),
+    through[1] + axis[1] * (west - along + Math.sign(along - west) * .5)];
+  return { ...church, eave, axis, hall: { width: hi - lo - .1, through }, fixtures: (frame) => churchFixtures(frame, { ...furnish, organ, pillars: (hi - lo) * .24 }) };
 }

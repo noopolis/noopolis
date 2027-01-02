@@ -5,14 +5,8 @@ import type { FloorFixtures, InteriorFinish, PlaceFrame } from "../../../shared/
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { room } from "./city-map-rooms.ts";
 import { findCityById } from "./city-registry.ts";
-import {
-  matchPlodCivicSpec, openReconstructedCivicFixtures, plodCivicFixtures,
-} from "./pompeii-civic-plod-plans.ts";
+import { pompeiiVisitFixtures } from "#pompeii-visit-fixtures";
 import { pompeiiForumHallFinish, pompeiiMacellumFinish, pompeiiSacredFinish } from "./pompeii-sacred-civic-kit.ts";
-import { sanctuaryVisitFixtures } from "./pompeii-sacred-district-interiors.ts";
-import {
-  pompeiiOpenLotFixtures, pompeiiReconstructedWorkshopFixtures, pompeiiWallTowerFixtures,
-} from "./pompeii-towers-lots-interiors.ts";
 import { VIII725_RECORD_IDS, VIII725_WHAT, isViii725 } from "./pompeii-sacred-titles.ts";
 import { pompeiiWorkOpenFinish } from "./pompeii-work-leisure-kit.ts";
 import { pompeiiInteriorFinishes } from "./skin-pompeii-interiors.ts";
@@ -187,23 +181,24 @@ function romanNamedSubtype(b: MapBuilding, storeys: number, pompeii: boolean): R
 /** Room program, spare-room generator and period floor finish for any non-landmark Roman map visit. */
 export function romanPlanOf(b: MapBuilding, storeys: number, area: number, map?: CityMap): RomanVisitPlan {
   const pompeii = map?.city === "pompeii";
+  const fixtures = pompeii ? pompeiiVisitFixtures() : undefined;
   if (b.use === "ruin") {
     const tower = /^torre\b|tower/i.test(b.name ?? "");
-    if (pompeii && map) {
+    if (fixtures && map) {
       return tower
         ? {
           floors: [[], []], storeys: 2, fill: false, openFloors: [0, 1], noStubs: true,
           what: "A Pompeii city-wall defensive tower (multi-storey guard chamber and rampart floor)",
           spare: () => room("custom", ""),
           finish: pompeiiWorkOpenFinish,
-          fixtures: pompeiiWallTowerFixtures(map, b),
+          fixtures: fixtures.pompeiiWallTowerFixtures(map, b),
         }
         : {
           floors: [[]], storeys: 1, fill: false, openFloors: [0], noStubs: true,
           what: "An open Pompeii lot or unexcavated urban enclosure",
           spare: () => room("custom", ""),
           finish: pompeiiWorkOpenFinish,
-          fixtures: pompeiiOpenLotFixtures(map, b),
+          fixtures: fixtures.pompeiiOpenLotFixtures(map, b),
         };
     }
     return tower
@@ -220,8 +215,8 @@ export function romanPlanOf(b: MapBuilding, storeys: number, area: number, map?:
         finish: pompeiiWorkshopFinish,
       };
   }
-  if (pompeii && b.use === "civic") {
-    const plod = matchPlodCivicSpec(b);
+  if (fixtures && b.use === "civic") {
+    const plod = fixtures.matchPlodCivicSpec(b);
     if (plod) {
       return {
         floors: [[]],
@@ -229,7 +224,7 @@ export function romanPlanOf(b: MapBuilding, storeys: number, area: number, map?:
         what: plod.what,
         spare: pompeiiCivicSpare,
         finish: pompeiiForumHallFinish,
-        fixtures: plodCivicFixtures(plod, b),
+        fixtures: fixtures.plodCivicFixtures(plod, b),
       };
     }
     const unexcavatedPrecinct = area >= 180;
@@ -241,7 +236,7 @@ export function romanPlanOf(b: MapBuilding, storeys: number, area: number, map?:
         : "A single-space Pompeian civic hall (reconstructed)",
       spare: pompeiiCivicSpare,
       finish: pompeiiForumHallFinish,
-      fixtures: openReconstructedCivicFixtures(b, unexcavatedPrecinct),
+      fixtures: fixtures.openReconstructedCivicFixtures(b, unexcavatedPrecinct),
     };
   }
   const named = b.use !== "house" && b.use !== "church" ? romanNamedSubtype(b, storeys, pompeii) : undefined;
@@ -305,7 +300,7 @@ export function romanPlanOf(b: MapBuilding, storeys: number, area: number, map?:
         finish: pompeiiCivicFinish,
       };
     case "church":
-      if (pompeii && area >= 14) {
+      if (fixtures && area >= 14) {
         const viii725 = map !== undefined && isViii725(map, b);
         return {
           floors: [[]],
@@ -313,7 +308,7 @@ export function romanPlanOf(b: MapBuilding, storeys: number, area: number, map?:
           what: viii725 ? VIII725_WHAT : "A Roman podium sanctuary with forecourt altar and cella",
           spare: sanctuarySpare,
           finish: pompeiiSacredFinish,
-          fixtures: (frame) => sanctuaryVisitFixtures(frame, viii725 ? VIII725_RECORD_IDS : undefined),
+          fixtures: (frame) => fixtures.sanctuaryVisitFixtures(frame, viii725 ? VIII725_RECORD_IDS : undefined),
         };
       }
       if (pompeii) {
@@ -332,13 +327,13 @@ export function romanPlanOf(b: MapBuilding, storeys: number, area: number, map?:
         finish: pompeiiCivicFinish,
       };
     case "works":
-      if (pompeii && map) {
+      if (fixtures && map) {
         return {
           floors: [[]], storeys: 1, fill: false, openFloors: [0], noStubs: true,
           what: "A reconstructed Pompeii craft officina",
           spare: () => room("custom", ""),
           finish: pompeiiWorkOpenFinish,
-          fixtures: pompeiiReconstructedWorkshopFixtures(map, b),
+          fixtures: fixtures.pompeiiReconstructedWorkshopFixtures(map, b),
         };
       }
       return {

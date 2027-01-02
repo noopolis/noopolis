@@ -3,7 +3,7 @@
 // draws the exterior and, when the building is opened, lays its floors out by its own program, its great hall as the
 // plan's spine (amsterdam-landmark-builders.ts).
 import { inFootprint } from "../../../shared/layout/index.ts";
-import { landmarkBuilders } from "./city-landmark-builders.ts";
+import { landmarkBuilders } from "#city-landmark-builders";
 import type { MapLandmark, ShedFrame } from "./city-landmark-types.ts";
 import { measuredCity } from "./city-data-choice.ts";
 import { areasOn } from "./city-map-area.ts";

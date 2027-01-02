@@ -1,6 +1,6 @@
 // St. Marienkirche as a landmark: its exterior (berlin-landmark-marienkirche.ts) and, opened, a Gothic hall church
 // inside: the nave from the organ under the tower to the choir, round pillars, pews, the pulpit and the Totentanz.
-import { hallChurch } from "./amsterdam-landmark-builders.ts";
+import { hallChurch } from "./city-landmark-church-interior.ts";
 import { drawMarienkirche, MARIENKIRCHE_EAVE, MARIENKIRCHE_TOP, marienkircheParts } from "./berlin-landmark-marienkirche.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import { room } from "./city-map-rooms.ts";

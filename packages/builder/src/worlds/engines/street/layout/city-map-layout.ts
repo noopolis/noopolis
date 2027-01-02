@@ -9,7 +9,7 @@ import { mapHouseholds, sharedHome, type Flat } from "./city-map-flats.ts";
 import { homeShape, homeSite, shapeOf } from "./city-map-home-shape.ts";
 import { typologyOf } from "./city-map-homes.ts";
 import { servicePlace } from "./pompeii-house-plan.ts";
-import { domusCutawayOverrides, pompeiiStreetDoor } from "./pompeii-house-cutaway.ts";
+import { pompeiiVisitFixtures } from "#pompeii-visit-fixtures";
 import { ancientCourtyardFixtures } from "./ancient-domus-fixtures.ts";
 import { cityMapFor } from "./city-map-crop.ts";
 import type { CityMap, MapBuilding, MapWay } from "./city-map-data.ts";
@@ -184,7 +184,7 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
       const living = rooms.findIndex(r => r.type === "living"), kitchen = rooms.findIndex(r => r.type === "kitchen");
       if (living >= 0 && kitchen > living) [rooms[living], rooms[kitchen]] = [rooms[kitchen]!, rooms[living]!];
     }
-    const domusCut = domusCutawayOverrides(map, site.building);
+    const domusCut = map.city === "pompeii" ? pompeiiVisitFixtures().domusCutawayOverrides(map, site.building) : undefined;
     const fixtures = domusCut?.fixtures ?? (home && site.building && site.building.rings.length > 1
       && cityStreetscape(map.city)?.buildingDressing === "classical-masonry"
       ? ancientCourtyardFixtures(site.building.rings.slice(1)) : home?.fixtures);
@@ -257,7 +257,7 @@ function layOutMap(project: Society, city: City, map: CityMap, oldStops = false)
     const centre = ringCentre(ring);
     const landmark = site.building ? mapLandmark(map, site.building) : undefined;
     const service = servicePlace(map.city,site.building,place.id);
-    const houseDoor = !service && !landmark?.entry ? pompeiiStreetDoor(map, site.building) : undefined;
+    const houseDoor = map.city === "pompeii" && !service && !landmark?.entry ? pompeiiVisitFixtures().pompeiiStreetDoor(map, site.building) : undefined;
     const entry = service?.door ?? landmark?.entry?.(map, site.building!) ?? houseDoor;
     const curb = entry ? pinWalk(entry) : pinWalk(centre, ring.length > 40 ? ring.filter((_, i) => i % 4 === 0) : ring);
     if (!curb) continue;
