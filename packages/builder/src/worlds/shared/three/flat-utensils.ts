@@ -1,3 +1,4 @@
+import { vegetable } from "./flat-bites.ts";
 // One immutable mesh per movable object. Never build or upload the component shapes during motion.
 import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Matrix3, Matrix4, Mesh, Vector2, Vector3,
   type Object3D, type RawShaderMaterial } from "three";
@@ -63,6 +64,7 @@ export class Pieces {
   tint(i: number, r: number, g: number, b: number): void {
     this.rgb[i * 3] = r; this.rgb[i * 3 + 1] = g; this.rgb[i * 3 + 2] = b;
   }
+  get vertices() { return this.xyz.length / 3; }
   get count(): number { return this.indices.length; }
 
   // Pack fixed groups into one indexed draw. Each group can keep its own placement frame.
@@ -90,10 +92,11 @@ export class Pieces {
   }
 }
 
-export function food(p: Pieces, height: number, radius: number, x = 0, z = 0, count = 21) {
-  for (let i = 0; i < count; i++) {
-    const r = Math.sqrt(i / count) * radius, tint = [0xba4627, olive, 0xe9a03c, 0xf2da9e][i % 4]!;
-    p.round(tint, x + r * Math.cos(i * 2.4), height, z + r * Math.sin(i * 2.4), .018, .012, .012, i);
+export function food(p: Pieces, height: number, radius: number, x = 0, z = 0, count = 21, reverse = false) {
+  for (let j = 0; j < count; j++) {
+    const i = reverse ? count - 1 - j : j;
+    const point = vegetable(i, radius, count), tint = [0xba4627, olive, 0xe9a03c, 0xf2da9e][i % 4]!;
+    p.round(tint, x + point.x, height, z + point.z, .018, .012, .012, i);
   }
 }
 

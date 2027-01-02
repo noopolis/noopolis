@@ -228,7 +228,7 @@ class Resident {
       { inks }, 1, still, still, 0, 0, 0);
     rows.send();
     this.wearer = { id: draw.id, character: draw.character, data: this.data, at, ahead: turn[0]!, across: turn[1]!, size: this.size,
-      blink: draw.blink && !draw.sleep, lids: draw.sleep ? heavyLids(draw.sleep.exit) : 0, asleep: !!draw.sleep && draw.blink, sees: draw.sees, heed: draw.heed?.amount ?? 0, busy: !!draw.grip || !!draw.targets?.palms, talk: draw.talk, rims: this.wearing && fittedRims, gone: this.headless, tone: this.tone };
+      blink: draw.blink && !draw.sleep, lids: draw.sleep ? heavyLids(draw.sleep.exit) : 0, asleep: !!draw.sleep && draw.blink, sees: draw.sees, heed: draw.heed?.amount ?? 0, busy: !!draw.grip || !!draw.targets?.palms, talk: draw.talk, bite: draw.frame?.bite, rims: this.wearing && fittedRims, gone: this.headless, tone: this.tone };
     return rows.mesh;
   }
 

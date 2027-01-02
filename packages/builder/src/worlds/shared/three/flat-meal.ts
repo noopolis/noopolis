@@ -12,15 +12,15 @@ const paths = [
     [1.071, 0.416, -2.22, -0, 780, 479, -0.745, -0.013],
     [1.31, 0.337, -2.138, -1, 872, 418, -0.746, -0.102],
     [1.665, 0.183, -2.079, -2, 964, 350, -0.538, -0.237],
-    [1.915, -0.064, -2.205, -2, 1056, 277, -0.368, -0.248],
-    [2.301, -0.374, -2.595, -3, 1148, 197, -0.38, -0.249],
+    [2.091, -.1, -2.044, -1, 1043, 265, -.438, -.251],
+    [2.271, -.102, -2.703, -1, 1131, 181, -.336, -.249],
   ],
   [
     [1.342, 0.445, -2.009, -0, 780, 479, -0.714, -0.043],
     [1.649, 0.325, -1.99, -1, 873, 432, -0.674, -0.15],
     [1.924, 0.141, -2.127, -1, 967, 378, -0.579, -0.224],
-    [2.072, -0.064, -2.299, -2, 1060, 318, -0.467, -0.248],
-    [2.337, -0.388, -2.777, -3, 1153, 252, -0.469, -0.241],
+    [2.236, -.1, -2.184, -1, 1047, 306, -.534, -.241],
+    [2.282, -.102, -2.836, -1, 1136, 236, -.411, -.249],
   ],
 ] as const;
 const forward = new Vector3(1, 0, 0);
@@ -42,7 +42,7 @@ export function seatedWork(sample: BodySample, tall: boolean, prop: "fork" | "la
     sample.elbows = [new Vector3(.14, -1, -.25), new Vector3(-.14, -1, -.25)];
     return keys;
   }
-  const time = (seconds + (tall ? 2.4 : 0)) % (tall ? 6.7 : 6);
+  const time = seconds % (tall ? 6.7 : 6);
   const bite = smooth(1.3, 2.65, time) - smooth(3.05, 4.65, time);
   const press = smooth(.25, .92, time) - smooth(.92, 1.3, time);
   const lift = bite + (1 - bite) * .09 * (1 - press);
@@ -59,7 +59,7 @@ export function seatedWork(sample: BodySample, tall: boolean, prop: "fork" | "la
   centre.x += value(3) * scale + (food?.x ?? 0) * contact;
   centre.y += value(4) * scale + ((food?.y ?? .780) - .780) * contact;
   centre.z += value(5) * scale + reach * contact;
-  lean(sample, .367 + reach * contact, weight);
+  lean(sample, .367 + (reach + .002) * contact, weight);
   sample.elbows![1].lerp(new Vector3(value(6), -1, value(7)), weight);
   sample.wrists![1].held = { key: "fork", centre: centre.clone().divideScalar(size), rotation, grip: handContact(tall, "fork")!.propFromWrist, weight: 1 };
   return { x: -centre.x, y: centre.y, z: centre.z, yaw, tilt, roll, width: 0, lift: 0, reach: 0 };

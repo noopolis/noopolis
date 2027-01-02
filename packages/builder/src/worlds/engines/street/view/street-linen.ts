@@ -38,6 +38,7 @@ export function streetLinen(project: Society, schedule: Schedule) {
   const lockdown = coupleFlat(project);
   const homes = new Map<string, string>();
   const partners = sleepPartners(project);
+  const spans = new Map<string, { start: number; end: number }>();
   const seats: SeatProgress = new Map();
   let near = false, diningUnit = 0;
   let previous: readonly PlacedBed[] | undefined, previousDay = -1, seed: string | undefined;
@@ -77,7 +78,10 @@ export function streetLinen(project: Society, schedule: Schedule) {
     }
     const elapsed = frame.renderTick * (frame.tickSeconds ?? 60) / 60;
     const day = Math.round(((project.liveSession?.startMinute ?? 0) + elapsed - minute) / 1440);
-    if (previous !== beds || day !== previousDay) planFloor(beds, day);
+    if (previous !== beds || day !== previousDay) {
+      spans.clear();
+      planFloor(beds, day);
+    }
     if (!plans.length) { delete cut.flat; return; }
     const fixtures = cut.inside?.fixtures ?? [];
     diningUnit = fixtures.find(f => f.name === "cooker-60")?.scale[1] ?? 0;
@@ -98,6 +102,23 @@ export function streetLinen(project: Society, schedule: Schedule) {
       return state;
     });
     cut.flat = { beds: states, fixtures, near, preload, lockdown, ...(residents && { residents: true }), floor: cut.inside, eye: camera.perspective?.eye };
+    if (near && lockdown) {
+      const now = minute + (frame.daylight ? 0 : (frame.renderTick - frame.tick) * (frame.tickSeconds ?? 60) / 60);
+      const meals = new Map<string, { elapsed: number; duration: number }>();
+      for (const [id, home] of homes) {
+        let span = spans.get(id);
+        if (!span || now < span.start || now >= span.end) {
+          const eating = (m: number) => schedule.housePhase(home, (m + 1440) % 1440, id) === "eat";
+          let start = Math.floor(now), end = start + 1;
+          if (!eating(start)) continue;
+          while (end - start < 1440 && eating(start - 1)) start--;
+          while (end - start < 1440 && eating(end)) end++;
+          spans.set(id, span = { start, end });
+        }
+        meals.set(id, { elapsed: (now - span.start) * 60, duration: (span.end - span.start) * 60 });
+      }
+      cut.flat.meals = meals;
+    }
     if (near) cut.flat.night = { minute: day * 1440 + minute, seed: project.worldFiles?.Simfile ? seed! : "home", partners };
     if ((lockdown || residents) && near) {
       const night = new Set<string>();

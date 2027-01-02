@@ -74,7 +74,13 @@ for (const tall of [false, true]) {
           const turn = new Quaternion().setFromEuler(new Euler(frame.tilt, frame.yaw, -frame.roll!, "YXZ"));
           const centre = new Vector3(-frame.x, frame.y, frame.z);
           const tip = new Vector3(0, 0, .1055).applyQuaternion(turn).add(centre);
-          const mouth = new Vector3(-.003, .102, .133).applyQuaternion(q(54)).add(neck).multiplyScalar(size);
+          // Centre of the opening with the jaw down, below the resting upper lip.
+          const mouth = new Vector3(-.001, .082, .131).applyQuaternion(q(54)).add(neck).multiplyScalar(size);
+          if (time === 2.75) {
+            expect(Math.abs(frame.tilt)).toBeLessThan(.12);
+            expect(mouth.y - wrist.y * size).toBeGreaterThan(.05);
+            expect(mouth.x - wrist.x * size).toBeGreaterThan(.10);
+          }
           lips = Math.min(lips, tip.distanceTo(mouth));
           const tine = new Vector3(.012, .002, 0).applyQuaternion(turn).add(tip);
           food = Math.min(food, tine.distanceTo(target));

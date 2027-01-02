@@ -17,7 +17,7 @@ import { Stage } from "./stage.ts";
 export interface Wearer {
   readonly id: string; readonly character: string; readonly data: Int16Array;
   readonly at: ArrayLike<number>; readonly ahead: number; readonly across: number; readonly size: number;
-  readonly blink: boolean; readonly asleep: boolean; readonly busy: boolean; readonly talk: number;
+  readonly blink: boolean; readonly asleep: boolean; readonly busy: boolean; readonly talk: number; readonly bite?: number | undefined;
   /** How far sleep holds the lids down, what they look at (in the world) and how much they turn to the other one, 0 to 1. */
   readonly lids?: number; readonly sees?: readonly number[] | undefined; readonly heed?: number;
   /** The rims of their glasses on the body at rest: half the distance, height, depth, radius. */
@@ -153,7 +153,7 @@ class RealHead {
     let look: Look | undefined;
     const heed = w.heed ?? 0, thing = w.sees && !w.asleep ? toward(new Vector3(...w.sees), 9, false) : undefined;
     if (!w.asleep && (heed > .35 || !thing || this.face.glances(seconds))) for (const other of others) if (other !== this) look ??= toward(other.eyes.clone(), 4.5, true);
-    this.face.update({ seconds, blink: w.blink, asleep: w.asleep, talk: w.talk, busy: w.busy && heed < .35, look: look ?? thing, lids: w.lids });
+    this.face.update({ seconds, blink: w.blink, asleep: w.asleep, talk: w.talk, bite: w.bite, busy: w.busy && heed < .35, look: look ?? thing, lids: w.lids });
     const own = new Matrix4().extractRotation(this.place).invert(), light = headLight(uniforms, this.eyes.toArray(), (d) => new Vector3(...d).applyMatrix4(own).toArray(), w.size);
     if (w.asleep) light.ground = [light.ground[0] * .6, light.ground[1] * .6, light.ground[2] * .6]; // the pillow takes much of the light from below
     this.way.fromArray(light.way);

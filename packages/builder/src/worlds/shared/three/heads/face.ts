@@ -13,6 +13,7 @@ export interface Look { side: number; up: number; close: number; kind: boolean }
 export interface FaceInput {
   seconds: number; blink: boolean; asleep: boolean; talk: number; busy: boolean;
   look: Look | undefined;
+  bite?: number | undefined;
   /** How far sleep holds the lids down, 0 to 1. */
   lids?: number | undefined;
 }
@@ -27,7 +28,7 @@ export class Face {
   /** Whether they look up from what they do for a moment, about once in five looks. */
   glances(seconds: number): boolean { return noise(Math.floor(seconds / 3.1 + this.seed * .37), this.seed + 3) < .2; }
 
-  update({ seconds, blink, asleep, talk, look, busy, lids = 0 }: FaceInput): void {
+  update({ seconds, blink, asleep, talk, look, busy, bite = 0, lids = 0 }: FaceInput): void {
     const passed = this.last === undefined ? Infinity : Math.abs(seconds - this.last), W = this.weights;
     this.last = seconds;
     const jump = Math.floor(seconds * (busy ? .9 : 1.5) + this.seed * 7), small = (n: number): number => (noise(jump, this.seed + n) - .5) * (busy ? 5 : 3.4);
@@ -42,7 +43,8 @@ export class Face {
     this.wide += ((look?.kind && !lids ? .22 : .05) - this.wide) * Math.min(1, passed * 2);
     // One sound glides into the next. The order comes from the seed.
     const at = seconds * RATE, i = Math.floor(at), pick = (n: number) => SOUNDS[Math.floor(noise(n, this.seed + 5) * SOUNDS.length)]!, a = pick(i), b = pick(i + 1), k = ease(at - i), s = this.speech;
-    const [jaw, round, narrow, spread, shut, under] = a.map((v, n) => (v + (b[n]! - v) * k) * s) as [number, number, number, number, number, number];
+    const [speechJaw, round, narrow, spread, shut, under] = a.map((v, n) => (v + (b[n]! - v) * k) * s) as [number, number, number, number, number, number];
+    const jaw = Math.max(speechJaw, bite);
     const smile = asleep ? 0 : this.wide;
     Object.assign(W, { eyeBlinkLeft: lid, eyeBlinkRight: lid, lidSquint: (asleep ? 0 : .06 + .2 * smile) + .1 * lid, jawOpen: asleep ? .015 : jaw, mouthFunnel: round, mouthPucker: narrow, mouthSmileLeft: smile + spread * .5, mouthSmileRight: smile * .92 + spread * .46,
       cheekLift: .5 * smile, lipPress: shut, lowerLipIn: under, upperLipUp: .18 * jaw, lowerLipDown: .12 * jaw, browUp: asleep ? 0 : Math.max(.4 * heavy, s * .25 * noise(Math.floor(seconds * .8), this.seed + 9)) });

@@ -18,6 +18,7 @@ export interface PropFrame {
   x: number; y: number; z: number; tilt: number; width: number; lift: number; reach: number;
   /** Turned to the left hand, and its left side down. */
   yaw?: number; roll?: number;
+  bite?: number;
   hold?: PhoneHold;
   /** How a palm lies on the thing, in its own frame (inward, off its face, along it): where the fingers point, where the
    *  palm looks, how the fingers close. */

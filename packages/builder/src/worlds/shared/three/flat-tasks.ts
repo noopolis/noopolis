@@ -1,3 +1,4 @@
+import { portionAt, portions, vegetable, type Serving } from "./flat-bites.ts";
 import { seatedWork } from "./flat-meal.ts";
 import { diningFork, diningSeat, sampleChair, sampleDiningPhone } from "./flat-dining.ts";
 import { nightMatrices } from "./sleep-skin.ts";
@@ -10,7 +11,7 @@ import { atCounter, cooking, taskAt, washing } from "./flat-hands.ts";
 import { handsSight, propSight, screenSight, workSight } from "./flat-life.ts";
 import { isFlatResident, tallResident } from "./flat-people.ts";
 import { phoneFrame } from "./flat-phone.ts";
-import { bodyFrame, handAction, HeldProps, placeProp, propFrame } from "./flat-props.ts";
+import { bodyFrame, handAction, HeldProps, placeProp, propFrame, propMatrix } from "./flat-props.ts";
 import type { ResidentDraw } from "./flat-rig.ts";
 import { loungeOf } from "./flat-sit.ts";
 import type { HomeResident } from "./library/split.ts";
@@ -20,11 +21,17 @@ import { Tools } from "./flat-utensils.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
 // Use the nearest setting along the table axis, even when the room rotates.
-export function mealTarget(table: PlacedFixture, item: TrafficItem, unit: number, floor: number) {
+function placeSide(table: PlacedFixture, item: TrafficItem) {
+  return (item.at[0]! - table.at[0]!) * Math.sin(table.heading) -
+    (item.at[2]! - table.at[2]!) * Math.cos(table.heading) < 0 ? -1 : 1;
+}
+
+export function mealTarget(table: PlacedFixture, item: TrafficItem, unit: number, floor: number, piece = 0) {
   const { width, unit: serving } = tableSetting(table);
   const x = table.at[0]!, z = table.at[2]!, s = Math.sin(table.heading), c = Math.cos(table.heading);
-  const side = (item.at[0]! - x) * s - (item.at[2]! - z) * c < 0 ? -width : width;
-  const food = new Vector3(x + side * s, table.at[1]! + .75 * unit + .037 * serving, z - side * c)
+  const offset = vegetable(piece, .066, portions).multiplyScalar(serving);
+  const side = placeSide(table, item) * width + offset.x;
+  const food = new Vector3(x + side * s + offset.z * c, table.at[1]! + .75 * unit + .037 * serving, z - side * c + offset.z * s)
     .applyMatrix4(bodyFrame(item, unit, floor).invert());
   food.x = -food.x;
   return food;
@@ -32,6 +39,7 @@ export function mealTarget(table: PlacedFixture, item: TrafficItem, unit: number
 
 interface Work { fixture: PlacedFixture; hands: ReturnType<typeof washing>; wearing?: TrafficItem }
 export class FlatTasks {
+  readonly servings = new Map<number, Serving>();
   private readonly tableProps = new Map<string, HeldProps>();
   private readonly onTable = new Map<string, (material: RawShaderMaterial) => Mesh>();
   readonly tending = new Map<string, TrafficItem>();
@@ -41,6 +49,8 @@ export class FlatTasks {
 
   update(flat: OpenFlat, traffic: readonly BodyTraffic[], posed: readonly TrafficItem[], seconds: number,
     roster?: ReadonlyMap<string, HomeResident>, nights?: ReadonlyMap<string, SleeperMotion>): readonly TrafficItem[] {
+    this.servings.clear();
+    if (flat.meals) for (const side of [-1, 1]) this.servings.set(side, { removed: flat.meals.size ? 0 : portions });
     this.onTable.clear();
     this.working.clear();
     this.tending.clear();
@@ -119,7 +129,11 @@ export class FlatTasks {
       const home = roster?.get(draw.id), tall = tallResident(draw.character, home);
       const size = home?.choice.size ?? (tall ? 1.01 : 1);
       const table = prop === "fork" && flat.fixtures.find(f => f.name === "dining-table");
-      const food = table ? mealTarget(table, item, unit, floor) : undefined;
+      const clock = table && flat.meals?.get(draw.id);
+      const bite = clock ? portionAt(clock, tall) : undefined;
+      const time = table && flat.meals ? bite?.phase ?? 0 : seconds;
+      const food = table ? mealTarget(table, item, unit, floor, bite?.piece) : undefined;
+      if (table && bite) this.servings.set(placeSide(table, item), { removed: bite.removed });
       const frame = hold ? phoneFrame(tall, seconds, hold,
         rest?.kind === "stand" ? undefined : .42, lounge) : undefined;
       const sees = !flat.lockdown ? undefined : work ? workSight(work.fixture, work.hands) : rest?.act === "game" || !prop && playing && rest?.kind === "sofa" ? screen
@@ -131,7 +145,15 @@ export class FlatTasks {
       if (flat.lockdown && (rest?.kind === "table" || rest?.kind === "desk") && !body?.sit) {
         const active = prop === "fork" || prop === "laptop";
         const seat = active ? sampleChair(tall, { settled: 1 })?.sample : diningSeat(tall);
-        if (seat && active) fitted.frame = seatedWork(seat, tall, prop, seconds, food, 1, size);
+        if (seat && active) fitted.frame = seatedWork(seat, tall, prop, time, food, 1, size);
+        if (bite && fitted.frame) fitted.frame.bite = bite.jaw;
+        if (table && bite?.carried && fitted.frame) {
+          const outer = 1 - Math.min(1, (bite.phase - .92) / 1.65);
+          const centre = new Vector3(-.012 * outer, .002 * outer, .1055).applyMatrix4(propMatrix(fitted.frame))
+            .applyMatrix4(bodyFrame(item, unit, floor));
+          centre.y -= .012 * tableSetting(table).unit * outer;
+          this.servings.set(placeSide(table, item), { removed: bite.removed, centre, scale: bite.scale });
+        }
         if (seat) fitted.sample = seat;
       }
       if (flat.lockdown && body?.sit?.dining) {
@@ -147,7 +169,7 @@ export class FlatTasks {
           delete fitted.sees;
           const posed = { ...item, turn: [c * x + s * z, c * z - s * x], character: fitted };
           const phone = motion.phone;
-          const fork = body.sit.meal ? diningFork(motion.sample, body.sit, tall, seconds, food, size) : undefined;
+          const fork = body.sit.meal ? diningFork(motion.sample, body.sit, tall, time, food, size) : undefined;
           if (phone && motion.sample.wrists?.[1].held?.weight) {
             fitted.prop = "phone";
             fitted.frame = phone;

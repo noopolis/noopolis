@@ -1,3 +1,4 @@
+import { portions, servingEnd, type Serving } from "./flat-bites.ts";
 import { roomMetre, tableSetting } from "./flat-furniture.ts";
 import { Box3, Matrix4, type Mesh, type Object3D, type RawShaderMaterial, Vector3 } from "three";
 import type { OpenFlat, PlacedFixture } from "../layout/index.ts";
@@ -16,8 +17,10 @@ function breakfast(width: number, back: number) {
     p.vessel(pearl, x, back, [[.002, .003], [.084, .003], [.105, .011], [.143, .024],
       [plateRadius, .028], [.141, .031], [.104, .02], [.082, .012], [.002, .012]], 1, 1);
     p.ring(teal, x, .029, back, .138, .002);
-    food(p, .025, .066, x, back, 10);
+
   }
+  food(p, .025, .066, -width, back, portions);
+  const vertices = p.vertices, indices = p.count / portions;
   plate(-width);
   const start = p.count;
   // A gourd, a metal straw and an enamel flask with its screw cap.
@@ -41,21 +44,25 @@ function breakfast(width: number, back: number) {
   for (const x of [.173, .183]) p.cylinder(x < .18 ? red : teal, x, .011, .092, .003, .003, .132, Math.PI / 2);
   const end = p.count;
   plate(width);
-  return { p, start, end };
+  const last = p.vertices;
+  food(p, .025, .066, width, back, portions, true);
+  return { p, start, end, vertices, indices, last };
 }
 
 interface Ornament extends Mesh {
-  makeRoom?: (list: readonly Object3D[], first: number) => void;
+  makeRoom?: (list: readonly Object3D[], first: number, meals?: ReadonlyMap<number, Serving>) => void;
 }
 
 // Each setting occupies one end of the index buffer. Clear either place by
 // shortening the draw, without moving vertices or making another mesh.
-function settings(mesh: Ornament, width: number, back: number, start: number, end: number) {
+function settings(mesh: Ornament, width: number, back: number, layout: ReturnType<typeof breakfast>) {
+  const { start, end, vertices, indices, last } = layout;
+  const a = servingEnd(mesh, 0, -width, back, vertices), b = servingEnd(mesh, last, width, back, vertices);
   const local = mesh.matrixWorld.clone().invert(), transform = new Matrix4(), box = new Box3();
   const plate = (x: number) => new Box3(new Vector3(x - plateRadius, 0, back - plateRadius), new Vector3(x + plateRadius, .035, back + plateRadius));
   const left = plate(-width), right = plate(width), total = mesh.geometry.index!.count;
-  mesh.makeRoom = (list, first) => {
-    let from = 0, to = total;
+  mesh.makeRoom = (list, first, meals) => {
+    let from = a(meals?.get(-1)) * indices, to = total - b(meals?.get(1)) * indices;
     for (let i = first; i < list.length; i++) {
       const object = list[i]!, bounds = propBounds(object);
       if (!bounds) continue;
@@ -106,8 +113,8 @@ export function keepsakes(flat: OpenFlat, material: RawShaderMaterial): Ornament
   if (table) {
     const { width: offset, unit } = tableSetting(table), forward = table.scale[2]! * .29;
     const width = offset / unit, back = -forward / unit;
-    const { p, start, end } = breakfast(width, back);
-    settings(set(table, p, tableTop, unit, forward), width, back, start, end);
+    const layout = breakfast(width, back);
+    settings(set(table, layout.p, tableTop, unit, forward), width, back, layout);
   }
   const low = flat.fixtures.find(f => f.name === "coffee-table");
   if (low) {
