@@ -1,7 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
-import type { SceneCamera } from "../../../shared/layout/index.ts";
+import { sceneCamera } from "../../../shared/layout/index.ts";
 import type { StreetLive } from "./street-live.ts";
 import { trafficStage } from "./street-traffic-stage.ts";
+
+const camera = sceneCamera([-90, 90, -195, 195], 1, { yaw: 0, tilt: .6, zoom: 1, orbitPan: { x: 0, y: 0 } }, 360, 780);
 
 function setup() {
   let now = 0, calls = 0;
@@ -22,7 +24,6 @@ function setup() {
   vi.stubGlobal("cancelAnimationFrame", clearTimeout);
   vi.spyOn(performance, "now").mockImplementation(() => now);
   const stage = trafficStage(live as unknown as StreetLive, again, controller.signal);
-  const camera = {} as SceneCamera;
   const draw = (slice = true) => stage.draw(slice, undefined, camera, undefined, false);
   return { stage, draw, controller, full, again, timeline, calls: () => calls };
 }
@@ -72,4 +73,17 @@ it("leaves a desktop repaint synchronous", () => {
   expect(draw()).toEqual(["full"]);
   expect(full).toHaveBeenCalledOnce();
   expect(again).not.toHaveBeenCalled();
+});
+
+it("keeps the unfinished batch across a camera refresh but places a real pan immediately", () => {
+  const { stage, timeline, calls, full } = setup();
+  const refresh = (ox: number) => stage.draw(true, undefined, { ...camera, ox }, null, false, true);
+  expect(refresh(0)).toEqual(["full"]);
+  expect(refresh(0)).toBeUndefined();
+  expect(calls()).toBe(4);
+  timeline.currentTime++;
+  expect(refresh(0)).toEqual(["ready"]);
+  expect(calls()).toBe(4);
+  expect(refresh(20)).toEqual(["full"]);
+  expect(full).toHaveBeenCalledTimes(2);
 });

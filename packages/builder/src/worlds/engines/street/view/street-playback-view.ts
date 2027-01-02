@@ -127,7 +127,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   const space = canvas.parentElement, hoverAbort = new AbortController();
   const pixelRatio = streetPixelRatio(queue, hoverAbort.signal);
   const stage = trafficStage(live, queue, hoverAbort.signal), squares = idleSquares(space, hoverAbort.signal, live.prepareSquares);
-  let stationStands = false;
+  let stationStands = false, labelsPending = false;
   const move = touchView(space, hoverAbort.signal, painter, () => queue(true), function* (view) {
     const drawn = yield* live.trafficSteps(2, undefined, view, ui.selected, stationStands, queue);
     yield;
@@ -192,9 +192,11 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const landmarkModels = zoomDetail(canvas, camera) < 2 ? [] : [...berlinHbfGlbDraws(cityMap, camera, cut?.id, cut?.inside?.index), ...stationGlbDraws(cityMap, camera), ...stoneGlbDraws(cityMap, camera, cut?.id === undefined ? undefined : city.places.get(cut.id)?.building ?? city.buildings.get(cut.id)), ...stationPlaceGlbDraws(cityMap, camera)];
     const ready = (owner: string): boolean => landmarkModels.some(m => m.owner === owner && painter.landmarkReady?.(m.id)), hbfGlbReady = ready("hauptbahnhof");
     const replacedKeys = [...(hbfGlbReady && cityMap ? hbfReplacedKeys(cityMap) : []), ...stationsReplacedKeys(cityMap, ready), ...stoneReplacedKeys(cityMap, ready, city.mesh.backdrop?.partsOf)];
-    const slice = !changedCamera && !!city.mapCity && !!live.frame && !ui.cityTourPlaying;
-    const drawn = stage.draw(slice, cut, camera, ui.selected, stationStands = hbfGlbReady);
-    if (!drawn) return;
+    const slice = !!city.mapCity && !!live.frame && !ui.cityTourPlaying;
+    const drawn = stage.draw(slice, cut, camera, ui.selected, stationStands = hbfGlbReady, changedCamera);
+    if (!drawn) { labelsPending ||= changedCamera; return; }
+    changedCamera ||= labelsPending;
+    labelsPending = false;
     // Who sits in the plenary hall is drawn at its table (doral-hall-people.ts) and has no second body.
     const hall = cut ? undefined : doralDrawing(city.mapCity)?.hall(camera, live.frame?.agents, city.mesh.looks);
     traffic = viewer ? drawn.items.filter(item => item.id !== viewer && item.body?.id !== viewer) : drawn.items; if (hall) traffic = traffic.filter((item) => !hall.agents.has(item.id));
