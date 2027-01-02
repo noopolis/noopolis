@@ -135,6 +135,8 @@ test("only Mara wears the same plain cloth down to the hem over leggings at nigh
       assert.ok(material.vertexShader.includes("if(inBed>.5 && j.x>=60"));
       assert.ok(material.vertexShader.includes("p.y=max(lift,"));
       assert.ok(shader.includes("vUv.y>.125 && vUv.y<.17"));
+      assert.ok(shader.includes("vUv.y<.033 || (vUv.y>.14 && vUv.y<.16)"));
+      assert.ok(material.vertexShader.includes("smoothstep(.76,.93,p.y)"));
       assert.ok(shader.includes("vUv.y>.752"));
       assert.ok(shader.includes("abs(vUv.x-.5)>.21 ? leggings : nightshirt*.92"));
       assert.ok(!shader.includes("smoothstep(.435,.455,local.y)"));

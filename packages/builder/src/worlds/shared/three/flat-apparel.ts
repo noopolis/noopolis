@@ -129,7 +129,7 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
         palmArea=(j.x>=10 && j.x<30) || (j.x>=34 && j.x<54) ? foam : 0.;
         garment=vec4(p,j.x>=59 || (j.x==0 && p.y<${hipY}) ? 1. : 0.);
         ${own ? `// Soft cloth lies a little flatter under the duvet, but not at the wrists and the bare neck.
-        if(inBed>.5 && normal.z>-.9) p-=unfold(normal.xy)*.008*(1.-smoothstep(.36,.42,abs(p.x)))*max(smoothstep(.08,.13,abs(p.x)),1.-smoothstep(1.12,1.2,p.y));` : ""}
+        if(inBed>.5 && normal.z>-.9) p-=unfold(normal.xy)*.008${tall ? "" : "*smoothstep(.76,.93,p.y)"}*(1.-smoothstep(.36,.42,abs(p.x)))*max(smoothstep(.08,.13,abs(p.x)),1.-smoothstep(1.12,1.2,p.y));` : ""}
         ${shut && face ? nightVertex(face) : ""}
         ${hatVert}
         ${own && !tall ? flatSock : ""}${sockCond}
@@ -166,6 +166,9 @@ ${shut ? lidFragment(shut) : ""}
     vec3 leggings=vec3(.235,.176,.207);
     // Only the heel spike occupies this pair of islands.
     if(vKind==0 && vUv.y>.125 && vUv.y<.17 && abs(vUv.x-.5)>.20 && abs(vUv.x-.5)<.2355) discard;
+    // The bow sits on the toe cap. Keep the cap and sole below it.
+    if(vKind==0 && local.z>.20 && abs(local.x)>.17 && abs(vUv.x-.5)>.27 &&
+       (vUv.y<.033 || (vUv.y>.14 && vUv.y<.16))) discard;
     if(vUv.x<.012 && abs(vUv.y-.521)<.011 && local.y>1.36 && local.y<1.4) discard;
     // The leg islands flank the inside of the hem on both texture maps.
     if(vKind==0 && vUv.y>.752 && w.z>.5){
@@ -187,7 +190,7 @@ ${shut ? lidFragment(shut) : ""}
   ${shut && face ? nightFragment(face, shirtCloth) : ""}
   ${maraJeans}
   ${own && !tall ? `if(vKind==0 && local.y<.125 && (garment.w>.5 || (inBed>.5 && w.z>.5))){
-    c=mix(c,vec3(.54,.51,.46)*(.92+.08*cos(local.y*720.)),1.-smoothstep(.119,.125,local.y));
+    c=mix(c,vec3(.54,.51,.46)*(.92+(inBed>.5 ? .021 : .08)*cos(local.y*720.)),1.-smoothstep(.119,.125,local.y));
   }` : `if(${own ? "(inBed>.5 && w.z>.5 || garment.w>.5 && local.y<.125)" : "garment.w>.5"} && vKind==0){
     float knit=.92+.08*cos(local.y*720.);
     ${lowerCond}
