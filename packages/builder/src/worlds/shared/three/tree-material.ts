@@ -14,6 +14,7 @@ import { foliageCutChunk, foliageLightChunk, foliageVertexChunk } from "./tree-f
 import { TreeDraws } from "./tree-draws.ts";
 import type { TreeFrame } from "./tree-field.ts";
 import type { ShadowCaster } from "./sun-shadow-pass.ts";
+import { warmTreeAtlasInput } from "./tree-atlas-input.ts";
 
 const vertex = `precision highp float;
 in vec3 position;
@@ -240,6 +241,11 @@ void main(){
   fragColor=vec4(skyTint(c),1.);
 #endif
 }`;
+
+/** Start the texture and its decoder module together after the city has painted. */
+export function warmOpeningTreeAtlas(signal: AbortSignal): void {
+  if (warmTreeAtlasInput(signal)) void import("./tree-atlas.ts").catch(() => {});
+}
 
 export class TreeLayer extends TreeDraws {
   private readonly atlas = { value: null as Texture | null };

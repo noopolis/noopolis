@@ -2,7 +2,7 @@ import { touchView } from "./street-touch-view.ts";
 import type { StreetLive, TrackedPose, TrackEntry } from "./street-live.ts";
 import type { Society } from "@noopolis/model";
 import type { Point, UndergroundCutSpec, SceneCamera } from "../../../shared/layout/index.ts";
-import { frameWork, onRetryWake, type LiveFrame, type LiveAgentVitals, type LiveAgentSentiment } from "../../../core/index.ts";
+import { frameWork, onRetryWake, WORLD_FIRST_VIEW_READY_EVENT, type LiveFrame, type LiveAgentVitals, type LiveAgentSentiment } from "../../../core/index.ts";
 import type { ScenePainter, Occupied } from "../../../shared/view/index.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import type { BuildingSection, BackdropFocus, Span, TrafficInstance, TrafficItem, TrafficPose } from "../../../shared/three/index.ts";
@@ -28,7 +28,7 @@ import { activeVenueItems } from "../three/pompeii-venue-meshes.ts";
 import { streetRoadControls } from "./street-road-controls.ts";
 import { streetDistrictControls } from "./street-district-controls.ts";
 import { pedestrianFlow, mountMapLayersPicker, type TrafficFilter } from "../../../shared/view/index.ts";
-import { bodyCrowns, cardReturned, cityStands, onLibraryLoaded, onPaintingAtlasLoaded, onTreeAssetLoaded, paintWithBodyBudget, streetPixelRatio, zoomDetail } from "../../../shared/three/index.ts";
+import { bodyCrowns, cardReturned, cityStands, onLibraryLoaded, onPaintingAtlasLoaded, onTreeAssetLoaded, paintWithBodyBudget, streetPixelRatio, warmOpeningTreeAtlas, zoomDetail } from "../../../shared/three/index.ts";
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
 import { redrawWhenRestored, StreetRepaint } from "./street-repaint.ts";
 import { idleStreetWork } from "./street-idle-prepare.ts";
@@ -122,6 +122,9 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   let cameraDirty = false, hoveredAgent: string | null = null, hoverRaf = 0;
   const space = canvas.parentElement, hoverAbort = new AbortController();
   const pixelRatio = streetPixelRatio(queue, hoverAbort.signal);
+  if (city.mapCity && city.mesh.backdrop?.usesTreeAtlas && painter.moveCamera) {
+    pane.addEventListener(WORLD_FIRST_VIEW_READY_EVENT, () => warmOpeningTreeAtlas(hoverAbort.signal), { once: true, signal: hoverAbort.signal });
+  }
   let displayed: readonly TrafficItem[] | undefined;
   const refresh = (view: SceneCamera, drawn: DrawnTraffic, items = displayed ?? drawn.items) => {
     painter.paint({ camera: view, ratio: 1, mesh: city.mesh, traffic: items,

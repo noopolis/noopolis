@@ -29,7 +29,7 @@ function* plant(map: CityMap): WorkSteps<TreeSource | null> {
   return look && joined ? look.withTileYards(map, joined, cityYardTreeField) : joined;
 }
 
-export function backdropTrees(map: CityMap): Pick<Backdrop, "prepareTrees" | "trees"> {
+export function backdropTrees(map: CityMap): Pick<Backdrop, "prepareTrees" | "trees" | "usesTreeAtlas"> {
   let trees: TreeSource | null | undefined;
   const work = plant(map);
   const prepareTrees = (ms: number): boolean => {
@@ -44,5 +44,5 @@ export function backdropTrees(map: CityMap): Pick<Backdrop, "prepareTrees" | "tr
     } while (performance.now() < until);
     return false;
   };
-  return { prepareTrees, trees() { prepareTrees(Infinity); return trees!; } };
+  return { usesTreeAtlas: !realDoral(map.city) && map.trees.length > 0, prepareTrees, trees() { prepareTrees(Infinity); return trees!; } };
 }

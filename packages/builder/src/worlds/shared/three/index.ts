@@ -91,3 +91,5 @@ export { FlatLayer, flatDetail, flatPreload } from "./flat-detail.ts";
 
 export { decodeRgbBase64, orderedHousePolygons } from "./house-colors.ts";
 export { fillRing, houseInkMapSteps, houseInks } from "./house-ink.ts";
+
+export { warmOpeningTreeAtlas } from "./tree-material.ts";
