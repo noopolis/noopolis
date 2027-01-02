@@ -34,7 +34,10 @@ export function overHandle(side: 1 | -1, down: number): Vector3 {
   // As the last two fingers clear the underside, draw the palms in to keep contact.
   const roll = ease(.6, .74, down) * (1 - ease(.74, .87, down));
   const inward = side > 0 ? .004 : .003, lower = side > 0 ? .009 : .002;
-  return new Vector3(side * (out - inward * roll), up - lower * roll, ahead);
+  const wrist = new Vector3(side * (out - inward * roll), up - lower * roll, ahead);
+  // The left palm slides back along the grip as the controller rolls onto the lap.
+  if (side > 0) wrist.addScaledVector(new Vector3(.011, -.004, -.024), Math.sin(Math.PI * down));
+  return wrist;
 }
 
 const mixGrip = (a: Grip, b: Grip, k: number): Grip => ({

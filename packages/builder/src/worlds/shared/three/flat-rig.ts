@@ -354,7 +354,7 @@ function writePose(dst: Int16Array, draw: ResidentDraw, taller: boolean, metrics
     if (draw.fittedHands) {
       const idle = targets.palms ? "palms" : draw.held?.[i] ? "curl" : "rest";
       applyHand(dst, taller, sign, w, fingers, heldTool?.fitted ? heldTool.fingers : undefined,
-        target?.held?.weight ?? heldTool?.weight, draw.sleep || reading ? "sleep" : draw.prop ?? draw.grip ?? draw.handPose ?? idle, ratio);
+        target?.held?.weight ?? heldTool?.weight, draw.sleep || reading ? "sleep" : draw.prop ?? draw.grip ?? draw.handPose ?? idle, ratio, draw.time);
     } else {
       const bend = close ?? (soft || (draw.grip === "cook" ? 1 : draw.grip === "wash" ? .33 + .14 * Math.sin(draw.time * 8 + sign)
         : draw.grip || draw.held?.[i] ? .46 : draw.sleep ? .42 * (1 - (night ? held(night) * night.strength : 0)) : .26));

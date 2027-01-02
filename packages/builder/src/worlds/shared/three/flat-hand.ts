@@ -34,7 +34,7 @@ const selections = new WeakMap<Int16Array, Map<number, Selection>>();
 export const selectedHand = (dst: Int16Array, sign: number) => selections.get(dst)?.get(sign);
 
 export function applyHand(dst: Int16Array, taller: boolean, sign: number, wrist: Vector3, turn: Quaternion,
-  turns?: JointTurns, amount = 1, fallback = "rest", ratio = 1): void {
+  turns?: JointTurns, amount = 1, fallback = "rest", ratio = 1, time = 0): void {
   const data = handData(taller), neutral = data.neutral;
   const idle = fallback === "sleep" ? neutral.sleep :
     ["open", "applaud", "wash", "palms"].includes(fallback) ? neutral.open :
@@ -49,6 +49,10 @@ export function applyHand(dst: Int16Array, taller: boolean, sign: number, wrist:
   if (!held) pair.set(sign, held = { fingers, weight });
   held.fingers = fingers;
   held.weight = weight;
+  // Alternate thumbs while the other fingers stay anchored on the handles.
+  const playing = valid && fallback === "controller";
+  const phase = playing ? Math.abs((time + (sign < 0 ? .7 : 2.7)) % 4 - 2) : 2;
+  const press = Math.min(1, Math.max(0, (.48 - phase) / .32)) * weight;
   const start = sign > 0 ? 10 : 34;
   base.copy(turn).multiply(mirrored(delta.fromArray(data.alignment), sign)).normalize();
   write(dst, start + 1, base, wrist);
@@ -62,6 +66,7 @@ export function applyHand(dst: Int16Array, taller: boolean, sign: number, wrist:
       pivot.set(-sign * x, y, z).multiplyScalar(ratio);
       next.copy(pivot).applyQuaternion(parent).add(origin);
       delta.fromArray(fingers[index]!).normalize();
+      if (d === 4 && press) delta.slerp(rest.fromArray(data.button[i]!).normalize(), press * press * (3 - 2 * press));
       if (weight < 1) delta.slerp(rest.fromArray(neutral.rest[index]!).normalize(), 1 - weight);
       parent.multiply(mirrored(delta, sign));
       origin.copy(next).sub(pivot.applyQuaternion(parent));
