@@ -7,7 +7,7 @@ places:
   press: {label: Press room, kind: room}
 routes:
   corridor: {from: desk, to: press, travel_ticks: 3}
-presence: {mara: desk, kit: desk}
+presence: {kit: desk}
 variables:
   at_press: {scope: global, initial: 0, range: 0..1}
   printed: {scope: global, initial: 0, range: 0..1}
@@ -28,4 +28,4 @@ rules:
     when: {variable: at_press, above: 0.5, for: 2m}
     do:
       - {action: "variable:set", variable: printed, value: 1}
-      - {action: "moltnet:dm", to: "agent:mara", content: "The evening edition is ready."}
+      - {action: "moltnet:dm", to: "agent:kit", content: "The evening edition is ready."}
