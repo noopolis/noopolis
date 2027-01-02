@@ -30,6 +30,6 @@ test.skipIf(!process.env.NOOPOLIS_PLAYWRIGHT)("the built picker matches the ship
     assert.ok(file);
     return gzipSync(await readFile(distFile(file))).byteLength;
   }));
-  assert.ok(script !== undefined && script + gzipSync(html).byteLength <= 250 * 1024, `picker script and HTML: ${script} + ${gzipSync(html).byteLength}`);
+  assert.ok(script !== undefined && script + gzipSync(html).byteLength <= 64 * 1024, `picker script and HTML: ${script} + ${gzipSync(html).byteLength}`);
   assert.ok(style !== undefined && style <= 60 * 1024, `picker CSS: ${style}`);
 });

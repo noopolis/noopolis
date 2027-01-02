@@ -27,7 +27,7 @@ export const mapAreas = (layout: string | undefined): { id: string; name: string
   (cityOfLayout(layout)?.areas ?? []).filter((area) => area.role === "district" || area.role === "neighbourhood")
     .map(({ id, name }) => ({ id, name }));
 // A real-map layout (Amsterdam) needs its map, a lazy chunk in browsers: await loadStreetData before laying it out.
-export const loadStreetData: (project: Society) => Promise<void> = loadData;
+export const loadStreetData: typeof loadData = loadData;
 export const offlineStreetData: (project: Society) => OfflineStreetData | null = offlineData;
 export const provideStreetData: (data: OfflineStreetData) => void = provideData;
 export const streetDataReady: (project: Society) => boolean = dataReady;

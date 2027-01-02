@@ -13,6 +13,7 @@ export interface PickerCard {
   inspectChange: string;
   who: string;
   cover: string;
+  openingMap?: string | undefined;
   layout?: string | undefined;
   skin?: string | undefined;
 }

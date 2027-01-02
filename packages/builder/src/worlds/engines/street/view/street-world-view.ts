@@ -1,4 +1,4 @@
-import { CITY_UNIT, cityHome, dressedArchitecture, sceneLayout } from "@noopolis/model";
+import { CITY_UNIT, cityHome, dressedArchitecture, openingPortraitZoom, sceneLayout } from "@noopolis/model";
 import { measuringZoom, onLookChange, word, type MountSteps, type WorldDebug, type WorldMount, type WorldPoint, type WorldView } from "../../../core/index.ts";
 import { cameraKey, lensKey, sceneCamera as cityCamera, type Point, type SceneCamera, placeBounds, metropolisFloor, type NavigatedDistrict, type NavRoom, zoomReadout, type Bounds4 } from "../../../shared/layout/index.ts";
 import { cameraFlight, collectHudObstacles, framingPose, panKeeper, placeAt, roomLocator, streetToolbar, streetWorldLabels, onNamesChange, watchHudLayout } from "../../../shared/view/index.ts";
@@ -6,7 +6,7 @@ import type { StreetBuilding, StreetDistrict, StreetSite } from "../layout/stree
 import { drawnStreetModel } from "../three/street-drawing.ts";
 import { reopenOnDoralLook } from "../three/doral-look.ts";
 import { cityFloorView, cutawayTarget, type StreetOverlay } from "./city-floor-view.ts";
-import { openingPortraitZoom, prepareStreetOpening, streetFurniture } from "./street-opening.ts";
+import { prepareStreetOpening, streetFurniture } from "./street-opening.ts";
 import { streetPlaceChooser } from "./street-place-chooser.ts";
 import { cityTour, type CityTour } from "./city-tour.ts";
 import { mountCityDirector } from "./city-director-view.ts";

@@ -11,6 +11,7 @@ import { serveDist, type StaticSite } from "./static-site-driver.ts";
 import { referenceWorkload } from "./workload-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 import { distFile } from "./dist-driver.ts";
+import { assertCityFadeBrightness, watchCityReveal } from "./city-opening-fade-browser-support.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const benchmarks = process.env.NOOPOLIS_BENCHMARKS === "1";
@@ -116,7 +117,7 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
   });
 
   test("the early phone picker reacts to taps and hands one launch to the app", async () => {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "no-preference" });
     let unblock = (): void => {};
     const held = new Promise<void>((done) => { unblock = done; });
     try {
@@ -138,14 +139,34 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       await page.getByRole("tab", { name: /All/ }).tap();
       await page.locator('[data-early-choice="template:society-amsterdam"] .ns-row-trigger').tap();
       await page.getByRole("button", { name: "Start Amsterdam", exact: true }).tap();
-      const opening = page.getByRole("button", { name: "Opening Amsterdam…" });
+      const opening = page.locator('#app button[data-picker-launch="template:society-amsterdam"]');
+      const frame = page.locator("#opening-editor");
+      await frame.waitFor();
+      assert.equal(await frame.locator(".topbar-project").textContent(), "Amsterdam");
+      const paneBefore = await frame.locator(".orbit-pane").boundingBox();
+      const preview = frame.locator("canvas[data-opening-overview]");
+      await preview.waitFor();
+      const previewCamera = (await preview.getAttribute("data-opening-camera"))!.split(" ").map(Number);
       assert.equal(await opening.getAttribute("aria-busy"), "true");
       assert.equal(await opening.isDisabled(), true);
       assert.equal(await page.locator('link[rel="prefetch"][href*="cities/"]').count(), 0);
+      await watchCityReveal(page);
       unblock();
       await page.waitForURL(/\/canvas\/?\?project=/);
+      await frame.waitFor({ state: "detached" });
+      const paneAfter = await page.locator("#app .orbit-pane").boundingBox();
+      assert.deepEqual(paneAfter, paneBefore, "the world pane keeps its bounds when the editor takes over");
       const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "{}").societies?.length, STORAGE);
       assert.equal(saved, 1);
+      const realFrame = page.locator('#app .orbit-pane[data-world-layer="meshes"][data-camera]');
+      await realFrame.waitFor({ timeout: 60_000 });
+      await assertCityFadeBrightness(page);
+      assert.equal(await page.locator("html").getAttribute("data-tiles-at-reveal"), "0",
+        "the city reveals only after the visible map tiles have drawn");
+      const realCamera = (await realFrame.getAttribute("data-camera"))!.split(" ").slice(2, 5).map(Number);
+      assert.equal(realCamera.length, 3);
+      assert.ok(realCamera.every((value, i) => Math.abs(value - previewCamera[i]!) < .5),
+        `the city keeps its opening camera: ${previewCamera.join(" ")} to ${realCamera.join(" ")}`);
     } finally {
       unblock();
       await page.close();

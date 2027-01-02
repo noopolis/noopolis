@@ -28,10 +28,10 @@ const files: Record<string, CityMapFiles> = {
 export const cityMapFiles = (id: string): CityMapFiles | undefined => files[cityFolder(id)];
 export const offlineCityMapText: (id: string) => string | null = () => null;
 export const provideCityMapFiles: (id: string, text: string) => void = () => {};
-export function loadCityMapFiles(id: string): Promise<CityMapFiles> {
+export const loadCityMapFiles: (id: string, prioritizeGround?: boolean) => Promise<CityMapFiles> = (id) => {
   const found = cityMapFiles(id);
   return found ? Promise.resolve(found) : Promise.reject(Error("No baked map for " + id + "."));
-}
+};
 
 /** Sets a city's files to a working map joined from its pages (city-paged.ts). */
 export function setCityMapFiles(id: string, joined: CityMapFiles): void {

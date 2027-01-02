@@ -71,13 +71,13 @@ export const streetDataReady = (project: Society): boolean => {
   return !city || ((!isPaged(city) || workingReady(city, project)) && cityMapLoaded(city.id));
 };
 // A paged city first joins the pages the design needs into its working map (city-paged.ts).
-export const loadStreetData = async (project: Society): Promise<void> => {
+export const loadStreetData = async (project: Society, prioritizeGround = false): Promise<void> => {
   const city = cityOfLayout(sceneLayout(project));
   if (!city) return;
   releaseMapLayout(city.id);
   releaseCityMaps(city.id);
   if (isPaged(city)) await loadWorkingMap(city, project);
-  await loadCityMap(city.id);
+  await loadCityMap(city.id, prioritizeGround);
 };
 // A paged city hands its overview and working pages instead of one map (`paged`, the text keyed by its pages).
 export interface OfflineStreetData { city: string; text: string; paged?: Record<string, string> }

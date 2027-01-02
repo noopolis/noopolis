@@ -114,8 +114,8 @@ export async function prepareWorldMap(project: Society): Promise<void> {
 /** Readies a design's world for the page: its data, and a real-map layout worked out on the worker and kept, so the
  *  page lays nothing out. Resolves once the layout is kept; the floors it plans after follow. Where there is no
  *  worker, the page lays the world out when it first builds it. */
-export function layOutWorld(project: Society, oldStops = isOldStopsProject(project.id)): Promise<void> {
-  const loaded = loadStreetData(project), port = streetLayoutHeavy(project, oldStops) ? compiler(page) : null;
+export function layOutWorld(project: Society, oldStops = isOldStopsProject(project.id), prioritizeGround = false): Promise<void> {
+  const loaded = loadStreetData(project, prioritizeGround), port = streetLayoutHeavy(project, oldStops) ? compiler(page) : null;
   if (!port) return loaded;
   return new Promise((done, fail) => {
     const id = ++next;

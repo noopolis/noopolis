@@ -17,6 +17,11 @@
       "types": "./types/src/folder/index.d.ts",
       "import": "./dist/folder.js"
     },
+    "./orbit-camera": {
+      "noopolis-source": "./src/project/orbit-camera.ts",
+      "types": "./types/src/project/orbit-camera.d.ts",
+      "import": "./dist/orbit-camera.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

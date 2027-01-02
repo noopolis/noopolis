@@ -19,6 +19,7 @@ import type { Dispatch, Session, Shell } from "./shell.ts";
 import { bindWorkspace } from "./workspace-events.ts";
 import { browserPreferenceStorage, openWorkspaceData, workspaceStorage } from "./workspace-storage.ts";
 import { readCardData } from "./picker-boot.ts";
+import { clearOpeningEditor, handoffOpeningEditor, showOpeningEditor } from "./picker-opening.ts";
 
 const pageElement = <T extends Element>(selector: string, type: new () => T): T => {
   const el = document.querySelector(selector);
@@ -137,6 +138,7 @@ const report = (error: unknown): void => toast(message(error));
 let dispatch: Dispatch | undefined;
 const handlers = (workbench: Workbench): Dispatch => (dispatch ??= workbench.createDispatcher(shell, projects));
 const sceneError = (start = ui.start): void => {
+  clearOpeningEditor();
   const frame = app.querySelector<HTMLElement>(".v34-scene-canvas:is(.projects-skeleton, .early-projects)");
   const failure = frame?.querySelector<HTMLElement>(".ns-load-error");
   if (frame?.getClientRects().length && failure) {
@@ -168,9 +170,13 @@ const action: Dispatch = async (name, id, options) => {
   if (name === "open-society") await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
   return handlers(await loadWorkbench())(name, id, options);
 };
-const createBlank = (name: string, type: string, world: string, template?: string, area?: string): void =>
+const createBlank = (name: string, type: string, world: string, template?: string, area?: string): void => {
+  const card = template && readCardData().find((card) => card.choiceId === "template:" + template && card.kind === "society" && card.layout);
+  if (card) showOpeningEditor(name, card);
   void (template ? action("start-template", template, { name })
-    : loadWorkbench().then(({ startSimulation }) => projects.openNew(startSimulation(name, type, world, area)))).catch(report);
+    : loadWorkbench().then(({ startSimulation }) => projects.openNew(startSimulation(name, type, world, area))))
+    .catch((error: unknown) => { clearOpeningEditor(); report(error); });
+};
 const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
   persist: projects.persist,
   visitScene,
@@ -305,9 +311,11 @@ function render(keepWorld = false): void {
   const scrollTop = app.querySelector(".ds-panel-scroll")?.scrollTop || 0;
   const prior = app.querySelector<HTMLElement>("#inspector")?.dataset;
   if (page === "map" && s) syncPlace(s, ui.focus);
+  ui.prioritizeGround = page === "map" && !!document.querySelector("#opening-editor[data-prioritize-ground]");
   paint({ data: session.data, libraries, project: s, ui, onAction: action, onCreate: createBlank, sceneStarter, editor: {
     tools: canvasActions, revision: session.revision, liveRevision: session.liveRevision, keepWorld, inspect: select, onMount: attachEditor,
   } });
+  if (!scene) handoffOpeningEditor();
   if (sceneStarter && frame && ui.earlyPicker?.intent === "launch") {
     app.querySelector<HTMLButtonElement>("[data-start-scene]")?.click();
   }
