@@ -1,4 +1,4 @@
-import { diningSeat, sampleChair, sampleDiningPhone } from "./flat-dining.ts";
+import { diningFork, diningSeat, sampleChair, sampleDiningPhone } from "./flat-dining.ts";
 import { nightMatrices } from "./sleep-skin.ts";
 import type { SleeperMotion } from "./sleep-poses.ts";
 import type { Mesh, Object3D, RawShaderMaterial } from "three";
@@ -20,7 +20,7 @@ import type { TrafficItem } from "./scene-input.ts";
 
 interface Work { fixture: PlacedFixture; hands: ReturnType<typeof washing>; wearing?: TrafficItem }
 export class FlatTasks {
-  private readonly phones = new Map<string, HeldProps>();
+  private readonly tableProps = new Map<string, HeldProps>();
   private readonly onTable = new Map<string, (material: RawShaderMaterial) => Mesh>();
   readonly tending = new Map<string, TrafficItem>();
   private readonly hanging = washing(0, false).tools;
@@ -129,15 +129,16 @@ export class FlatTasks {
           delete fitted.sees;
           const posed = { ...item, turn: [c * x + s * z, c * z - s * x], character: fitted };
           const phone = motion.phone;
+          const fork = body.sit.meal ? diningFork(motion.sample, body.sit, tall, propFrame("fork", draw.time, .45)) : undefined;
           if (phone && motion.sample.wrists?.[1].held?.weight) {
             fitted.prop = "phone";
             fitted.frame = phone;
-          } else if (phone) {
+          } else if (phone || fork) {
             this.onTable.set(draw.id, material => {
-              let props = this.phones.get(draw.id);
-              if (!props) this.phones.set(draw.id, props = new HeldProps());
-              const mesh = props.get("phone", material);
-              placeProp(mesh, posed, unit, floor, phone);
+              let props = this.tableProps.get(draw.id);
+              if (!props) this.tableProps.set(draw.id, props = new HeldProps());
+              const mesh = props.get(phone ? "phone" : "fork", material);
+              placeProp(mesh, phone ? posed : item, unit, floor, phone || fork!);
               return mesh;
             });
           }
@@ -157,7 +158,7 @@ export class FlatTasks {
       return { ...item, character: fitted };
     });
   }
-  tablePhones(list: Object3D[], material: RawShaderMaterial): void {
+  tableObjects(list: Object3D[], material: RawShaderMaterial): void {
     for (const phone of this.onTable.values()) list.push(phone(material));
   }
   using(f: PlacedFixture): boolean {
@@ -187,8 +188,8 @@ export class FlatTasks {
     return list[0] as Mesh | undefined;
   }
   dispose(): void {
-    for (const props of this.phones.values()) props.dispose();
-    this.phones.clear();
+    for (const props of this.tableProps.values()) props.dispose();
+    this.tableProps.clear();
     this.onTable.clear();
     for (const tools of this.tools.values()) tools.dispose(); this.tools.clear();
     this.tending.clear(); this.working.clear(); }

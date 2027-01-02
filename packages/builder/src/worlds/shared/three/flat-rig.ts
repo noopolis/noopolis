@@ -269,10 +269,10 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
       // Unoccupied hands rest on the thighs, above the edge of the chair.
       w.copy(h).add(joint(.024 * sign, .15, .108));
       tip.copy(w).add(joint(-.035 * sign, -.048, .128));
-      if (prop?.hold || (base?.seatedBase && taller && draw.prop === "fork")) {
+      if (prop?.hold) {
         // The free hand lies flat on the thigh.
         facingProp = joint(-sign * .12, -1, -.1).normalize();
-        w.copy(h).add(base?.seatedBase ? joint(.047, .122, .138) : joint(.03 * sign, taller ? .11 : .14, .16));
+        w.copy(h).add(joint(.03 * sign, taller ? .11 : .14, .16));
         tip.copy(w).add(joint(-.03 * sign, -.02, .13));
         close = .1;
       }
@@ -303,7 +303,8 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
       tip.copy(contact);
     }
     const tool = working && draw.holds?.[i];
-    const heldTool = sample?.wrists ? followWrist(sample.wrists[i], w, floor, taller, draw.fittedHands)
+    const target = (base?.seatedBase && !i && draw.prop === "fork" ? base : sample)?.wrists?.[i];
+    const heldTool = target ? followWrist(target, w, floor, taller, draw.fittedHands)
       : tool && tool.weight ? holdTool(tool, taller, grip(i), w, pole, s, draw.fittedHands, scale)
       : prop && draw.prop && !draw.sleep && (holding || draw.fittedHands) ? holdProp(draw.prop, prop, !i, taller,
         metre / scale, floor, (1 - leaving) * (1 - (drop ?? lap?.free ?? 0)), w, drop !== undefined || (lap && prop.hold === "reading") ? undefined : pole, draw.fittedHands) : undefined;
@@ -314,8 +315,8 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
     }
     if (sample?.elbows) pole.copy(sample.elbows[i]);
     const wBefore = w.clone();
-    e.copy(heldTool && (sample?.wrists || heldTool.fitted) ? sampleElbow(s, w, l1, wrist.clone().sub(elbow), pole, heldTool.turn,
-      !sample?.wrists || sample.wrists[i].held?.weight === 1, drop !== undefined ? heldTool.weight ** 4 : sample?.wrists?.[i].held?.weight ?? heldTool.weight) : solveArm(s, w, l1, l2, pole));
+    e.copy(heldTool && (target || heldTool.fitted) ? sampleElbow(s, w, l1, wrist.clone().sub(elbow), pole, heldTool.turn,
+      !target || target.held?.weight === 1, drop !== undefined ? heldTool.weight ** 4 : target?.held?.weight ?? heldTool.weight) : solveArm(s, w, l1, l2, pole));
     if (sleeping && e.y < .074 * ratio) e.copy(solveArm(s, w, l1, l2, yAxis));
     tip.add(w).sub(wBefore);
     const soft = (sleeping?.relax(sign, e, w, tip) ?? 0) * 1.3; // these fingers bend at their own joints, nearer to the tips: the same touch needs a little more
@@ -354,13 +355,12 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
     if (draw.fittedHands) {
       const idle = targets.palms ? "palms" : draw.held?.[i] ? "curl" : "rest";
       applyHand(dst, taller, sign, w, fingers, heldTool?.fitted ? heldTool.fingers : undefined,
-        sample?.wrists?.[i].held?.weight ?? heldTool?.weight, draw.sleep ? "sleep" : draw.prop ?? draw.grip ?? draw.handPose ?? idle, ratio);
+        target?.held?.weight ?? heldTool?.weight, draw.sleep ? "sleep" : draw.prop ?? draw.grip ?? draw.handPose ?? idle, ratio);
     } else {
       const bend = close ?? (soft || (draw.grip === "cook" ? 1 : draw.grip === "wash" ? .33 + .14 * Math.sin(draw.time * 8 + sign)
         : draw.grip || draw.held?.[i] ? .46 : draw.sleep ? .42 * (1 - (night ? held(night) * night.strength : 0)) : .26));
       closeHand(a, sign, taller, bend, fingers, wrist, w, (b, q, from, to) => put(dst, b, b, q, from, to), heldTool?.fingers.length === 15 ? heldTool : undefined);
     }
-    // Place the sole first so the two rigid links reach it without stretching.
     let foot = aim(heel, heel.clone().add(joint(0, -.048, .166)), f, toe);
     if (targets.kind === "seated" || !draw.sleep) {
       if (targets.kind === "seated") {

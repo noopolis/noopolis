@@ -265,7 +265,7 @@ export class FlatRoom {
     const first = list.length;
     this.people.emit(list, this.surface);
     this.dining.emit(list, this.surface);
-    this.tasks.tablePhones(list, this.surface);
+    this.tasks.tableObjects(list, this.surface);
     list.push(...this.ornaments);
     for (const mesh of this.ornaments) mesh.makeRoom?.(list, first);
     if (this.flat.lockdown) for (const f of this.flat.fixtures) {

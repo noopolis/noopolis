@@ -1,3 +1,4 @@
+import { smooth } from "../../core/index.ts";
 import { Euler, Quaternion, Vector3 } from "three";
 import { handContact } from "./flat-hand-data.ts";
 import type { BodySample } from "./flat-limbs.ts";
@@ -36,9 +37,10 @@ export function prepareDining() {
     })).then(() => {});
 }
 
-export interface DiningClock { settled: number; rising?: boolean | undefined }
+export interface DiningClock { settled: number; rising?: boolean | undefined; meal?: boolean | undefined }
 export function chairFrame(clock: DiningClock) {
-  const t = Math.max(0, Math.min(1, clock.settled));
+  const n = clock.rising ? 133 : 136;
+  const t = Math.max(0, Math.min(1, clock.settled * (clock.meal ? 1 + 24 / n : 1)));
   return clock.rising ? 448 - 133 * t : 14 + 136 * t;
 }
 
@@ -89,4 +91,23 @@ export function sampleChair(taller: boolean, clock: DiningClock, reading = false
 export function sampleDiningPhone(taller: boolean, elapsed: number, remaining: number) {
   const data = clips.get(taller);
   return data && diningPose(data, phoneFrameAt(elapsed, remaining), taller, true);
+}
+
+// One second with the chair still. Park the tines on the table and let the
+// handle project over the edge so the fingers can pass below it.
+export function diningFork(sample: BodySample, clock: DiningClock, tall: boolean, eating: PropFrame) {
+  const n = clock.rising ? 133 : 136;
+  const time = ((n + 24) * clock.settled - n) / 24;
+  const lift = smooth(.57, 1, time), weight = smooth(.04, .57, time);
+  const x = .18 + (eating.x - .18) * lift, y = .754 + (eating.y - .754) * lift;
+  const z = .248 + (eating.z - .248) * lift, tilt = eating.tilt * lift;
+  const frame = { ...eating, x, y, z, tilt };
+  if (weight > 0) {
+    const hand = handContact(tall, "fork")!, wrist = sample.wrists![1];
+    wrist.position.y += .065 * Math.sin(weight * Math.PI);
+    wrist.held = { key: "fork", centre: new Vector3(-x, y, z), rotation: new Quaternion().setFromEuler(new Euler(tilt, 0, 0)),
+      grip: hand.propFromWrist, weight };
+    sample.elbows![1].lerp(new Vector3(...hand.pole), weight);
+  }
+  return frame;
 }

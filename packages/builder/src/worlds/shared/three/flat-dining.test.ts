@@ -4,12 +4,13 @@ import { restSkeleton } from "../layout/index.ts";
 import { loadHeadFile } from "./heads/files-node.ts";
 import { openPack, unzip } from "./library/pack.ts";
 import { poseResident } from "./flat-rig.ts";
-import { clothesOf, skinned } from "./flat-sit-test-support.ts";
+import { clothesOf, skinned, Surface } from "./flat-sit-test-support.ts";
 import { chairInset } from "./flat-furniture.ts";
 import { handData } from "./flat-hand-data.ts";
 import { armTwist, forearms } from "./flat-twist.ts";
 import { expect, test } from "vitest";
-import { chairFrame, decodeDining, diningPose, phoneFrameAt } from "./flat-dining.ts";
+import { propFrame } from "./flat-props.ts";
+import { diningFork, chairFrame, decodeDining, diningPose, phoneFrameAt } from "./flat-dining.ts";
 
 for (const name of ["mara", "julian"]) {
   test(name + " can sit, work without a phone and stand up at the same chair after seeking", async () => {
@@ -110,5 +111,49 @@ test("the right elbow stays low and near the trunk as the phone hand returns to 
     expect(elbow.z).toBeGreaterThan(sample.hips.z - .1);
     expect(elbow.y).toBeLessThan(shoulder.y - .06);
     expect(elbow.clone().sub(shoulder).angleTo(wrist.sub(elbow)) * 180 / Math.PI).toBeLessThan(110);
+  }
+});
+
+test("the fork lies beside the plate until the fingers close and returns before the chair moves", async () => {
+  const data = await decodeDining(await readFile(new URL("./dining-julian.bin", import.meta.url)));
+  const eating = propFrame("fork", 0, .45);
+  for (const rising of [false, true]) {
+    const n = rising ? 133 : 136;
+    for (const tick of [0, 5, 12, 16, 24]) {
+      const clock = { settled: (n + tick) / (n + 24), meal: true, rising };
+      const { sample, slide } = diningPose(data, chairFrame(clock), true);
+      const frame = diningFork(sample, clock, true, eating);
+      expect(slide).toBe(0);
+      if (tick < 13) expect(frame.y).toBe(.754);
+      if (tick === 0) expect(sample.wrists![1].held).toBeUndefined();
+      if (tick >= 16) expect(sample.wrists![1].held?.weight).toBe(1);
+      if (tick === 24) expect(frame.y).toBeCloseTo(eating.y);
+    }
+  }
+});
+
+test("free hands rest on the dressed thigh after a meal or setting down the phone", async () => {
+  for (const [tall, frame, base] of [[false, 150, 6], [true, 150, 6], [true, 325, 30]] as const) {
+    const id = tall ? "julian" : "mara";
+    const data = await decodeDining(await readFile(new URL("./dining-" + id + ".bin", import.meta.url)));
+    const measures = { armZ: .118, legZ: .051, legR: .049, tune: .095 };
+    const rest = restSkeleton("seated", measures), dst = new Int16Array(67 * 8);
+    const { sample } = diningPose(data, frame, tall, base === 30);
+    sample.seatedBase = base === 6;
+    poseResident(dst, { id, character: "", measures, rest, legs: .385, metre: 1, time: 0,
+      blink: false, talk: 0, surfaces: { floor: 0, seat: .45, top: .75 }, fittedHands: true, fittedSeat: true, sample,
+      ...(base === 6 && { prop: "fork" as const }) }, tall, undefined, 1);
+    const clothes = await clothesOf(tall), q = new Quaternion(), t = new Vector3();
+    const { places, bones } = skinned(clothes, { data: dst, point: (bone, v) => v.applyQuaternion(q.fromArray(dst, bone * 8).normalize())
+      .add(t.fromArray(dst, bone * 8 + 4).multiplyScalar(4 / 32767)) });
+    const leg = new Surface(places, clothes.index, k => bones[k]! > 58), near = new Map<number, number>();
+    bones.forEach((b, k) => {
+      if (b < base + 4 || b >= base + 24) return;
+      const gap = leg.gap(places[k * 3]!, places[k * 3 + 1]!, places[k * 3 + 2]!);
+      near.set(b - base, Math.min(near.get(b - base) ?? Infinity, gap));
+    });
+    expect(near.get(5)).toBeLessThan(.012);
+    expect([8, 12, 16, 20].filter(tip => near.get(tip)! < .016).length).toBeGreaterThanOrEqual(3);
+    expect(Math.min(...near.values())).toBeGreaterThan(-.004);
   }
 });

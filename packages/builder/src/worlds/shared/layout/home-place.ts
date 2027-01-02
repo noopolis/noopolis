@@ -27,6 +27,7 @@ export interface SitMotion {
   // How far that chair is rolled out, 0 tucked in to 1 out and turned to the body (chairSitPose).
   roll?: number | undefined;
   dining?: boolean;
+  meal?: boolean;
   reading?: { elapsed: number; remaining: number };
 }
 

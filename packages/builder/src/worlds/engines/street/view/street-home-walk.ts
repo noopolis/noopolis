@@ -82,7 +82,7 @@ function departure(id: string, seat: SitMotion) {
   let seed = 2166136261;
   for (const ch of id) seed = Math.imul(16777619, seed ^ ch.charCodeAt(0));
   const phase = ((seed >>> 0) % 100) / 100;
-  return { delay: seat.settled === 1 ? 1.5 * phase : 0, duration: 133 / 24 * (.94 + .12 * phase) };
+  return { delay: seat.settled === 1 ? 1.5 * phase : 0, duration: (133 / 24 + Number(!!seat.meal)) * (.94 + .12 * phase) };
 }
 
 const settledOf = (stop: Stop | undefined): number | undefined => stop?.rise?.seat.settled ?? stop?.seat?.settled;
@@ -197,6 +197,7 @@ export class HomeWalks {
       const chairFloor = spot.chair?.at[1] ?? spot.floorY;
       const stand: [number, number, number] = [point.at[0], chairFloor, point.at[2]];
       stop.seat = { stand, ...(spot.dining && { dining: true }),
+        ...(spot.dining && !spot.rest?.act && { meal: true }),
         ...(spot.dining && spot.rest?.act === "scroll" && { reading: { elapsed: 0, remaining: Infinity } }), facing: end ?? sitting?.facing ?? spot.heading, settled: stop.walk ? 0 : settled ?? 1,
         ...spot.chair && { chair: { ...spot.chair, height: Number(stop.pose.at?.[1]) + robotSeatHeight * spot.scale - chairFloor } } };
     }
@@ -310,7 +311,7 @@ export class HomeWalks {
     const { walk, pose } = stop;
     if (!walk) {
       if (stop.seat && stop.seat.settled < 1) {
-        const duration = stop.seat.dining ? 136 / 24 : SIT_SECONDS * (stop.seat.chair ? CHAIR_STRETCH : 1);
+        const duration = stop.seat.dining ? 136 / 24 + Number(!!stop.seat.meal) : SIT_SECONDS * (stop.seat.chair ? CHAIR_STRETCH : 1);
         const left = (1 - stop.seat.settled) * duration;
         stop.seat.settled = Math.min(1, stop.seat.settled + seconds / duration);
         seconds = Math.max(0, seconds - left);

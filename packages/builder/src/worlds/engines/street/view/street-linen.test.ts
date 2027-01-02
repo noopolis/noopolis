@@ -137,6 +137,7 @@ test("street traffic opens the room on a cold seek and keeps the resident on the
           for (const { body } of live.traffic(cut, camera).items) {
             if (!body?.sit?.dining || !!body.sit.rising !== rising) continue;
             assert.equal(body.sit.reading, undefined);
+            assert.equal(!!body.sit.meal, start === 780 || start === 1275);
             ids.add(body.id!);
           }
         }
