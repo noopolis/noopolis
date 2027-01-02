@@ -97,6 +97,10 @@
       "browser": "./src/worlds/engines/street/layout/city-maps-browser.ts",
       "default": "./src/worlds/engines/street/layout/city-maps-node.ts"
     },
+    "#ancient-paintings": {
+      "browser": "./src/worlds/engines/street/layout/ancient-painting-kit-browser.ts",
+      "default": "./src/worlds/engines/street/layout/ancient-painting-kit-node.ts"
+    },
     "#body-models": {
       "browser": "./src/worlds/shared/three/body-files-browser.ts",
       "default": "./src/worlds/shared/three/body-files-node.ts"

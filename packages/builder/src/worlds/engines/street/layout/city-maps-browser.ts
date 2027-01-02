@@ -1,3 +1,4 @@
+import { loadCityPaintings } from "./ancient-painting-kit-browser.ts";
 import { loadOpeningDetail } from "./city-opening-detail-browser.ts";
 import type { CityDetailMode } from "./city-opening-details.ts";
 // The baked city maps in the browser: fetched as lazy JSON assets from /cities/<id>/ (vite-city-maps.ts) on the
@@ -73,11 +74,15 @@ export function loadCityMapFiles(city: string, prioritizeGround = false, mode?: 
   const id = cityFolder(city);
   const known = pending.get(id);
   if (known) return known;
+  const paintings = isMainThread() ? loadCityPaintings(id) : undefined;
   const embedded = offlineCityMapText(id);
   const loading = embedded !== null
-    ? (isMainThread() ? parseJsonSliced<CityMapFiles>(embedded) : Promise.resolve().then(() => JSON.parse(embedded) as CityMapFiles))
+    ? Promise.all([
+      isMainThread() ? parseJsonSliced<CityMapFiles>(embedded) : Promise.resolve().then(() => JSON.parse(embedded) as CityMapFiles),
+      paintings,
+    ])
       .then(
-        (files) => { loaded.set(id, files); return files; },
+        ([files]) => { loaded.set(id, files); return files; },
         (error: unknown) => { pending.delete(id); throw error instanceof Error ? error : Error(String(error)); },
       )
     : (() => {
@@ -103,6 +108,7 @@ export function loadCityMapFiles(city: string, prioritizeGround = false, mode?: 
         urls.traffic ? fetchJson<BakedCityTrafficFile>(urls.traffic) : Promise.resolve(undefined),
         urls.houses ? fetchJson<NonNullable<CityMapFiles["houses"]>>(urls.houses) : Promise.resolve(undefined),
         visualDetail(),
+        paintings,
         id === city ? undefined : import("./doral-venue.ts").then(({ doralVenue }) => provideMeasuredCity(doralVenue)),
       ]).then(
         ([map, settled, transit, traffic, houses, details]) => {

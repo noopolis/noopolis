@@ -4,11 +4,10 @@ import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
 import {
   makeFloorSurface, makeWallSurface, paintFloorSurface, paintInscriptionOnWall, paintWallSurface,
 } from "./ancient-paintings-kit.ts";
-import { isSafeInscription, type InscriptionRecord, type PaintingQuad } from "./ancient-paintings-types.ts";
+import { isSafeInscription, type InscriptionRecord, type PaintingQuad, type PlacedCityPaintings, type PlacedInscription } from "./ancient-paintings-types.ts";
 import { landmarkBaseY, landmarkFrame } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
-import type { PlacedCityPaintings, PlacedInscription } from "./pompeii-paintings-placements.ts";
 import {
   ROME_FLOOR_BINDINGS, ROME_INSCRIPTIONS, ROME_PAINTINGS_DATA, ROME_WALL_BINDINGS,
 } from "./rome-paintings-data.ts";

@@ -2,6 +2,7 @@
 // Shared across ancient cities (Pompeii, Rome, Athens, later cities); per-city data stays separate.
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { Point3 } from "./street-path-types.ts";
+import type { CityMap } from "./city-map-data.ts";
 
 /** Layer indices in the shared 24-layer 256x256 mipmapped ancient-paintings.ktx2 2D texture array. */
 export const PaintingAtlasLayer = {
@@ -212,4 +213,18 @@ export function isValidShippedCredit(credit: ShippedImageCredit): boolean {
     return true;
   }
   return ORIGINAL_LICENCE_RE.test(licence);
+}
+
+export interface PlacedInscription {
+  readonly record: InscriptionRecord; readonly slotIndex: number; readonly buildingIndex: number;
+  readonly buildingName: string; readonly worldPos: readonly [number, number]; readonly quad: PaintingQuad;
+}
+export interface PlacedCityPaintings {
+  readonly quads: readonly PaintingQuad[]; readonly inscriptions: readonly PlacedInscription[]; readonly tragicPoetBuildingIndex: number | null;
+}
+
+export interface AncientPaintingKit {
+  data: CityPaintingsData;
+  resolve(map: CityMap): PlacedCityPaintings;
+  tier(map: CityMap, tier: "street" | "room"): readonly PaintingQuad[];
 }

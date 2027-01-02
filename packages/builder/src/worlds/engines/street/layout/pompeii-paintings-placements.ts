@@ -8,7 +8,7 @@ import {
 import {
   PaintingAtlasLayer, isSafeInscription,
   type FloorPaintingKind, type InscriptionRecord, type PaintingAtlasLayerId,
-  type PaintingQuad, type PompeianStyle,
+  type PaintingQuad, type PlacedCityPaintings, type PlacedInscription, type PompeianStyle,
 } from "./ancient-paintings-types.ts";
 import { landmarkBaseY, landmarkFrame, type LandmarkFrame } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
@@ -25,14 +25,6 @@ import { POMPEII_EXCLUDED_ADDRESSES, POMPEII_INSCRIPTIONS } from "./pompeii-pain
 import { isisInscriptionWallSegment, placeIsisRoomPaintings, placeIsisStreetPaintings } from "./pompeii-paintings-isis.ts";
 import { TRAGIC_POET_FLOOR_BINDINGS, TRAGIC_POET_WALL_BINDINGS } from "./pompeii-paintings-rooms.ts";
 import { extractLandmarkWallSegments, type WallSegment } from "./pompeii-paintings-walls.ts";
-
-export interface PlacedInscription {
-  readonly record: InscriptionRecord; readonly slotIndex: number; readonly buildingIndex: number;
-  readonly buildingName: string; readonly worldPos: readonly [number, number]; readonly quad: PaintingQuad;
-}
-export interface PlacedCityPaintings {
-  readonly quads: readonly PaintingQuad[]; readonly inscriptions: readonly PlacedInscription[]; readonly tragicPoetBuildingIndex: number | null;
-}
 
 const fullCache = new WeakMap<CityMap, PlacedCityPaintings>();
 const streetCache = new WeakMap<CityMap, readonly PaintingQuad[]>();
