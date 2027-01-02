@@ -35,6 +35,7 @@ export function cameraRedraw(surface: Surface, camera: AxisCamera, scene: Scene,
   let horizon = 0, clock: number | undefined;
   return {
     dispose() { plain?.geometry.dispose(); },
+    canRefreshTraffic: () => !!previous && !sharedBodies && list.length > 0,
     keep(frame: SceneFrame | undefined, far: number, start: number, end: number) {
       if (!globalThis.navigator?.maxTouchPoints) return;
       previous = frame && { lighting: frame.lighting, reach: frame.reach, ratio: frame.ratio };
@@ -76,17 +77,17 @@ export function cameraRedraw(surface: Surface, camera: AxisCamera, scene: Scene,
       count = actors.length;
       return change;
     },
-    draw(view: AxisView): boolean {
+    draw(view: AxisView, steady = false): boolean {
       if (!previous || !list.length || width !== view.w || height !== view.h) return false;
       const { reach, lighting } = previous, native = Math.min(1, previous.ratio);
       const time = document.timeline.currentTime;
-      if (typeof time === "number" && stamp !== time) {
+      if (!steady && typeof time === "number" && stamp !== time) {
         const gap = time - stamp;
         if (gap > 0 && gap < REST_MS) motion.note(time, gap, motion.frame(true));
         else motion.ratio(false, native, width * height, .75);
         stamp = time;
       }
-      const ratio = motion.ratio(true, native, width * height, .75, true, view.scale);
+      const ratio = steady ? previous.ratio : motion.ratio(true, native, width * height, .75, true, view.scale);
       if (!surface.resize(view.w, view.h, ratio, true)) return false;
       const state = looks.beginScene("detailed", view, ratio);
       sky.drawBackdrop(view);

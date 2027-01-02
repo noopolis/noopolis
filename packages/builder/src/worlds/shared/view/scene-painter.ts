@@ -50,7 +50,8 @@ export interface PaintInput {
 }
 export interface ScenePainter {
   // Draws and returns whether an idle (breathing or working) robot is on screen.
-  moveCamera?(view: SceneCamera): boolean;
+  canRefreshTraffic?: (() => boolean) | undefined;
+  moveCamera?(view: SceneCamera, steady?: boolean): boolean;
   paint(input: PaintInput, trafficOnly?: boolean): boolean;
   surfaceAt(view: SceneCamera, x: number, y: number): Vec3 | null;
   prepare(width: number, height: number, ratio: number): void;
@@ -92,7 +93,6 @@ const bodyFrame: (camera: SceneCamera, mesh: SceneMesh, overlay: Overlay | undef
 const spansOf: (figures: SceneMesh["figures"], hidden: ReadonlySet<string>, first: number, end: number) => (readonly number[])[] = visibleSpans;
 const onScreen: (item: TrafficItem, camera: SceneCamera) => boolean = trafficVisible;
 const neutral: SceneLighting = { gain: [1, 1, 1], glow: 0 };
-
 function isSunLight(value: unknown): value is SunLight {
   return !!value && typeof value === "object" && "direction" in value && "shadowDirection" in value && "color" in value && "ambient" in value;
 }
@@ -114,7 +114,6 @@ function lightingOf(value: unknown): SceneLighting {
   return { gain: [Number(gain[0]), Number(gain[1]), Number(gain[2])], glow, ...(sun && { sun }), ...(moon && { moon }),
     ...(day !== undefined && { day }), ...(minute !== undefined && { minute }), ...(sky && { sky }) };
 }
-
 // Combine backdrop tile stats with renderer upload state; a synchronous upload clears asyncOnly even when backdrop work is async.
 export function mergeUploadTileStats(stats: TileStats | null, uploading: boolean, uploadingAsyncOnly: boolean): TileStats | null {
   if (!stats || !uploading) return stats;
@@ -314,7 +313,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       // Bodies or landmark GLBs still waiting to finish loading ask for another frame.
       return bodies.idleVisible || bodies.pending || landmarksPending || !!frame.people?.moving || !!people && libraryWaiting();
     },
-    ...(renderer.moveCamera && { moveCamera(view: SceneCamera) { backdrop.pauseTrees(); return renderer.moveCamera!(view); } }),
+    canRefreshTraffic: renderer.canRefreshTraffic,
+    ...(renderer.moveCamera && { moveCamera(view: SceneCamera, steady = false) { if (!steady) backdrop.pauseTrees(); return renderer.moveCamera!(view, steady); } }),
     surfaceAt: renderer.surfaceAt,
     prepare: renderer.prepare,
     warm: renderer.warm,

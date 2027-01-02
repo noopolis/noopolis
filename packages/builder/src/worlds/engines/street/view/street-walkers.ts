@@ -6,7 +6,7 @@ import {
   DOT_INSTANCE_FLOATS, projectEye, projectWalkerGroups, visibleGroundBounds, visibleGroundEdges, walkerGroupColor, walkerLod,
   writeDotInstance, writeFigureInstance, type GroupColorKey, type SceneCamera,
 } from "../../../shared/layout/index.ts";
-import { actOf, calmsCrowd, type Choice, type DotDraw, type Figure, type TrafficInstance, type TrafficItem, type TrafficPose } from "../../../shared/three/index.ts";
+import { actOf, calmsCrowd, type Choice, type Figure, type TrafficInstance, type TrafficItem, type TrafficPose } from "../../../shared/three/index.ts";
 import {
   nearestWalkCorridor, visibleCrowdSteps, type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
 } from "../layout/street-crowd-placement.ts";
@@ -30,9 +30,10 @@ import { calmCrowdTone, crowdShare, cutawayArea, enamelOf, populationVisuals, sa
 import { bowlSpectators, colosseumStands } from "./bowl-spectators.ts";
 import { venueCulled } from "./venue-shell-cull.ts";
 import { keptWalkers, wideCrowd, type Marked, type WideCrowd } from "./wide-crowd.ts";
+import { streetDots, type StreetDots } from "./street-dots.ts";
 import { hashId, namedRiders, ridersShown, ROAD_DOT_MODES, roadDotGroup, roadVehicleLod, vehicleCabinHalfLength } from "./street-vehicle-dots.ts";
 interface WalkerCounts {
-  readonly dots: DotDraw | null;
+  readonly dots: StreetDots | null;
   readonly drawnWalkers: number;
   readonly drawnDots: number;
   readonly drawnRobots: number;
@@ -86,23 +87,19 @@ const spot = (x: number, y: number, z: number, heading: number, stride: number):
   spotPose[0] = x; spotPose[1] = y; spotPose[2] = z; spotPose[3] = heading; spotPose[4] = stride;
   return spotPose;
 };
-const INITIAL_DOT_CAPACITY = 128;
 // Under this height on the canvas (CSS pixels) the library draws the crowd without a pose of its own; over it as a body.
 const SMALL_PX = 10, BODY = { dotAlpha: 0, robotAlpha: 1 } as const;
-
 function sceneCrowdIndex(city: StreetScene, outdoor: readonly CrowdPlaceArea[], groupCycle: readonly GroupColorKey[], groupBands?: readonly CrowdGroupBand[]): WorkSteps<CrowdWalkIndex> {
   const activity = city.mapCity
     ? [...outdoor.map(area => [area.x, area.y, area.z]), ...Array.from(city.transit?.hubs?.values() ?? [], hub => hub.at)]
     : [];
   return crowdWalkIndexSteps(city.streetPaths?.walk.edges ?? [], outdoor, groupCycle, groupBands, activity, crowdDistricts(city));
 }
-
 /** The crowd walk index this view draws street crowds from, for audits that must match what is drawn. */
 export function streetCrowdIndex(city: StreetScene, project: Society): CrowdWalkIndex {
   const { groupCycle, groupBands } = populationVisuals(project);
   return finishSteps(sceneCrowdIndex(city, outdoorAreas(city), groupCycle, groupBands));
 }
-
 export function createStreetWalkers(city: StreetScene, project: Society): StreetWalkers {
   const namedGroups = projectWalkerGroups(project), speakers = new Set((project.people ?? []).filter(person => agentBody(project, person) === "llm").map(person => person.id));
   const { seed, groupCycle, groupBands } = populationVisuals(project);
@@ -115,17 +112,9 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   const wallBlocked = ancientWallBlock(city), walkRoom = crowdRoom(city), groundAt = terrainGroundAt(city);
   let room: ReturnType<typeof pavementRoom> | undefined, roadBlock: ReturnType<typeof carriagewayBlock> | undefined;
   const offCarriageway = (x: number, z: number): boolean => (roadBlock ??= carriagewayBlock(roads))(x, z);
-  let crowdIndex: CrowdWalkIndex | null = null, dotCapacity = INITIAL_DOT_CAPACITY, dotBuffer = new Float32Array(dotCapacity * DOT_INSTANCE_FLOATS);
+  const dots = streetDots();
+  let crowdIndex: CrowdWalkIndex | null = null;
   let prior: CrowdTail | undefined, kept: WideCrowd | null = null, crowded = 0;
-
-  const ensureDotCapacity = (needed: number): void => {
-    if (needed <= dotCapacity) return;
-    dotCapacity = 2 ** Math.ceil(Math.log2(Math.max(INITIAL_DOT_CAPACITY, needed)));
-    const grown = new Float32Array(dotCapacity * DOT_INSTANCE_FLOATS);
-    grown.set(dotBuffer);
-    dotBuffer = grown;
-  };
-
   const getCrowdIndex = (needStreets: boolean): CrowdWalkIndex => {
     if (crowdIndex) return crowdIndex;
     if (!needStreets) {
@@ -157,6 +146,9 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const margin = Math.max(8, robotPx * 1.4), keepHeads = eye && (eye.walkingTo || renderLook() === "detailed");
       const calmCrowd = !library && calmsCrowd(city.mapCity);
       const robots: TrafficPose[] = [], keptVehicles: TrafficPose[] = [], far: Figure[] = [], worn = looks && wornColours(city.mapCity, looks);
+      let dotBuffer = dots.data;
+      const trace = Number.isFinite(pavementMs) && !eye && camera.scale <= 8 ? dots.trace() : undefined;
+      const ids = trace?.ids;
       let dotCount = 0, drawnWalkers = 0, coming = false, beyond = false; // Beyond the canvas too, for the next views.
       const [rx, ry, rz] = camera.right, [dx, dy, dz] = camera.down;
       const { ox, oy, scale: pixelsPerUnit, w, h } = camera;
@@ -190,7 +182,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           const tFade = calmCrowd && !marked && !perspective ? Math.max(0, Math.min(1, (tall - .8) / 2.2)) : 1;
           const aerialFade = tFade * tFade * (3 - 2 * tFade);
           if (aerialFade <= 0) return;
-          ensureDotCapacity(dotCount + 1);
+          dotBuffer = dots.ensure(dotCount + 1);
           const at = dotCount * DOT_INSTANCE_FLOATS;
           // Seen by a real eye, someone in the crowd too small for a body is a figure of its body's size and colour, so the
           // crowd shrinks down the street as the bodies it stands in for do; the people a map marks keep their marks.
@@ -199,6 +191,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           else if (calmCrowd && !marked) writeFigureInstance(dotBuffer, at, x, y + dotLift, z, calmCrowdTone(id), dotAlpha * .5 * aerialFade, Math.min(Math.max(tall * 1.5, 1.8), 5));
           else writeDotInstance(dotBuffer, at, x, y + dotLift, z, group, dotAlpha, named, id === selectedId, groupSize, guide, true);
           if (colour && !perspective) dotBuffer.set(colour.shaded, at + 4);
+          if (ids) ids[dotCount] = id;
           dotCount++;
         }
         if (robotAlpha > 0) {
@@ -279,9 +272,11 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
             const inView = p.x >= -margin - 16 && p.x <= camera.w + margin + 16 && p.y >= -margin - 16 && p.y <= camera.h + margin + 16;
             const { dotAlpha: vDotAlpha, meshAlpha: vMeshAlpha } = inView && eye ? roadVehicleLod(pixelsAt(2.3, p.depth)) : viewVehicleLod;
             if (inView && vDotAlpha > 0 && !vehicle.parked) {
-              ensureDotCapacity(dotCount + 1);
+              dotBuffer = dots.ensure(dotCount + 1);
               const group = roadDotGroup(vehicle.mode, String(vehicle.id ?? ""));
               writeDotInstance(dotBuffer, dotCount * DOT_INSTANCE_FLOATS, at[0]!, at[1]! + 0.6 * scale, at[2]!, group, vDotAlpha, true, vehicle.id === selectedId);
+              if (trace && vehicle.id) trace.cars.add(vehicle.id);
+              if (ids) ids[dotCount] = vehicle.id ?? "";
               dotCount++;
               drawnWalkers++;
             }
@@ -315,8 +310,9 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
             const across = totalRiders > 2 ? (i % 2 === 0 ? 0.22 : -0.22) * vScale : 0;
             const rx = vx + cos * along - sin * across;
             const rz = vz + sin * along + cos * across;
-            ensureDotCapacity(dotCount + 1);
+            dotBuffer = dots.ensure(dotCount + 1);
             writeDotInstance(dotBuffer, dotCount * DOT_INSTANCE_FLOATS, rx, riderY, rz, group, dotAlpha, named, riderId === selectedId);
+            if (ids) ids[dotCount] = riderId ?? String(vehicle.id) + "/" + i;
             dotCount++;
             drawnWalkers++;
           }
@@ -366,7 +362,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
             const marked: Marked[] = [];
             beyond = !!wide;
             yield* visibleCrowdSteps({
-              index: idx, share: stamp?.share, bounds: wide?.bounds ?? bounds, wallBlocked, room: ways, others: reserved, minute, eye: eye?.eye, view: wide?.edges ?? view,
+              index: idx, walks: trace?.walks, share: stamp?.share, bounds: wide?.bounds ?? bounds, wallBlocked, room: ways, others: reserved, minute, eye: eye?.eye, view: wide?.edges ?? view,
               crowd: walkCrowd, walkLinks, recordedMoving: recordedCohortMoving, seed, renderTick: wide?.tick ?? renderTick,
               residentScale: street, openCutaway: openArea, maxTotal: Math.max(0, MAX_CROWD_DRAW - drawnWalkers),
               emit: (at, group, id, moving, size = 1, guide = false, child = false) => {
@@ -391,7 +387,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         if (stamp && !coming) prior = { stamp, travelling: walkCrowd.travelling, recorded: recordedCohortMoving, selected: selectedId, start, total, links: walkLinks, count: drawnWalkers - total, dots: dotCount - start, bodies: robots.slice(body), reserved };
       }
 
-      return { dots: dotCount > 0 ? { data: dotBuffer, count: dotCount } : null,
+      return { dots: dotCount > 0 ? { data: dotBuffer, count: dotCount, ...trace } : null,
         robots, far, vehicles: keptVehicles, coming, drawnWalkers, drawnDots: dotCount, drawnRobots: robots.length,
       };
     },

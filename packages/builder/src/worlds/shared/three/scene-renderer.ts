@@ -41,8 +41,8 @@ import { isStanding, keepsStill, StillLayer } from "./still-layer.ts";
 import { isSoftwareWebGl, noteFrame, takePicture, zoomDetail } from "./quality.ts";
 export interface WarmHints { readonly terrain?: boolean; readonly sunken?: boolean; readonly ancient?: boolean; readonly portrait?: boolean; readonly amsterdam?: boolean }
 export interface SceneRenderer {
-  moveCamera?(view: AxisView): boolean;
-  refreshTraffic?(frame: Pick<SceneFrame, "view" | "traffic" | "people" | "dots">): void;
+  moveCamera?(view: AxisView, steady?: boolean): boolean;
+  canRefreshTraffic?(): boolean; refreshTraffic?(frame: Pick<SceneFrame, "view" | "traffic" | "people" | "dots">): void;
   paint(frame: SceneFrame, disableOcclusion?: boolean): void;
   surfaceAt(view: AxisView, x: number, y: number): Vec3 | null;
   prepare(width: number, height: number, ratio: number): void;
@@ -213,7 +213,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     }
   }
   return {
-    moveCamera: redraw.draw, refreshTraffic: frame => { surfaceCount += redraw.refresh(frame); },
+    canRefreshTraffic: redraw.canRefreshTraffic, moveCamera: redraw.draw, refreshTraffic: frame => { surfaceCount += redraw.refresh(frame); },
     get cars() { return streetCars; },
     paint(frame, disableOcclusion = false) {
       const picture = takePicture();
