@@ -58,15 +58,16 @@ for (const tall of [false, true]) for (const phone of [false, true]) {
         .add(offset.fromArray(data, bone * 8 + 4).multiplyScalar(4 / 32767)).multiplyScalar(tall ? 1.01 : 1);
     } });
     const on = new Vector3(), p = new Vector3(), ray = new Ray(p, new Vector3(.003, 1, .007).normalize());
+    let thumbTip = -Infinity, indexTip = -Infinity;
     let thumb = Infinity, finger = Infinity, outer = Infinity, minimum = Infinity;
     for (let i = 0; i < bones.length; i++) {
       const bone = bones[i]!;
       if (bone < 35 || bone > 53 || bone === 39) continue;
       p.fromArray(places, 3 * i);
       p.x = -p.x;
-      if (bone >= 44 && bone <= 50) {
-        outer = Math.min(outer, fork.distanceToPoint(p));
-      }
+      if (bone === 53) thumbTip = Math.max(thumbTip, p.z);
+      if (bone === 38) indexTip = Math.max(indexTip, p.z);
+      if (bone >= 44 && bone <= 50) outer = Math.min(outer, fork.distanceToPoint(p));
       if (Math.abs(p.x) > .022 || Math.abs(p.y) > .016) continue;
       let best = Infinity, crossings = 0;
       for (const tri of triangles) {
@@ -99,6 +100,7 @@ for (const tall of [false, true]) for (const phone of [false, true]) {
       }
     }
     const label = JSON.stringify({ thumb, finger, outer, minimum });
+    expect(indexTip - thumbTip).toBeGreaterThan(.003);
     expect(outer).toBeGreaterThan(.005);
     expect(Math.max(thumb, finger), label).toBeLessThan(.002);
     expect(minimum, label).toBeGreaterThanOrEqual(0);
