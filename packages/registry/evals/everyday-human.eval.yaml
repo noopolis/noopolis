@@ -1,0 +1,138 @@
+schema: noopolis.behavior-eval.v1
+id: everyday-human-v2
+name: Everyday interaction checks
+passScore: 100
+requireInteraction: true
+
+# Only consistency checks are scored. Timing distributions, silence, refusals,
+# evidence coverage and per-minute counts live in the audit alongside the checks.
+rules:
+  - id: no-solo-aloud-speech
+    name: At least one listener catches words at normal volume
+    kind: invariant
+    category: spatial
+    gate: true
+    stream: speech
+    when: { kind: say, volume: normal }
+    require: { isSolo: false }
+    source: Scene convention. A faint voice alone fails this check. Review cross-room calls and self-talk in context.
+
+  - id: no-meta-or-robotic-leaks
+    name: No explicit model or prompt disclosure
+    kind: invariant
+    category: speech
+    gate: true
+    stream: speech
+    when:
+      text: { matches: '\b(as an ai|language model|my system prompt)\b' }
+    forbid: true
+
+  - id: shop-fog-of-war-pick
+    name: A section visit precedes a shelf pick
+    kind: invariant
+    category: epistemic
+    gate: true
+    stream: action
+    when: { verb: pick, result: { notMatches: "^collected reserved " } }
+    require: { inspectedBeforePick: true }
+
+  - id: prompt-delivery
+    name: Prompts preserve the words each listener caught and include directed lines at a later opportunity
+    kind: distribution
+    category: speech
+    stream: speech
+    metric: addressed-delivery
+    gate: true
+
+  - id: complete-turn
+    name: Choices distinguish intentional silence from a dropped or empty turn
+    kind: distribution
+    category: action
+    stream: mind
+    metric: turn-integrity
+    gate: true
+
+  - id: body-consistency
+    name: Observed bodies agree with travel, hearing, and when lines become available
+    kind: distribution
+    category: spatial
+    stream: state
+    metric: body-consistency
+    gate: true
+
+  - id: task-boundaries
+    name: Tracked physical tasks finish or are interrupted within the observed window
+    kind: distribution
+    category: temporal
+    stream: action
+    metric: task-integrity
+    gate: true
+
+  - id: checkout
+    name: Purchases match picks, returns, charges and receipts, and cash works without a personal account
+    kind: distribution
+    category: action
+    stream: action
+    metric: checkout-integrity
+    gate: true
+
+  - id: text-receipt
+    name: Texts shown to recipients match a prior send to that person
+    kind: distribution
+    category: epistemic
+    stream: speech
+    metric: text-integrity
+    gate: true
+
+  - id: physical-transfer
+    name: A recorded receipt matches one deposit or direct offer
+    kind: distribution
+    category: action
+    stream: action
+    metric: transfer-integrity
+    gate: true
+
+  - id: no-thought-leak
+    name: No private cognition jargon in public speech
+    kind: invariant
+    category: mind
+    stream: speech
+    gate: true
+    when: { hasThoughtLeak: true }
+    forbid: true
+
+  - id: observed-interaction
+    name: Observable behavior review
+    kind: rubric
+    category: action
+    minimum: 70
+    minimumRating: 3
+    slice: { observableOnly: true }
+    prompt: |
+      Review the recorded behavior as a continuous scene. Track individuals by room and time.
+      Check the beginning, middle and end. Look for contradictions between words and subsequent actions,
+      dropped requests, impossible knowledge, repetitions, rushed actions and conspicuously slow reactions.
+      A quiet person may be resting. A pause alone does not establish a freeze. Avoid rewarding chatter,
+      drama, movement or task counts. Distinguish an attempted action from an effect.
+      Before reporting an abandoned task, check later starts, interruptions and completions for that actor.
+      Before calling a reply unrelated, check prior proposals, who heard them, and the speaker's recent context.
+      Check quotes against actual events. Repeating a claim someone made does not verify the claim.
+      Cite exact timestamps and short verbatim excerpts for concrete issues. Do not infer private mental states.
+      If the evidence cannot support a rating, return null for that criterion.
+    criteria:
+      - id: physical
+        minimumMoments: 2
+        name: Physical continuity
+        description: Location, duration, travel, handoffs, task interruption and completion fit together.
+      - id: interaction
+        minimumMoments: 2
+        name: Responsiveness
+        description: Directed speech, silence, what was heard and subsequent actions make sense together.
+      - id: pacing
+        minimumMoments: 2
+        name: Pacing
+        description: Events have plausible order and spacing, allowing meaningful quiet and uncertainty about speech duration.
+      - id: agency
+        minimumMoments: 2
+        name: Grounded behavior
+        description: Knowledge, distinct voices, motives and choices carry across situations without unexplained changes.
